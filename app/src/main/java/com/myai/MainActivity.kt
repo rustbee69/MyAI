@@ -1,31 +1,181 @@
 package com.myai
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import androidx.activity.OnBackPressedCallback
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import cafe.adriel.voyager.core.screen.Screen
+import cafe.adriel.voyager.navigator.Navigator
+import cafe.adriel.voyager.transitions.SlideTransition
 import com.myai.bluetooth.BluetoothAudioActivity
 import com.myai.bluetooth.DualAudioActivity
 import com.myai.bluetooth.VoiceRecordingActivity
+import com.myai.navigation.LoginScreenDestination
+import com.myai.navigation.HomeScreenDestination
 import com.myai.ui.theme.MyAITheme
+import com.myai.data.datastore.TokenDataStore
+import com.myai.data.api.NetworkClient
+import com.myai.data.datastore.UserPreferences
+import com.myai.data.session.SessionManager
+import kotlinx.coroutines.flow.first
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        
+        // 添加系统级返回按钮处理
+        val backPressedCallback = object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                // 允许Voyager处理返回事件
+                // 在这里没有特殊逻辑，因为Voyager内部处理返回堆栈
+                // 如果在根屏幕，不进行拦截则将退出应用
+                if (isTaskRoot) {
+                    // 只有在根屏幕时才允许退出应用
+                    this@MainActivity.finish()
+                }
+            }
+        }
+        
+        // 将回调添加到返回按键分发器
+        onBackPressedDispatcher.addCallback(this, backPressedCallback)
+        
         setContent {
             MyAITheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    MainScreen(modifier = Modifier.padding(innerPadding))
+                var initialScreen by remember { mutableStateOf<Screen>(LoginScreenDestination()) }
+                val context = LocalContext.current
+                val scope = rememberCoroutineScope()
+                var startupComplete by remember { mutableStateOf(false) }
+                
+                LaunchedEffect(Unit) {
+                    val token = TokenDataStore.getTokenFlow(context).first()
+                    if (token.isNullOrBlank()) {
+                        TokenDataStore.clearToken(context)
+                        UserPreferences.clearUserData(context)
+                        NetworkClient.setToken(null)
+                        initialScreen = LoginScreenDestination()
+                    } else {
+                        NetworkClient.setToken(token)
+                        initialScreen = HomeScreenDestination()
+                    }
+                    startupComplete = true
+                }
+                
+                if (startupComplete) {
+                    // Handle session expiration globally
+                    LaunchedEffect(Unit) {
+                        SessionManager.sessionExpiredFlow.collect {
+                            // Clear token from DataStore and NetworkClient
+                            TokenDataStore.clearToken(context)
+                            NetworkClient.setToken(null)
+                            // Navigate to login screen
+                            initialScreen = LoginScreenDestination()
+                            Toast.makeText(
+                                context,
+                                "Session expired. Please log in again.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                    Navigator(initialScreen) { navigator ->
+                        // 捕获并处理系统返回键
+                        BackHandler {
+                            if (navigator.canPop) {
+                                navigator.pop()
+                            } else {
+                                this@MainActivity.finish()
+                            }
+                        }
+                        // 使用SlideTransition实现屏幕切换动画
+                        SlideTransition(navigator)
+                    }
+                }
+            }
+        }
+    }
+}
+// 主页面内容，将由Voyager导航到此页面
+@Composable
+fun MainScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "MyAI Android App",
+            style = MaterialTheme.typography.headlineMedium
+        )
+        
+        Spacer(modifier = Modifier.height(32.dp))
+        
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "蓝牙音频功能",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                Text(
+                    text = "连接蓝牙耳机并播放音乐",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                Button(
+                    onClick = {
+                        val intent = Intent(context, BluetoothAudioActivity::class.java)
+                        context.startActivity(intent)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("打开蓝牙音频")
                 }
             }
         }
@@ -34,15 +184,18 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(modifier: Modifier = Modifier) {
+fun MainScreen(
+    modifier: Modifier = Modifier,
+    onHomeClick: () -> Unit = {}
+) {
     val context = LocalContext.current
     
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState()) // 添加垂直滚动
             .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = "MyAI Android App",
@@ -165,6 +318,43 @@ fun MainScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+        
+        Spacer(modifier = Modifier.height(16.dp))
+        
+        // Home Button (New Addition)
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "MyAI 主界面",
+                    style = MaterialTheme.typography.titleLarge
+                )
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                Text(
+                    text = "打开MyAI主界面并查看蓝牙连接状态",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                Button(
+                    onClick = onHomeClick,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("打开MyAI主界面")
+                }
+            }
+        }
     }
 }
 
@@ -172,6 +362,6 @@ fun MainScreen(modifier: Modifier = Modifier) {
 @Composable
 fun MainScreenPreview() {
     MyAITheme {
-        MainScreen()
+        MainScreen(onHomeClick = {})
     }
 }

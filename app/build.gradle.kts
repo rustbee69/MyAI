@@ -67,10 +67,34 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     
-    // Material icons - filled set
-    implementation("androidx.compose.material:material-icons-core:1.6.0")
-    // Material icons - extended set
-    implementation("androidx.compose.material:material-icons-extended:1.6.0")
+    // Voyager Navigation
+    implementation(libs.voyager.navigator)
+    implementation(libs.voyager.transitions)
+    implementation(libs.voyager.bottom.sheet)
+    
+    // Material icons
+    implementation(libs.material.icons.core)
+    implementation(libs.material.icons.extended)
+    
+    // Network
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.gson)
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.logging)
+    implementation(libs.gson)
+    
+    // Coroutines and Lifecycle
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.lifecycle.viewmodel.ktx)
+    implementation(libs.lifecycle.runtime.ktx)
+    implementation(libs.lifecycle.viewmodel.compose)
+    // DataStore
+    implementation(libs.androidx.datastore.core)
+    implementation(libs.androidx.datastore.preferences)
+    // Koin DI
+    implementation(libs.koin.android)
+    implementation(libs.koin.compose)
     
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

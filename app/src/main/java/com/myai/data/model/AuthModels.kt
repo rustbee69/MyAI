@@ -1,0 +1,29 @@
+package com.myai.data.model
+
+data class RequestCodeRequest(
+    val email: String
+)
+
+data class RequestCodeResponse(
+    val success: Boolean,
+    val message: String,
+    val code: String? = null // Only returned in test environment
+)
+
+data class VerifyLoginRequest(
+    val email: String,
+    val code: String
+)
+
+data class User(
+    val id: String,
+    val email: String,
+    val name: String
+)
+
+data class VerifyLoginResponse(
+    val success: Boolean,
+    val message: String,
+    val token: String,
+    val user: User? = null
+)

@@ -1,0 +1,218 @@
+package com.myai.ui.auth
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import android.widget.Toast
+import androidx.compose.foundation.Image
+import com.myai.R
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VerificationCodeScreen(
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    onBackClick: () -> Unit = {},
+    onVerifyCode: (String) -> Unit = {},
+) {
+    var verificationCode by remember { mutableStateOf("") }
+    val isCodeValid = verificationCode.isNotEmpty() && verificationCode.length >= 4
+    
+    val context = LocalContext.current
+    
+    // Show error toast if error message is provided
+    LaunchedEffect(errorMessage) {
+        if (errorMessage != null) {
+            Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show()
+        }
+    }
+    
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF5F8FF))
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.img_bg_smile),
+            contentDescription = "MyAI Avatar",
+            modifier = Modifier
+                .padding(top = 80.dp)
+                .align(Alignment.TopCenter)
+                .size(160.dp, 238.dp)
+                .clip(CircleShape)
+        )
+        
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Back button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = {
+                        onBackClick()
+                    }
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_back),
+                        contentDescription = "Back",
+                        tint = Color(0xFF4A4A89)
+                    )
+                }
+            }
+            
+            // Sign In Text
+            Text(
+                modifier = Modifier.padding(top = 268.dp),
+                text = "Sign In to MyAi",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF3D4A8E)
+            )
+            
+            Spacer(modifier = Modifier.height(8.dp))
+            
+            // Login/Register Text
+            Text(
+                text = "Login In/Register",
+                fontSize = 16.sp,
+                color = Color(0xFF3D4A8E)
+            )
+            
+            Spacer(modifier = Modifier.height(60.dp))
+            
+            // Verification Code Label
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 34.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Verification code",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0x8A000000)
+                )
+            }
+            
+            Spacer(modifier = Modifier.height(12.dp))
+            
+            // Verification Code Input Field
+            OutlinedTextField(
+                value = verificationCode,
+                onValueChange = {
+                    if (it.length <= 6) {
+                        verificationCode = it.filter { char -> char.isDigit() }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .padding(horizontal = 34.dp),
+                placeholder = {
+                    Text(
+                        text = "Enter the verification code",
+                        color = Color(0x4D000000)
+                    )
+                },
+                textStyle = LocalTextStyle.current.copy(color = Color.Black),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                shape = RoundedCornerShape(28.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Color(0xFF3D4A8E),
+                    unfocusedBorderColor = Color(0xFF3D4A8E),
+                    disabledBorderColor = Color(0xFF3D4A8E),
+                    errorBorderColor = Color(0xFF3D4A8E),
+                ),
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_shield),
+                        contentDescription = "Shield",
+                        modifier = Modifier.size(24.dp)
+                    )
+                },
+                singleLine = true
+            )
+            
+            Spacer(modifier = Modifier.height(30.dp))
+            
+            // Login Button
+            Button(
+                onClick = {
+                    if (isCodeValid) {
+                        onVerifyCode(verificationCode)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .padding(horizontal = 34.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color.Black,
+                    disabledContainerColor = Color(0x4D000000),
+                    contentColor = Color.White,
+                    disabledContentColor = Color.White
+                ),
+                shape = RoundedCornerShape(28.dp),
+                enabled = isCodeValid && !isLoading
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text(
+                        text = "Login",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+            
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+/**
+ * Preview composable for verification code screen
+ */
+@Preview(showBackground = true)
+@Composable
+fun VerificationCodeScreenPreview() {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        VerificationCodeScreen(
+            isLoading = false,
+            errorMessage = null,
+            onVerifyCode = {},
+            onBackClick = {},
+        )
+    }
+}
