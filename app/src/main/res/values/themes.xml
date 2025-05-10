@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.MyAI" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.MyAI" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- 使用深色状态栏图标 -->
+        <item name="android:windowLightStatusBar">true</item>
+        <!-- 透明状态栏 -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
 </resources>

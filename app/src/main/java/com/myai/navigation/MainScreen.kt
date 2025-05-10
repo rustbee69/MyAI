@@ -10,6 +10,6 @@ class MainScreenDestination : Screen {
     override fun Content() {
         val navigator = LocalNavigator.current
         
-        MainScreen()
+        MainScreen(onHomeClick = {})
     }
 }

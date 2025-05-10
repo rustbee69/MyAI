@@ -17,8 +17,10 @@ coroutines = "1.10.2"
 lifecycle = "2.9.0"
 datastore = "1.1.6"
 koin = "4.0.4"
+constraintlayoutCompose = "1.1.1"
 
 [libraries]
+androidx-constraintlayout-compose = { module = "androidx.constraintlayout:constraintlayout-compose", version.ref = "constraintlayoutCompose" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
