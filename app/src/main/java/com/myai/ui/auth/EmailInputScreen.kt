@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.sp
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import com.myai.R
+import com.airbnb.lottie.compose.*
+import com.airbnb.lottie.RenderMode
+import androidx.compose.ui.layout.ContentScale
 
 /**
  * Pure UI implementation with no ViewModel dependencies, only using callbacks
@@ -49,22 +52,32 @@ fun EmailInputScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFFF5F8FF))
+            .windowInsetsPadding(WindowInsets.systemBars)
     ) {
         
-        Image(
-            painter = painterResource(id = R.drawable.img_bg_smile),
-            contentDescription = "MyAI Avatar",
+        // Lottie 动画替代静态图片
+        val composition by rememberLottieComposition(LottieCompositionSpec.Asset("appear.json"))
+        val lottieAnimatable by animateLottieCompositionAsState(
+            composition = composition,
+            isPlaying = true,
+            iterations = LottieConstants.IterateForever,
+            speed = 1.0f
+        )
+        
+        LottieAnimation(
+            composition = composition,
+            progress = { lottieAnimatable },
+            renderMode = RenderMode.AUTOMATIC,  // 自动选择最适合的渲染模式
+            contentScale = ContentScale.Fit,  // 保持原始比例，显示完整动画
             modifier = Modifier
-                .padding(top = 80.dp)
                 .align(Alignment.TopCenter)
-                .size(160.dp, 238.dp)
-                .clip(CircleShape)
+                .size(240.dp) // 增大尺寸以显示周边元素
         )
         
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
+                .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Back button
@@ -87,7 +100,7 @@ fun EmailInputScreen(
             
             // Sign In Text
             Text(
-                modifier = Modifier.padding(top = 268.dp),
+                modifier = Modifier.padding(top = 200.dp),
                 text = "Sign In to MyAi",
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,

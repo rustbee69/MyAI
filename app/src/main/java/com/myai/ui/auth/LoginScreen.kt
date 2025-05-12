@@ -1,11 +1,13 @@
 package com.myai.ui.auth
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.foundation.Image
+import com.airbnb.lottie.compose.*
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.ClickableText
@@ -13,6 +15,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.VerticalDivider
@@ -29,6 +32,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -39,6 +43,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.airbnb.lottie.RenderMode
 import com.myai.R
 
 @Composable
@@ -153,23 +158,32 @@ fun LoginScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                Color(0xFFF5F8FF)
+                Color(0xFFFCFCFC)
             )
+            .windowInsetsPadding(WindowInsets.systemBars)
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.img_bg_smile),
-            contentDescription = "MyAI Avatar",
+        val composition by rememberLottieComposition(LottieCompositionSpec.Asset("appear.json"))
+        val lottieAnimatable by animateLottieCompositionAsState(
+            composition = composition,
+            isPlaying = true,
+            iterations = LottieConstants.IterateForever,
+            speed = 1.0f
+        )
+        
+        LottieAnimation(
+            composition = composition,
+            progress = { lottieAnimatable },
+            renderMode = RenderMode.AUTOMATIC,  // 自动选择最适合的渲染模式
+            contentScale = ContentScale.Fit,  // 保持原始比例，显示完整动画
             modifier = Modifier
-                .padding(top = 80.dp)
                 .align(Alignment.TopCenter)
-                .size(160.dp, 238.dp)
-                .clip(CircleShape)
+                .size(240.dp) // 增大尺寸以显示周边元素
         )
         
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 268.dp, bottom = 24.dp, start = 24.dp, end = 24.dp),
+                .padding(top = 228.dp, bottom = 24.dp, start = 24.dp, end = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Welcome Text
@@ -189,7 +203,7 @@ fun LoginScreen(
                 color = Color(0xFF3D4A8E)
             )
             
-            Spacer(modifier = Modifier.height(48.dp))
+            Spacer(modifier = Modifier.height(136.dp))
             
             // Google Sign-in Button
             Button(
@@ -233,7 +247,7 @@ fun LoginScreen(
                 }
             }
             
-            Spacer(modifier = Modifier.height(48.dp))
+            Spacer(modifier = Modifier.height(36.dp))
             
             // Or continue with
             Row(

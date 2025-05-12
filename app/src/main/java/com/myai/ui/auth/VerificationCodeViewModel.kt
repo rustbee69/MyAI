@@ -8,6 +8,7 @@ import com.myai.data.repository.AuthRepository
 import com.myai.data.datastore.TokenDataStore
 import com.myai.data.datastore.UserPreferences
 import com.myai.data.api.NetworkClient
+import com.myai.data.user.UserManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +23,8 @@ sealed class VerificationUiState {
 }
 
 class VerificationCodeViewModel(
-    private val repository: AuthRepository
+    private val repository: AuthRepository,
+    private val userManager: UserManager
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<VerificationUiState>(VerificationUiState.Initial)
     val uiState: StateFlow<VerificationUiState> = _uiState.asStateFlow()
@@ -56,11 +58,11 @@ class VerificationCodeViewModel(
                             // Set token for API requests
                             NetworkClient.setToken(response.token)
                             
-                            // 直接调用persistUserData，不再嵌套协程
-                            persistUserData(it, response.user)
+                            // 使用注入的 UserManager 持久化用户数据
+                            userManager.persistUserData(it, response.user)
                             
-                            // 验证数据是否被正确保存
                             viewModelScope.launch {
+                                // 验证数据是否被正确保存
                                 val savedUsername = UserPreferences.getUsernameFlow(it).first()
                                 val savedAvatar = UserPreferences.getAvatarUrlFlow(it).first()
                                 android.util.Log.d("VerificationViewModel", "Verification - Saved username: $savedUsername, avatar: $savedAvatar")
@@ -88,29 +90,5 @@ class VerificationCodeViewModel(
         _uiState.value = VerificationUiState.Initial
     }
     
-    /**
-     * 保存用户数据到持久化存储
-     * @param context 上下文
-     * @param user 用户对象
-     */
-    private suspend fun persistUserData(context: Context, user: User?) {
-        android.util.Log.d("VerificationViewModel", "user$user")
-        
-        user?.let {
-            // 保存用户名 - 使用便捷方法获取用户名
-            UserPreferences.saveUsername(context, it.name.orEmpty())
-            
-            // 保存VIP状态
-            UserPreferences.saveVipStatus(context, it.isVip)
-            
-            // 保存头像URL
-            it.avatar?.let { avatarUrl ->
-                UserPreferences.saveAvatarUrl(context, avatarUrl)
-                android.util.Log.d("VerificationViewModel", "Avatar URL saved: $avatarUrl")
-            }
-            
-            // 日志记录用户信息保存成功
-            android.util.Log.d("VerificationViewModel", "User data saved successfully: $user")
-        }
-    }
+    // 注意：persistUserData 方法已经被移动到 UserManager 类中，不再需要在此处定义
 }

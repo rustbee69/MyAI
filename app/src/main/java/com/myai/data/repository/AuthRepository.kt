@@ -1,15 +1,15 @@
 package com.myai.data.repository
 
-import com.myai.data.api.NetworkClient
+import com.myai.data.api.AuthApi
 import com.myai.data.model.RequestCodeRequest
 import com.myai.data.model.RequestCodeResponse
+import com.myai.data.model.User
 import com.myai.data.model.VerifyLoginRequest
 import com.myai.data.model.VerifyLoginResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class AuthRepository {
-    private val authApi = NetworkClient.authApi
+class AuthRepository(private val authApi: AuthApi) {
     
     suspend fun requestCode(email: String): Result<RequestCodeResponse> = withContext(Dispatchers.IO) {
         try {
@@ -29,6 +29,19 @@ class AuthRepository {
             val response = authApi.verifyLogin(VerifyLoginRequest(email, code))
             if (response.isSuccessful && response.body() != null) {
                 Result.success(response.body()!!)
+            } else {
+                Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    
+    suspend fun getUserProfile(): Result<User> = withContext(Dispatchers.IO) {
+        try {
+            val response = authApi.getUserProfile()
+            if (response.isSuccessful && response.body() != null) {
+                Result.success(response.body()!!.user)
             } else {
                 Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
             }

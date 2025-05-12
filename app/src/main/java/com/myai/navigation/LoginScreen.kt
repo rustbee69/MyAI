@@ -1,5 +1,6 @@
 package com.myai.navigation
 
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import cafe.adriel.voyager.core.screen.Screen
@@ -17,7 +18,7 @@ class LoginScreenDestination : Screen {
         
         LoginScreen(
             onGoogleSignInClick = {
-                navigator.push(HomeScreenDestination())
+                Toast.makeText(context, "sorry, not ready", Toast.LENGTH_SHORT).show()
             },
             onEmailSignInClick = {
                 navigator.push(EmailInputScreenDestination())

@@ -98,6 +98,9 @@ dependencies {
     
     implementation(libs.androidx.constraintlayout.compose)
     
+    // Lottie Animation
+    implementation(libs.lottie.compose)
+    
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
@@ -105,4 +108,7 @@ dependencies {
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+    
+    // Coil for Jetpack Compose
+    implementation(libs.coil.compose) // 替换为最新的 Coil 版本
 }

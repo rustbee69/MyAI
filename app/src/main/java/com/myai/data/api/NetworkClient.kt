@@ -54,9 +54,9 @@ object NetworkClient {
         .addInterceptor(headerInterceptor)
         .addInterceptor(jwtInterceptor)
         .addInterceptor(loggingInterceptor)
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(30, TimeUnit.SECONDS)
+        .connectTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
 
@@ -73,5 +73,8 @@ object NetworkClient {
     val authApi: AuthApi by lazy {
         retrofit.create(AuthApi::class.java)
     }
+    
+    val documentApi: DocumentApi by lazy {
+        retrofit.create(DocumentApi::class.java)
+    }
 }
-

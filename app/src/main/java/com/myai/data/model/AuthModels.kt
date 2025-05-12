@@ -29,3 +29,8 @@ data class VerifyLoginResponse(
     val token: String,
     val user: User? = null
 )
+
+data class UserProfileResponse(
+    val success: Boolean,
+    val user: User
+)

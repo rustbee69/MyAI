@@ -4,10 +4,6 @@ import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import coil.compose.SubcomposeAsyncImage
-import coil.request.ImageRequest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,23 +19,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Text
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,15 +51,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.myai.R
-import com.myai.data.datastore.UserPreferences
-import kotlinx.coroutines.launch
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import com.myai.data.datastore.TokenDataStore
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
+import com.myai.R
 import com.myai.data.api.NetworkClient
+import com.myai.data.datastore.TokenDataStore
+import com.myai.data.datastore.UserPreferences
+import com.myai.navigation.KnowledgeBaseDestination
 import com.myai.navigation.LoginScreenDestination
 import com.myai.navigation.MainScreenDestination
+import com.myai.ui.user.UserProfileViewModel
+import kotlinx.coroutines.launch
+import org.koin.androidx.compose.koinViewModel
 
 /**
  * Drawer content for the app
@@ -75,10 +79,22 @@ fun AppDrawerContent(
     val coroutineScope = rememberCoroutineScope()
     val navigator = LocalNavigator.currentOrThrow
     
+    // 使用 Koin 获取 UserProfileViewModel 实例
+    val userProfileViewModel: UserProfileViewModel = koinViewModel()
+    
+    // 获取用户信息状态
+    val isLoading by userProfileViewModel.isLoading.collectAsState()
+    val error by userProfileViewModel.error.collectAsState()
+    
     // 用户数据
     val username by UserPreferences.getUsernameFlow(context).collectAsState(initial = "User")
     val isVip by UserPreferences.getVipStatusFlow(context).collectAsState(initial = false)
     val avatarUrl by UserPreferences.getAvatarUrlFlow(context).collectAsState(initial = null)
+    
+    // 在组件首次构建时获取最新用户信息
+    LaunchedEffect(Unit) {
+        userProfileViewModel.fetchUserProfile(context)
+    }
     
     // 底部表单状态
     var showProfileSheet by remember { mutableStateOf(false) }
@@ -225,10 +241,10 @@ fun AppDrawerContent(
             
             Spacer(modifier = Modifier.weight(1f))
             
-            // 右上角按钮：知识库和硬件设置
+            // 知识库
             IconButton(onClick = {
-                // 点击进入知识库页面
-                // TODO: 实现知识库页面跳转
+                onCloseDrawer()
+                navigator.push(KnowledgeBaseDestination())
             }) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_knowledge_base),
