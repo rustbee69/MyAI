@@ -1,7 +1,13 @@
 package com.myai.ui.home
 
+import android.util.Log
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,8 +52,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.SubcomposeAsyncImage
-import coil.request.ImageRequest
 import com.myai.R
 import com.myai.data.datastore.UserPreferences
 import kotlinx.coroutines.launch
@@ -56,6 +60,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import com.myai.data.datastore.TokenDataStore
 import com.myai.data.api.NetworkClient
 import com.myai.navigation.LoginScreenDestination
+import com.myai.navigation.MainScreenDestination
 
 /**
  * Drawer content for the app
@@ -123,19 +128,51 @@ fun AppDrawerContent(
         ) {
             // 头像
             Box {
+                Log.d("AppDrawerContent", "avatarUrl = $avatarUrl")
                 if (avatarUrl != null) {
+                    // 打印头像详细URL
+                    Log.d("AppDrawerContent", "Attempting to load avatar from: $avatarUrl")
+                    
+                    // 构建详细的图片请求
+                    val imageRequest = ImageRequest.Builder(context)
+                        .data(avatarUrl)
+                        // 使用crossfade代替placeholder
+                        .crossfade(true)
+                        .listener(
+                            onStart = {
+                                Log.d("AppDrawerContent", "Starting to load avatar")
+                            },
+                            onSuccess = { _, _ ->
+                                Log.d("AppDrawerContent", "Avatar loaded successfully")
+                            },
+                            onError = { _, throwable ->
+                                Log.e("AppDrawerContent", "Avatar load error: ${throwable.throwable.localizedMessage}")
+                                Log.e("AppDrawerContent", "Stack trace: ${throwable.throwable.stackTraceToString()}")
+                            }
+                        )
+                        .build()
+                    
                     // 加载网络头像
                     SubcomposeAsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(avatarUrl)
-                            .crossfade(true)
-                            .build(),
+                        model = imageRequest,
                         contentDescription = "User Avatar",
-                        modifier = Modifier.size(40.dp).clip(CircleShape).align(Alignment.Center),
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .align(Alignment.Center),
+                        loading = {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                strokeWidth = 2.dp
+                            )
+                        },
                         error = {
-                            Box(modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color(0xFF8F93EA)),
+                            Log.e("AppDrawerContent", "SubcomposeAsyncImage error callback triggered")
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color(0xFF8F93EA)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -146,6 +183,22 @@ fun AppDrawerContent(
                             }
                         }
                     )
+                } else {
+                    // 显示默认头像
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF8F93EA)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = username.take(1).uppercase(),
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Log.d("AppDrawerContent", "Using default avatar for username: $username")
                 }
                 
                 // VIP皇冠标志
@@ -154,12 +207,14 @@ fun AppDrawerContent(
                         painter = painterResource(id = R.drawable.ic_crown),
                         contentDescription = "VIP",
                         tint = Color.Unspecified,
-                        modifier = Modifier.size(16.dp).align(Alignment.BottomEnd)
+                        modifier = Modifier
+                            .size(16.dp)
+                            .align(Alignment.BottomEnd)
                     )
                 }
             }
             
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(6.dp))
             
             // 用户名
             Text(
@@ -178,65 +233,41 @@ fun AppDrawerContent(
                 Icon(
                     painter = painterResource(id = R.drawable.ic_knowledge_base),
                     contentDescription = "Knowledge Base",
-                    tint = Color(0xFF4A4A89)
+                    tint = Color.Unspecified
                 )
             }
             
+            // 硬件管理页面
             IconButton(onClick = {
-                // 点击进入硬件管理页面
-                // TODO: 实现硬件管理页面跳转
+                onCloseDrawer()
+                navigator.push(MainScreenDestination())
             }) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_hardware_settings),
                     contentDescription = "Hardware Settings",
-                    tint = Color(0xFF4A4A89)
+                    tint = Color.Unspecified
                 )
             }
         }
         
+        HorizontalDivider(color = Color(0x33000000))
+        
         // 会员状态部分
-        if (isVip) {
-            // VIP用户显示剩余天数
+        if (!isVip) {
+            // 非VIP用户显示购买提示
             Box(
                 modifier = Modifier
+                    .padding(16.dp)
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(
-                        brush = Brush.horizontalGradient(
+                        brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color(0xFFCAB5FF),
-                                Color(0xFF4A4A89)
+                                Color(0xFFACA5FC), // Top color
+                                Color(0xFFD5D6FB)  // Bottom color
                             )
                         )
                     )
-                    .padding(12.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_crown),
-                        contentDescription = "VIP",
-                        tint = Color(0xFFFFD700),
-                        modifier = Modifier.size(16.dp)
-                    )
-                    
-                    Spacer(modifier = Modifier.width(8.dp))
-                    
-                    Text(
-                        text = "30 days remaining",
-                        fontSize = 14.sp,
-                        color = Color.White
-                    )
-                }
-            }
-        } else {
-            // 普通用户显示购买提示
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFFF2F2F7))
                     .clickable {
                         // TODO: 跳转到购买页面
                     }
@@ -247,52 +278,57 @@ fun AppDrawerContent(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = "Get access to higher-quality services upon purchase",
-                        fontSize = 12.sp,
-                        color = Color(0xFF333333),
-                        modifier = Modifier.weight(1f)
+                    // 皇冠图标
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_crown),
+                        contentDescription = "VIP Crown",
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(32.dp)
                     )
                     
+                    // 提示文本
+                    Text(
+                        text = "Get access to higher-quality services upon purchase.",
+                        fontSize = 10.sp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 8.dp)
+                    )
+                    
+                    // 购买按钮
                     Button(
                         onClick = { /* TODO: 跳转购买页面 */ },
-                        shape = RoundedCornerShape(16.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF8F93EA)
-                        )
+                            containerColor = Color(0xFFE0DEFB),
+                            contentColor = Color(0xFF8142F5)
+                        ),
+                        border = BorderStroke(1.dp, Color.White),
+                        modifier = Modifier.height(32.dp)
                     ) {
                         Text(
                             text = "Buy",
-                            fontSize = 12.sp
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
             }
         }
         
-        HorizontalDivider(color = Color(0xFFEAEAEA))
-        
-        // 导航标题
-        Text(
-            text = "Conversation History",
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
-            color = Color(0xFF4A4A89)
-        )
         
         if (hasConversationHistory) {
             // 对话历史列表
             Column(modifier = Modifier.fillMaxWidth()) {
                 // 历史对话项目
                 ListItem(
-                    headlineContent = { 
+                    headlineContent = {
                         Text(
                             text = "Douyin Entrepreneurial Opportunities",
                             fontSize = 14.sp,
                             color = Color(0xFF333333)
-                        ) 
+                        )
                     },
                     leadingContent = {
                         Icon(
@@ -309,12 +345,12 @@ fun AppDrawerContent(
                 )
                 
                 ListItem(
-                    headlineContent = { 
+                    headlineContent = {
                         Text(
                             text = "Recommendations for Designer Order...",
                             fontSize = 14.sp,
                             color = Color(0xFF333333)
-                        ) 
+                        )
                     },
                     leadingContent = {
                         Icon(
@@ -334,24 +370,35 @@ fun AppDrawerContent(
             // 没有对话历史时的显示
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(32.dp),
+                    .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    modifier = Modifier.padding(top = 120.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // 导航标题
                     Text(
-                        text = "No conversation",
-                        fontSize = 18.sp,
+                        text = "Conversation History",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFF333333)
+                        color = Color(0xFF4A4A89)
                     )
                     
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "No conversation",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    
+                    Spacer(modifier = Modifier.height(30.dp))
                     
                     Text(
+                        modifier = Modifier.padding(horizontal = 24.dp),
                         text = "Your conversation with ELLA will be displayed here",
                         textAlign = TextAlign.Center,
-                        fontSize = 14.sp,
+                        fontSize = 16.sp,
                         color = Color(0xFF666666)
                     )
                     
@@ -363,8 +410,11 @@ fun AppDrawerContent(
                             onCloseDrawer()
                             // TODO: 开始新对话的逻辑
                         },
-                        modifier = Modifier.fillMaxWidth(0.8f),
-                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 36.dp)
+                            .fillMaxWidth()
+                            .height(44.dp),
+                        shape = RoundedCornerShape(44.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Color(0xFFCAB5FF)
                         )
