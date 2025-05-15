@@ -11,7 +11,7 @@ import android.util.Log
 import com.myai.data.session.SessionManager
 
 object NetworkClient {
-    private const val BASE_URL = "https://m1.apifoxmock.com/m1/6353629-6049274-default/api/"
+    private const val BASE_URL = "https://myai-backend3.vercel.app/api/"
     
     // Cached token (should be set from app after loading from DataStore)
     @Volatile
@@ -39,13 +39,25 @@ object NetworkClient {
         }
         response
     }
-
+    
+    private val headerInterceptor = Interceptor { chain ->
+        val request = chain.request()
+        val url = request.url
+        val host = url.host
+        
+        val requestBuilder = request.newBuilder()
+        requestBuilder.addHeader("Host", host)
+        chain.proceed(requestBuilder.build())
+    }
+    
     private val httpClient = OkHttpClient.Builder()
+        .addInterceptor(headerInterceptor)
         .addInterceptor(jwtInterceptor)
         .addInterceptor(loggingInterceptor)
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .build()
 
     private val gson = GsonBuilder()
