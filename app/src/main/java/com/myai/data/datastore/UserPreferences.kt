@@ -14,7 +14,7 @@ object UserPreferences {
     
     private val KEY_USERNAME = stringPreferencesKey("username")
     private val KEY_IS_VIP = booleanPreferencesKey("is_vip")
-    private val KEY_VIP_EXPIRY_DATE = stringPreferencesKey("vip_expiry_date")
+    private val KEY_AVATAR_URL = stringPreferencesKey("avatar_url")
     
     // Save username
     suspend fun saveUsername(context: Context, username: String) {
@@ -42,17 +42,17 @@ object UserPreferences {
             prefs[KEY_IS_VIP] ?: false
         }
         
-    // Save VIP expiry date
-    suspend fun saveVipExpiryDate(context: Context, expiryDate: String) {
+    // Save avatar URL
+    suspend fun saveAvatarUrl(context: Context, avatarUrl: String) {
         context.dataStore.edit { prefs ->
-            prefs[KEY_VIP_EXPIRY_DATE] = expiryDate
+            prefs[KEY_AVATAR_URL] = avatarUrl
         }
     }
     
-    // Get VIP expiry date flow
-    fun getVipExpiryDateFlow(context: Context): Flow<String?> =
+    // Get avatar URL flow
+    fun getAvatarUrlFlow(context: Context): Flow<String?> =
         context.dataStore.data.map { prefs ->
-            prefs[KEY_VIP_EXPIRY_DATE]
+            prefs[KEY_AVATAR_URL]
         }
         
     // Get VIP remaining days 
@@ -85,7 +85,7 @@ object UserPreferences {
         context.dataStore.edit { prefs ->
             prefs.remove(KEY_USERNAME)
             prefs.remove(KEY_IS_VIP)
-            prefs.remove(KEY_VIP_EXPIRY_DATE)
+            prefs.remove(KEY_AVATAR_URL)
         }
     }
 }

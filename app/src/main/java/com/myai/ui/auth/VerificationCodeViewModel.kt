@@ -86,26 +86,18 @@ class VerificationCodeViewModel(
      */
     private suspend fun persistUserData(context: Context, user: User?) {
         user?.let {
-            // 保存用户名 - 解决兼容性问题并增加空检查
-            val username = if (it.username != null && it.username.isNotEmpty()) {
-                it.username
-            } else if (it.name != null && it.name.isNotEmpty()) {
-                it.name
-            } else {
-                "User"
-            }
-            UserPreferences.saveUsername(context, username)
+            // 保存用户名 - 使用便捷方法获取用户名
+            UserPreferences.saveUsername(context, it.name.orEmpty())
             
             // 保存VIP状态
-            UserPreferences.saveVipStatus(context, it.isVip ?: false)
+            UserPreferences.saveVipStatus(context, it.isVip)
             
-            // 保存VIP过期时间
-            it.vipExpiryDate?.let { expiryDate ->
-                UserPreferences.saveVipExpiryDate(context, expiryDate)
+            it.avatar?.let { it
+                UserPreferences.saveAvatarUrl(context, it)
             }
             
             // 日志记录用户信息保存成功
-            android.util.Log.d("VerificationViewModel", "User data saved successfully: $username, VIP: ${it.isVip ?: false}")
+            android.util.Log.d("VerificationViewModel", "User data saved successfully: $user")
         }
     }
 }

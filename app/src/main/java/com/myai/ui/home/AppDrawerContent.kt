@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -45,6 +46,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import com.myai.R
 import com.myai.data.datastore.UserPreferences
 import kotlinx.coroutines.launch
@@ -70,6 +73,7 @@ fun AppDrawerContent(
     // 用户数据
     val username by UserPreferences.getUsernameFlow(context).collectAsState(initial = "User")
     val isVip by UserPreferences.getVipStatusFlow(context).collectAsState(initial = false)
+    val avatarUrl by UserPreferences.getAvatarUrlFlow(context).collectAsState(initial = null)
     
     // 底部表单状态
     var showProfileSheet by remember { mutableStateOf(false) }
@@ -107,7 +111,7 @@ fun AppDrawerContent(
         drawerContainerColor = Color(0xFFF9F9FD),
         drawerContentColor = Color(0xFF333333)
     ) {
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         
         // 用户个人资料头部
         Row(
@@ -118,37 +122,40 @@ fun AppDrawerContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 头像
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF8F93EA))
-            ) {
-                Text(
-                    text = username.take(1).uppercase(),
-                    modifier = Modifier.align(Alignment.Center),
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
+            Box {
+                if (avatarUrl != null) {
+                    // 加载网络头像
+                    SubcomposeAsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(avatarUrl)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = "User Avatar",
+                        modifier = Modifier.size(40.dp).clip(CircleShape).align(Alignment.Center),
+                        error = {
+                            Box(modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0xFF8F93EA)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = username.take(1).uppercase(),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    )
+                }
                 
                 // VIP皇冠标志
                 if (isVip) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                            .padding(2.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_crown),
-                            contentDescription = "VIP",
-                            tint = Color(0xFFFFD700),
-                            modifier = Modifier.size(12.dp)
-                        )
-                    }
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_crown),
+                        contentDescription = "VIP",
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(16.dp).align(Alignment.BottomEnd)
+                    )
                 }
             }
             
