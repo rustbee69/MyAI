@@ -21,6 +21,9 @@ class UserProfileViewModel(
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
+    
+    private val _logoutSuccess = MutableStateFlow(false)
+    val logoutSuccess: StateFlow<Boolean> = _logoutSuccess.asStateFlow()
 
     /**
      * 获取用户信息并更新本地存储
@@ -50,6 +53,39 @@ class UserProfileViewModel(
             } catch (e: Exception) {
                 _error.value = e.message ?: "获取用户信息出现异常"
                 Log.e("UserProfileViewModel", "获取用户信息异常", e)
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+    
+    /**
+     * 退出登录
+     * 调用退出登录接口并清除本地用户数据
+     * @param context 上下文
+     */
+    fun logout(context: Context) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            _error.value = null
+            _logoutSuccess.value = false
+            
+            try {
+                val result = userManager.logout(context)
+                result.onSuccess { response ->
+                    _logoutSuccess.value = true
+                    Log.d("UserProfileViewModel", "登出成功: ${response.message}")
+                }.onFailure { exception ->
+                    // 即使登出API调用失败，也认为基本成功，因为本地数据已清除
+                    _logoutSuccess.value = true
+                    _error.value = "登出接口调用失败，但本地数据已清除"
+                    Log.e("UserProfileViewModel", "登出接口调用失败", exception)
+                }
+            } catch (e: Exception) {
+                // 即使发生异常，也认为基本成功，因为本地数据已清除
+                _logoutSuccess.value = true
+                _error.value = e.message ?: "登出过程发生异常，但本地数据已清除"
+                Log.e("UserProfileViewModel", "登出过程发生异常", e)
             } finally {
                 _isLoading.value = false
             }

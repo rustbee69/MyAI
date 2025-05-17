@@ -96,32 +96,43 @@ fun AppDrawerContent(
         userProfileViewModel.fetchUserProfile(context)
     }
     
+    // 观察登出状态
+    val logoutSuccess by userProfileViewModel.logoutSuccess.collectAsState()
     // 底部表单状态
     var showProfileSheet by remember { mutableStateOf(false) }
-    val bottomSheetState = rememberModalBottomSheetState()
+    
+    // 处理登出成功后的操作
+    LaunchedEffect(logoutSuccess) {
+        if (logoutSuccess) {
+            // 清除网络客户端令牌
+            NetworkClient.setToken(null)
+            
+            // 关闭底部表单和抽屉
+            showProfileSheet = false
+            onCloseDrawer()
+            
+            // 导航回登录页面
+            navigator.replaceAll(LoginScreenDestination())
+        }
+    }
     
     // 显示底部表单
     if (showProfileSheet) {
         UserProfileBottomSheet(
             username = username,
             isVip = isVip,
-            onDismiss = { showProfileSheet = false },
+            isLoading = isLoading,
+            onDismiss = { 
+                // 如果正在加载中，不允许关闭底部表单
+                if (!isLoading) {
+                    showProfileSheet = false 
+                }
+            },
             onLogout = {
-                // 真正的登出逻辑：清除所有用户数据并返回登录页面
+                // 底部表单点击登出时，只需调用ViewModel的logout方法
+                // 其它操作在LaunchedEffect中统一处理
                 coroutineScope.launch {
-                    // 清除用户偏好数据
-                    UserPreferences.clearUserData(context)
-                    // 清除令牌
-                    TokenDataStore.clearToken(context)
-                    // 清除网络客户端令牌
-                    NetworkClient.setToken(null)
-                    
-                    // 关闭底部表单和抽屉
-                    showProfileSheet = false
-                    onCloseDrawer()
-                    
-                    // 导航回登录页面
-                    navigator.replaceAll(LoginScreenDestination())
+                    userProfileViewModel.logout(context)
                 }
             }
         )

@@ -19,4 +19,7 @@ interface AuthApi {
     
     @GET("protected/user")
     suspend fun getUserProfile(): Response<UserProfileResponse>
+    
+    @POST("auth/logout")
+    suspend fun logout(): Response<LogoutResponse>
 }

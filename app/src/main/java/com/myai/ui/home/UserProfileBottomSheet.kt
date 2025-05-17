@@ -42,6 +42,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +69,7 @@ fun UserProfileBottomSheet(
     isVip: Boolean,
     onDismiss: () -> Unit,
     onLogout: () -> Unit,
+    isLoading: Boolean = false,
     sheetState: SheetState = rememberModalBottomSheetState()
 ) {
     // 获取上下文
@@ -83,6 +85,17 @@ fun UserProfileBottomSheet(
     
     // 登出确认对话框状态
     var showLogoutConfirmation by remember { mutableStateOf(false) }
+    
+    // 使用外部传入的加载状态
+    
+    // 监听加载状态变化，用于处理登出成功/失败的关闭选项
+    LaunchedEffect(isLoading) {
+        // 如果已经切换这isLoading为false，并且登出确认对话框正在显示
+        // 说明登出过程已经完成，关闭对话框
+        if (!isLoading && showLogoutConfirmation) {
+            showLogoutConfirmation = false
+        }
+    }
     
     // 获取真实的应用版本号
     val packageInfo = remember {
@@ -487,9 +500,12 @@ fun UserProfileBottomSheet(
             LogoutConfirmationDialog(
                 onDismiss = { showLogoutConfirmation = false },
                 onConfirm = {
-                    showLogoutConfirmation = false
+                    // 先调用登出方法，触发加载状态
+                    // 对话框等加载完成后自动关闭
                     onLogout()
-                }
+                    // 不在这里关闭对话框，而是依靠isLoading状态来控制
+                },
+                isLoading = isLoading
             )
         }
     }
@@ -500,10 +516,11 @@ fun UserProfileBottomSheet(
 @Composable
 fun UserProfileBottomSheetPreview() {
     UserProfileBottomSheet(
-        username = "kenui",
+        username = "Thomas Jordan",
         isVip = true,
         onDismiss = {},
-        onLogout = {}
+        onLogout = {},
+        isLoading = false
     )
 }
 
@@ -515,7 +532,8 @@ fun UserProfileBottomSheetNonVipPreview() {
         username = "kenui",
         isVip = false,
         onDismiss = {},
-        onLogout = {}
+        onLogout = {},
+        isLoading = false
     )
 }
 
@@ -525,7 +543,8 @@ fun UserProfileBottomSheetNonVipPreview() {
 @Composable
 fun LogoutConfirmationDialog(
     onDismiss: () -> Unit,
-    onConfirm: () -> Unit
+    onConfirm: () -> Unit,
+    isLoading: Boolean = false
 ) {
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -601,13 +620,24 @@ fun LogoutConfirmationDialog(
                         colors = ButtonDefaults.textButtonColors(
                             contentColor = Color(0xFF3D4A8E),
                             containerColor = Color.Transparent
-                        )
+                        ),
+                        enabled = !isLoading
                     ) {
-                        Text(
-                            text = "Log out",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                        if (isLoading) {
+                            // 显示加载指示器
+                            androidx.compose.material3.CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                color = Color(0xFF3D4A8E),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            // 显示文本
+                            Text(
+                                text = "Log out",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
                 }
             }
@@ -620,6 +650,7 @@ fun LogoutConfirmationDialog(
 fun LogoutConfirmationDialogPreview() {
     LogoutConfirmationDialog(
         onDismiss = {},
-        onConfirm = {}
+        onConfirm = {},
+        isLoading = false
     )
 }

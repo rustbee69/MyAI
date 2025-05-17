@@ -1,6 +1,7 @@
 package com.myai.data.repository
 
 import com.myai.data.api.AuthApi
+import com.myai.data.model.LogoutResponse
 import com.myai.data.model.RequestCodeRequest
 import com.myai.data.model.RequestCodeResponse
 import com.myai.data.model.User
@@ -42,6 +43,23 @@ class AuthRepository(private val authApi: AuthApi) {
             val response = authApi.getUserProfile()
             if (response.isSuccessful && response.body() != null) {
                 Result.success(response.body()!!.user)
+            } else {
+                Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    
+    /**
+     * 退出登录
+     * @return Result<LogoutResponse> 登出结果
+     */
+    suspend fun logout(): Result<LogoutResponse> = withContext(Dispatchers.IO) {
+        try {
+            val response = authApi.logout()
+            if (response.isSuccessful && response.body() != null) {
+                Result.success(response.body()!!)
             } else {
                 Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
             }

@@ -2,7 +2,9 @@ package com.myai.data.user
 
 import android.content.Context
 import android.util.Log
+import com.myai.data.datastore.TokenDataStore
 import com.myai.data.datastore.UserPreferences
+import com.myai.data.model.LogoutResponse
 import com.myai.data.model.User
 import com.myai.data.repository.AuthRepository
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +65,53 @@ class UserManager(private val authRepository: AuthRepository) {
         } catch (e: Exception) {
             Log.e(TAG, "获取用户信息出现异常", e)
             Result.failure(e)
+        }
+    }
+    
+    /**
+     * 退出登录
+     * 调用退出登录接口并清除本地用户数据
+     * @param context 上下文
+     * @return Result<LogoutResponse> 退出登录结果
+     */
+    suspend fun logout(context: Context): Result<LogoutResponse> = withContext(Dispatchers.IO) {
+        try {
+            // 调用登出API
+            val result = authRepository.logout()
+            
+            // 无论API调用成功与否，都清除本地数据
+            clearLocalUserData(context)
+            
+            result.onSuccess { response ->
+                Log.d(TAG, "登出成功: ${response.message}")
+            }.onFailure { exception ->
+                Log.e(TAG, "登出API调用失败", exception)
+            }
+            
+            result
+        } catch (e: Exception) {
+            // 发生异常时也清除本地数据
+            clearLocalUserData(context)
+            Log.e(TAG, "登出过程发生异常", e)
+            Result.failure(e)
+        }
+    }
+    
+    /**
+     * 清除本地用户数据
+     * @param context 上下文
+     */
+    private suspend fun clearLocalUserData(context: Context) = withContext(Dispatchers.IO) {
+        try {
+            // 清除用户偏好设置
+            UserPreferences.clearUserData(context)
+            
+            // 清除token
+            TokenDataStore.clearToken(context)
+            
+            Log.d(TAG, "本地用户数据已清除")
+        } catch (e: Exception) {
+            Log.e(TAG, "清除本地用户数据失败", e)
         }
     }
 }
