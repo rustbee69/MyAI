@@ -77,4 +77,8 @@ object NetworkClient {
     val documentApi: DocumentApi by lazy {
         retrofit.create(DocumentApi::class.java)
     }
+    
+    val conversationApi: ConversationApi by lazy {
+        retrofit.create(ConversationApi::class.java)
+    }
 }

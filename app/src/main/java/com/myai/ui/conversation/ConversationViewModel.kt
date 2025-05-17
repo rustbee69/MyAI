@@ -1,0 +1,504 @@
+package com.myai.ui.conversation
+
+import android.content.Context
+import android.util.Log
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.myai.data.model.Conversation
+import com.myai.data.model.Message
+import com.myai.data.model.MessageEventType
+import com.myai.data.model.MessageRole
+import com.myai.data.repository.ConversationRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+class ConversationViewModel(
+    private val conversationId: String? = null,
+    private val conversationRepository: ConversationRepository
+) : ViewModel() {
+    
+    private val TAG = "ConversationViewModel"
+    
+    private val _uiStateFlow = MutableStateFlow<ConversationUiState>(ConversationUiState.Loading)
+    val uiStateFlow = _uiStateFlow.asStateFlow()
+    
+    // 会话列表 - 保留为单独状态，因为它不属于当前对话UI状态
+    private val _conversations = MutableStateFlow<List<Conversation>>(emptyList())
+    val conversations: StateFlow<List<Conversation>> = _conversations.asStateFlow()
+    
+    private var viewModelContext: Context? = null
+    private var voiceRecorder: VoiceRecorder? = null
+    
+    // 分页参数
+    private var currentOffset = 0
+    private val pageSize = 10
+    private var lastMessageId: String? = null
+    private val _isLoadingMore = MutableStateFlow(false)
+    private var hasMoreMessages = false
+    
+    // 当前正在构建的助手消息
+    private var currentAssistantMessageId: String? = null
+    private val currentAssistantContent = StringBuilder()
+    
+    init {
+        viewModelScope.launch {
+            if (conversationId != null) {
+                loadConversation(conversationId)
+            } else {
+                createConversation()
+            }
+        }
+    }
+    
+    /**
+     * 创建新会话
+     */
+    fun createConversation() {
+        viewModelScope.launch {
+            _uiStateFlow.value = ConversationUiState.Loading
+            
+            try {
+                val title = "新会话" // 默认标题
+                val result = conversationRepository.createConversation(title)
+                
+                result.onSuccess { conversation ->
+                    Log.d(TAG, "创建会话成功: ${conversation.id}")
+                    
+                    // 更新会话列表
+                    _conversations.value = listOf(conversation) + _conversations.value
+                    
+                    // 更新UI状态
+                    _uiStateFlow.value = ConversationUiState.Success(
+                        messages = emptyList(),
+                        conversationId = conversation.id,
+                        showAiCharacter = true
+                    )
+                    
+                    // 加载消息
+                    loadMessages(conversation.id)
+                }.onFailure { exception ->
+                    Log.e(TAG, "创建会话失败", exception)
+                    _uiStateFlow.value = ConversationUiState.Error("创建会话失败: ${exception.message}")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "创建会话异常", e)
+                _uiStateFlow.value = ConversationUiState.Error("创建会话异常: ${e.message}")
+            }
+        }
+    }
+    
+    /**
+     * 加载指定会话
+     * 
+     * @param conversationId 会话ID
+     */
+    fun loadConversation(conversationId: String) {
+        viewModelScope.launch {
+            _uiStateFlow.value = ConversationUiState.Loading
+            
+            try {
+                // 直接加载消息，因为我们已经有会话ID
+                Log.d(TAG, "开始加载会话: $conversationId")
+                loadMessages(conversationId)
+            } catch (e: Exception) {
+                Log.e(TAG, "加载会话异常", e)
+                _uiStateFlow.value = ConversationUiState.Error("加载会话异常: ${e.message}")
+            }
+        }
+    }
+    
+    /**
+     * 加载当前会话的消息
+     */
+    private fun loadMessages(conversationId: String) {
+        viewModelScope.launch {
+            try {
+                // 获取当前状态
+                val currentState = _uiStateFlow.value
+                
+                // 如果当前是成功状态，则更新为加载中
+                if (currentState is ConversationUiState.Success) {
+                    _uiStateFlow.value = currentState.copy(isLoading = true)
+                }
+                
+                val result = conversationRepository.getMessages(conversationId, pageSize, null)
+                
+                result.onSuccess { pair ->
+                    val messages = pair.first
+                    val hasMore = pair.second
+                    
+                    currentOffset = messages.size
+                    lastMessageId = messages.lastOrNull()?.id
+                    hasMoreMessages = hasMore
+                    
+                    // 更新UI状态
+                    _uiStateFlow.value = ConversationUiState.Success(
+                        messages = messages,
+                        conversationId = conversationId,
+                        showAiCharacter = messages.isEmpty(),
+                        isLoading = false
+                    )
+                    
+                    Log.d(TAG, "加载消息成功: ${messages.size} 条, 是否有更多: $hasMore")
+                }.onFailure { exception ->
+                    Log.e(TAG, "加载消息失败", exception)
+                    _uiStateFlow.value = ConversationUiState.Error("加载消息失败: ${exception.message}")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "加载消息异常", e)
+                _uiStateFlow.value = ConversationUiState.Error("加载消息异常: ${e.message}")
+            }
+        }
+    }
+    
+    /**
+     * 加载更多历史消息
+     */
+    fun loadMoreMessages() {
+        if (_isLoadingMore.value || !hasMoreMessages || lastMessageId == null) return
+        
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        val conversationId = currentState.conversationId ?: return
+        
+        viewModelScope.launch {
+            _isLoadingMore.value = true
+            
+            try {
+                val result = conversationRepository.getMessages(conversationId, pageSize, lastMessageId)
+                
+                result.onSuccess { pair ->
+                    val messages = pair.first
+                    val hasMore = pair.second
+                    
+                    if (messages.isNotEmpty()) {
+                        // 将较早的消息添加到消息列表的前面
+                        _uiStateFlow.value = currentState.copy(
+                            messages = messages + currentState.messages,
+                            isLoading = false
+                        )
+                        
+                        // 更新最后一条消息ID和是否有更多消息
+                        lastMessageId = messages.minByOrNull { it.timestamp }?.id
+                        hasMoreMessages = hasMore
+                        
+                        Log.d(TAG, "加载更多历史消息成功: ${messages.size} 条, 是否有更多: $hasMore")
+                    } else {
+                        hasMoreMessages = false
+                        Log.d(TAG, "没有更多历史消息了")
+                    }
+                }.onFailure { exception ->
+                    Log.e(TAG, "加载更多历史消息失败", exception)
+                    _uiStateFlow.value = ConversationUiState.Error("加载更多历史消息失败: ${exception.message}")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "加载更多历史消息异常", e)
+                _uiStateFlow.value = ConversationUiState.Error("加载更多历史消息异常: ${e.message}")
+            } finally {
+                _isLoadingMore.value = false
+            }
+        }
+    }
+    
+    /**
+     * 发送消息
+     */
+    fun sendMessage(content: String, documentIds: List<String>? = null) {
+        if (content.isBlank()) return
+        
+        viewModelScope.launch {
+            try {
+                // 获取当前状态
+                val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return@launch
+                val conversationId = currentState.conversationId ?: return@launch
+                
+                // 更新状态为正在接收响应
+                _uiStateFlow.value = currentState.copy(
+                    isReceivingResponse = true,
+                    messageInput = "",  // 清空输入框
+                    error = null  // 清除错误
+                )
+                
+                // 创建用户消息
+                val userMessage = Message(
+                    id = UUID.randomUUID().toString(),
+                    role = MessageRole.USER,
+                    content = content,
+                    timestamp = System.currentTimeMillis()
+                )
+                
+                // 创建助手消息的ID
+                currentAssistantMessageId = UUID.randomUUID().toString()
+                currentAssistantContent.clear()
+                
+                // 创建占位助手消息
+                val assistantMessage = Message(
+                    id = currentAssistantMessageId!!,
+                    role = MessageRole.ASSISTANT,
+                    content = "",  // 初始为空
+                    timestamp = System.currentTimeMillis()
+                )
+                
+                // 更新消息列表
+                val updatedMessages = currentState.messages + userMessage + assistantMessage
+                _uiStateFlow.value = (_uiStateFlow.value as ConversationUiState.Success).copy(
+                    messages = updatedMessages,
+                    showAiCharacter = false
+                )
+                
+                // 发送消息到服务器
+                try {
+                    // 直接收集流式响应
+                    conversationRepository.sendMessage(
+                        conversationId = conversationId,
+                        content = content,
+                        documentIds = documentIds
+                    ).collectLatest { event ->
+                        when (event.type) {
+                            MessageEventType.USER_MESSAGE -> {
+                                // 用户消息确认，不需要特殊处理
+                                Log.d(TAG, "用户消息确认: ${event.id}")
+                            }
+                            MessageEventType.ASSISTANT_MESSAGE_START -> {
+                                // 助手消息开始
+                                Log.d(TAG, "助手消息开始: ${event.id}")
+                                // 更新助手消息ID
+                                if (event.id != null) {
+                                    currentAssistantMessageId = event.id
+                                }
+                            }
+                            MessageEventType.ASSISTANT_MESSAGE_DELTA -> {
+                                // 收到内容片段
+                                event.content?.let {
+                                    currentAssistantContent.append(it)
+                                    updateCurrentAssistantMessage()
+                                }
+                            }
+                            MessageEventType.ASSISTANT_MESSAGE_COMPLETE -> {
+                                // 助手消息完成
+                                val successState = _uiStateFlow.value as? ConversationUiState.Success
+                                successState?.let {
+                                    _uiStateFlow.value = it.copy(
+                                        isReceivingResponse = false
+                                    )
+                                }
+                                
+                                // 更新最终消息内容
+                                event.content?.let { finalContent ->
+                                    val messages = (_uiStateFlow.value as? ConversationUiState.Success)?.messages?.toMutableList() ?: return@let
+                                    val assistantIndex = messages.indexOfLast { it.id == currentAssistantMessageId }
+                                    if (assistantIndex != -1) {
+                                        messages[assistantIndex] = messages[assistantIndex].copy(content = finalContent)
+                                        (_uiStateFlow.value as? ConversationUiState.Success)?.let { state ->
+                                            _uiStateFlow.value = state.copy(messages = messages)
+                                        }
+                                    }
+                                }
+                                
+                                // 重置助手消息状态
+                                currentAssistantMessageId = null
+                                currentAssistantContent.clear()
+                                
+                                Log.d(TAG, "消息发送成功并接收到完整响应")
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    // 发送消息失败
+                    val errorState = _uiStateFlow.value as? ConversationUiState.Success
+                    errorState?.let {
+                        _uiStateFlow.value = it.copy(
+                            isReceivingResponse = false,
+                            error = "发送消息失败: ${e.message}"
+                        )
+                    }
+                    
+                    Log.e(TAG, "发送消息失败", e)
+                }
+            } catch (e: Exception) {
+                // 处理异常
+                val errorState = _uiStateFlow.value as? ConversationUiState.Success
+                errorState?.let {
+                    _uiStateFlow.value = it.copy(
+                        isReceivingResponse = false,
+                        error = "发送消息异常: ${e.message}"
+                    )
+                }
+                
+                Log.e(TAG, "发送消息异常", e)
+            }
+        }
+    }
+    
+    /**
+     * 更新当前正在构建的助手消息
+     */
+    private fun updateCurrentAssistantMessage() {
+        if (currentAssistantMessageId == null) return
+        
+        try {
+            val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+            val messages = currentState.messages.toMutableList()
+            
+            // 查找当前助手消息的索引
+            val assistantIndex = messages.indexOfLast { it.id == currentAssistantMessageId }
+            if (assistantIndex == -1) return
+            
+            // 更新助手消息的内容
+            val assistantMessage = messages[assistantIndex]
+            messages[assistantIndex] = assistantMessage.copy(content = currentAssistantContent.toString())
+            
+            // 更新UI状态
+            _uiStateFlow.value = currentState.copy(messages = messages)
+        } catch (e: Exception) {
+            Log.e(TAG, "更新助手消息异常: ${e.message}", e)
+            val currentState = _uiStateFlow.value as? ConversationUiState.Success
+            currentState?.let {
+                _uiStateFlow.value = it.copy(error = "更新助手消息异常: ${e.message}")
+            }
+        }
+    }
+    
+    /**
+     * 清除错误消息
+     */
+    fun clearError() {
+        val currentState = _uiStateFlow.value
+        if (currentState is ConversationUiState.Success) {
+            _uiStateFlow.value = currentState.copy(error = null)
+        }
+    }
+    
+    // 此方法已不再需要，状态直接通过_uiStateFlow更新
+    
+    /**
+     * 更新消息输入
+     */
+    fun updateMessageInput(input: String) {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        _uiStateFlow.value = currentState.copy(messageInput = input)
+    }
+    
+    /**
+     * 更新语音模式
+     */
+    fun updateVoiceMode(enabled: Boolean) {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        _uiStateFlow.value = currentState.copy(isVoiceMode = enabled)
+    }
+    
+    /**
+     * 更新深度思考模式
+     */
+    fun updateThinkDeeplyMode(selected: Boolean) {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        _uiStateFlow.value = currentState.copy(thinkDeeplySelected = selected)
+    }
+    
+    /**
+     * 更新在线搜索模式
+     */
+    fun updateSearchOnlineMode(selected: Boolean) {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        _uiStateFlow.value = currentState.copy(searchOnlineSelected = selected)
+    }
+    
+    /**
+     * 更新工作模式
+     */
+    fun updateWorkingMode(selected: Boolean) {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        _uiStateFlow.value = currentState.copy(workingModeSelected = selected)
+    }
+    
+    /**
+     * 开始语音录制
+     */
+    fun startVoiceRecording(context: Context) {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        if (currentState.isRecording) return
+        
+        voiceRecorder = VoiceRecorder(context)
+        
+        if (voiceRecorder?.hasRecordPermission() != true) {
+            _uiStateFlow.value = currentState.copy(error = "需要录音权限")
+            return
+        }
+        
+        viewModelScope.launch {
+            // 更新为录音状态
+            _uiStateFlow.value = currentState.copy(isRecording = true)
+            
+            try {
+                voiceRecorder?.startRecording()?.collectLatest { amplitude ->
+                    val recordingState = _uiStateFlow.value as? ConversationUiState.Success
+                    recordingState?.let {
+                        _uiStateFlow.value = it.copy(voiceAmplitude = amplitude.toFloat())
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "语音录制异常: ${e.message}", e)
+                val errorState = _uiStateFlow.value as? ConversationUiState.Success
+                errorState?.let {
+                    _uiStateFlow.value = it.copy(
+                        isRecording = false, 
+                        voiceAmplitude = 0f,
+                        error = "语音录制异常: ${e.message}"
+                    )
+                }
+            } finally {
+                val finalState = _uiStateFlow.value as? ConversationUiState.Success
+                finalState?.let {
+                    _uiStateFlow.value = it.copy(isRecording = false, voiceAmplitude = 0f)
+                }
+            }
+        }
+    }
+    
+    /**
+     * 停止语音录制并处理录音
+     */
+    fun stopVoiceRecording() {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        if (!currentState.isRecording) return
+        
+        viewModelScope.launch {
+            try {
+                // 停止录音
+                val audioFile = voiceRecorder?.stopRecording()
+                
+                // 更新状态
+                _uiStateFlow.value = currentState.copy(isRecording = false, voiceAmplitude = 0f)
+                
+                // TODO: 在真实应用中，这里应该将录音文件发送给语音识别服务器进行转写
+                // 目前我们只是模拟这个行为，直接发送一条测试消息
+                if (audioFile != null) {
+                    sendMessage("【语音输入】这里是一条使用语音输入的测试消息")
+                } else {
+                    Log.d(TAG, "录音文件为空")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "停止录音异常: ${e.message}", e)
+                val errorState = _uiStateFlow.value as? ConversationUiState.Success
+                errorState?.let {
+                    _uiStateFlow.value = it.copy(
+                        isRecording = false, 
+                        voiceAmplitude = 0f,
+                        error = "停止录音异常: ${e.message}"
+                    )
+                }
+            }
+        }
+    }
+    
+    /**
+     * 设置ViewModel的Context
+     * 用于需要Context的操作，如语音录制
+     */
+    fun setViewModelContext(context: Context) {
+        this.viewModelContext = context
+    }
+}

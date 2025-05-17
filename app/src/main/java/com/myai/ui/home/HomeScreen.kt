@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -25,15 +26,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.airbnb.lottie.RenderMode
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
@@ -56,44 +49,70 @@ import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.myai.R
-import com.myai.bluetooth.BluetoothViewModel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import com.myai.data.model.Conversation
+import com.myaiapp.ui.components.ConversationTopBar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    bluetoothViewModel: BluetoothViewModel = viewModel(),
+    // UI状态
+    uiState: HomeUiState,
+    
+    // 抽屉状态
+    drawerState: DrawerState,
+    
+    // 回调函数
+    onProfileClick: () -> Unit,
+    onKnowledgeBaseClick: () -> Unit,
+    onConversationClick: (String) -> Unit,
+    onCallClick: () -> Unit,
+    onNewConversationClick: () -> Unit,
+    onHardwareSettingsClick: () -> Unit,
+    onLogoutClick: () -> Unit,
+    onShowProfileSheet: () -> Unit,
+    onHideProfileSheet: () -> Unit,
+    onOpenDrawer: () -> Unit,
+    onCloseDrawer: () -> Unit
 ) {
-    val isConnected by bluetoothViewModel.isConnected.collectAsState()
-    var showAlternateMessage by remember { mutableStateOf(false) }
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    var hasConversationHistory by remember { mutableStateOf(false) } // Demo state - would come from a repository
-    val coroutineScope = rememberCoroutineScope()
-    
-    LaunchedEffect(Unit) {
-        delay(5000)
-        showAlternateMessage = true
-    }
-    
-    // Handle back button press to close drawer if open
+    // 屏蔽了Android的返回按钮，改为关闭抽屉
     BackHandler(enabled = drawerState.isOpen) {
-        coroutineScope.launch {
-            drawerState.close()
-        }
+        onCloseDrawer()
     }
+    
+    // 用户资料底部表单
+    if (uiState.showProfileSheet) {
+        UserProfileBottomSheet(
+            username = uiState.username,
+            isVip = uiState.isVip,
+            isLoading = uiState.isProfileLoading,
+            onDismiss = onHideProfileSheet,
+            onLogout = onLogoutClick
+        )
+    }
+    
+    // 抽屉状态由外部容器组件管理
+    
+    // 是否为首次加载状态
+    val isFirstLoading = uiState.isConversationsLoading && uiState.conversations.isEmpty()
     
     // Using the drawer with the extracted composable
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
+            // 抽屉内容
             AppDrawerContent(
-                hasConversationHistory = hasConversationHistory,
-                onCloseDrawer = {
-                    coroutineScope.launch {
-                        drawerState.close()
-                    }
-                }
+                username = uiState.username,
+                isVip = uiState.isVip,
+                avatarUrl = uiState.avatarUrl,
+                conversations = uiState.conversations,
+                isConversationsLoading = uiState.isConversationsLoading,
+                isFirstLoading = isFirstLoading,
+                onProfileClick = onShowProfileSheet,
+                onKnowledgeBaseClick = onKnowledgeBaseClick,
+                onHardwareSettingsClick = onHardwareSettingsClick,
+                onConversationClick = onConversationClick,
+                onNewConversationClick = onNewConversationClick,
+                onCloseDrawer = onCloseDrawer
             )
         },
         content = {
@@ -110,47 +129,11 @@ fun HomeScreen(
                     )
                     .windowInsetsPadding(WindowInsets.systemBars)
             ) {
-                
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                ) {
-                    // menu
-                    IconButton(
-                        modifier = Modifier.align(Alignment.CenterStart),
-                        onClick = {
-                            coroutineScope.launch {
-                                drawerState.open()
-                            }
-                        }
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_menu),
-                            contentDescription = "Menu"
-                        )
-                    }
-                    
-                    // call and new conversation
-                    Row(
-                        modifier = Modifier.align(Alignment.CenterEnd),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        IconButton(onClick = {}) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_call),
-                                contentDescription = "call"
-                            )
-                        }
-                        
-                        IconButton(onClick = {}) {
-                            Icon(
-                                painterResource(R.drawable.ic_conversation),
-                                contentDescription = "New Conversation"
-                            )
-                        }
-                    }
-                }
+                ConversationTopBar(
+                    onMenuClick = onOpenDrawer,
+                    onCallClick = onCallClick,
+                    onNewConversationClick = onNewConversationClick
+                )
                 
                 Box(
                     modifier = Modifier
@@ -204,7 +187,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .constrainAs(messageBubble) {
                                     top.linkTo(
-                                        background.top, margin = if (!showAlternateMessage) {
+                                        background.top, margin = if (!uiState.showAlternateMessage) {
                                             12.dp
                                         } else {
                                             178.dp
@@ -220,7 +203,7 @@ fun HomeScreen(
                                 .padding(horizontal = 16.dp)
                         ) {
                             Text(
-                                text = if (!showAlternateMessage) {
+                                text = if (!uiState.showAlternateMessage) {
                                     "Hello! I'm ELLA, your AI Friend"
                                 } else {
                                     "Is there anything you want to know?"
@@ -260,9 +243,6 @@ fun HomeScreen(
                         // Button row with microphone and keyboard
                         Row(
                             modifier = Modifier
-                                .height(72.dp)
-                                .clip(RoundedCornerShape(36.dp))
-                                .background(Color.White)
                                 .padding(16.dp)
                                 .constrainAs(buttonRow) {
                                     bottom.linkTo(statusRow.top, margin = 30.dp)
@@ -273,7 +253,7 @@ fun HomeScreen(
                         ) {
                             // Microphone button
                             IconButton(
-                                onClick = { /* Handle microphone click */ },
+                                onClick = {}, // 处理麦克风点击，如通过ViewModel
                                 modifier = Modifier
                                     .size(80.dp, 40.dp)
                                     .clip(RoundedCornerShape(40.dp))
@@ -287,9 +267,9 @@ fun HomeScreen(
                             
                             Spacer(modifier = Modifier.width(16.dp))
                             
-                            // Keyboard button
+                            // new conversation button
                             IconButton(
-                                onClick = { /* Handle text input */ },
+                                onClick = onNewConversationClick,
                                 modifier = Modifier
                                     .size(80.dp, 40.dp)
                             ) {
@@ -311,7 +291,7 @@ fun HomeScreen(
                                 bottom.linkTo(parent.bottom, margin = 54.dp)
                             }
                         ) {
-                            if (!isConnected) {
+                            if (!uiState.isBluetoothConnected) {
                                 //TODO() 可以点击链接蓝牙
                                 Text(
                                     text = "Click to connect to the Bluetooth device and have a pleasant chat on the device",
@@ -331,7 +311,14 @@ fun HomeScreen(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     //TODO()显示设备的电量
-                                    Icon(
+                                    uiState.bluetoothBatteryLevel?.let { batteryLevel ->
+                                        Text(
+                                            text = "$batteryLevel%",
+                                            color = Color(0xFF43C690),
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(start = 4.dp)
+                                        )
+                                    } ?: Icon(
                                         painter = painterResource(id = R.drawable.ic_email),
                                         contentDescription = "Bluetooth Connected",
                                         tint = Color(0xFF4CD964),
@@ -369,6 +356,35 @@ fun HomeScreenPreview() {
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        HomeScreen()
+        // 为Preview创建模拟数据和回调
+        val mockUiState = HomeUiState(
+            username = "Preview User",
+            isVip = true,
+            conversations = listOf(
+                Conversation(
+                    id = "1",
+                    title = "Sample Conversation",
+                    createdAt = "2023-01-01",
+                    updatedAt = "2023-01-01",
+                )
+            )
+        )
+        val mockDrawerState = DrawerState(DrawerValue.Closed)
+        
+        HomeScreen(
+            uiState = mockUiState,
+            drawerState = mockDrawerState,
+            onProfileClick = {},
+            onKnowledgeBaseClick = {},
+            onConversationClick = {},
+            onCallClick = {},
+            onNewConversationClick = {},
+            onHardwareSettingsClick = {},
+            onLogoutClick = {},
+            onShowProfileSheet = {},
+            onHideProfileSheet = {},
+            onOpenDrawer = {},
+            onCloseDrawer = {}
+        )
     }
 }

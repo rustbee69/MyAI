@@ -1,0 +1,43 @@
+package com.myai.ui.conversation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+
+/**
+ * 封装对话界面的所有用户交互动作
+ */
+data class ConversationActions(
+    val onMessageInputChanged: (String) -> Unit = {},
+    val onSendMessage: (String) -> Unit = {},
+    val onToggleVoiceMode: (Boolean) -> Unit = {},
+    val onStopRecording: () -> Unit = {},
+    val onToggleThinkDeeply: (Boolean) -> Unit = {},
+    val onToggleSearchOnline: (Boolean) -> Unit = {},
+    val onToggleWorkingMode: (Boolean) -> Unit = {},
+    val onOpenDrawer: () -> Unit = {},
+    val onNewConversation: () -> Unit = {},
+    val onVoiceCall: () -> Unit = {},
+    val onConversationClick: (String) -> Unit = {}  // 添加会话点击回调
+)
+
+/**
+ * 创建并记住ConversationActions实例
+ */
+@Composable
+fun rememberConversationActions(coordinator: ConversationCoordinator): ConversationActions {
+    return remember(coordinator) {
+        ConversationActions(
+            onMessageInputChanged = coordinator::onMessageInputChanged,
+            onSendMessage = coordinator::onSendMessage,
+            onToggleVoiceMode = coordinator::onToggleVoiceMode,
+            onStopRecording = coordinator::onStopRecording,
+            onToggleThinkDeeply = coordinator::onToggleThinkDeeply,
+            onToggleSearchOnline = coordinator::onToggleSearchOnline,
+            onToggleWorkingMode = coordinator::onToggleWorkingMode,
+            onOpenDrawer = coordinator::onOpenDrawer,
+            onNewConversation = coordinator::onNewConversation,
+            onVoiceCall = coordinator::onVoiceCall,
+            onConversationClick = coordinator::onConversationClick
+        )
+    }
+}

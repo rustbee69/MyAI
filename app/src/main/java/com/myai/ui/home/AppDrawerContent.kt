@@ -4,8 +4,12 @@ import android.util.Log
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,20 +29,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,23 +45,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.myai.R
-import com.myai.data.api.NetworkClient
-import com.myai.data.datastore.TokenDataStore
-import com.myai.data.datastore.UserPreferences
-import com.myai.navigation.KnowledgeBaseDestination
-import com.myai.navigation.LoginScreenDestination
-import com.myai.navigation.MainScreenDestination
-import com.myai.ui.user.UserProfileViewModel
-import kotlinx.coroutines.launch
-import org.koin.androidx.compose.koinViewModel
+import com.myai.data.model.Conversation
 
 /**
  * Drawer content for the app
@@ -72,71 +60,22 @@ import org.koin.androidx.compose.koinViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppDrawerContent(
-    hasConversationHistory: Boolean = false,
+    // UI 数据
+    username: String,
+    isVip: Boolean,
+    avatarUrl: String?,
+    conversations: List<Conversation>,
+    isConversationsLoading: Boolean,
+    // 是否为首次加载
+    isFirstLoading: Boolean = false,
+    // 事件处理
+    onProfileClick: () -> Unit = {},
+    onKnowledgeBaseClick: () -> Unit = {},
+    onHardwareSettingsClick: () -> Unit = {},
+    onConversationClick: (String) -> Unit = {},
+    onNewConversationClick: () -> Unit = {},
     onCloseDrawer: () -> Unit = {}
 ) {
-    val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
-    val navigator = LocalNavigator.currentOrThrow
-    
-    // 使用 Koin 获取 UserProfileViewModel 实例
-    val userProfileViewModel: UserProfileViewModel = koinViewModel()
-    
-    // 获取用户信息状态
-    val isLoading by userProfileViewModel.isLoading.collectAsState()
-    val error by userProfileViewModel.error.collectAsState()
-    
-    // 用户数据
-    val username by UserPreferences.getUsernameFlow(context).collectAsState(initial = "User")
-    val isVip by UserPreferences.getVipStatusFlow(context).collectAsState(initial = false)
-    val avatarUrl by UserPreferences.getAvatarUrlFlow(context).collectAsState(initial = null)
-    
-    // 在组件首次构建时获取最新用户信息
-    LaunchedEffect(Unit) {
-        userProfileViewModel.fetchUserProfile(context)
-    }
-    
-    // 观察登出状态
-    val logoutSuccess by userProfileViewModel.logoutSuccess.collectAsState()
-    // 底部表单状态
-    var showProfileSheet by remember { mutableStateOf(false) }
-    
-    // 处理登出成功后的操作
-    LaunchedEffect(logoutSuccess) {
-        if (logoutSuccess) {
-            // 清除网络客户端令牌
-            NetworkClient.setToken(null)
-            
-            // 关闭底部表单和抽屉
-            showProfileSheet = false
-            onCloseDrawer()
-            
-            // 导航回登录页面
-            navigator.replaceAll(LoginScreenDestination())
-        }
-    }
-    
-    // 显示底部表单
-    if (showProfileSheet) {
-        UserProfileBottomSheet(
-            username = username,
-            isVip = isVip,
-            isLoading = isLoading,
-            onDismiss = { 
-                // 如果正在加载中，不允许关闭底部表单
-                if (!isLoading) {
-                    showProfileSheet = false 
-                }
-            },
-            onLogout = {
-                // 底部表单点击登出时，只需调用ViewModel的logout方法
-                // 其它操作在LaunchedEffect中统一处理
-                coroutineScope.launch {
-                    userProfileViewModel.logout(context)
-                }
-            }
-        )
-    }
     
     ModalDrawerSheet(
         modifier = Modifier.width(300.dp),
@@ -150,33 +89,18 @@ fun AppDrawerContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp)
-                .clickable { showProfileSheet = true },  // 点击打开底部表单
+                .clickable { onProfileClick() },  // 使用回调处理个人资料点击
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 头像
             Box {
                 Log.d("AppDrawerContent", "avatarUrl = $avatarUrl")
                 if (avatarUrl != null) {
-                    // 打印头像详细URL
-                    Log.d("AppDrawerContent", "Attempting to load avatar from: $avatarUrl")
-                    
                     // 构建详细的图片请求
+                    val context = LocalContext.current
                     val imageRequest = ImageRequest.Builder(context)
                         .data(avatarUrl)
-                        // 使用crossfade代替placeholder
                         .crossfade(true)
-                        .listener(
-                            onStart = {
-                                Log.d("AppDrawerContent", "Starting to load avatar")
-                            },
-                            onSuccess = { _, _ ->
-                                Log.d("AppDrawerContent", "Avatar loaded successfully")
-                            },
-                            onError = { _, throwable ->
-                                Log.e("AppDrawerContent", "Avatar load error: ${throwable.throwable.localizedMessage}")
-                                Log.e("AppDrawerContent", "Stack trace: ${throwable.throwable.stackTraceToString()}")
-                            }
-                        )
                         .build()
                     
                     // 加载网络头像
@@ -255,7 +179,7 @@ fun AppDrawerContent(
             // 知识库
             IconButton(onClick = {
                 onCloseDrawer()
-                navigator.push(KnowledgeBaseDestination())
+                onKnowledgeBaseClick()
             }) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_knowledge_base),
@@ -267,7 +191,7 @@ fun AppDrawerContent(
             // 硬件管理页面
             IconButton(onClick = {
                 onCloseDrawer()
-                navigator.push(MainScreenDestination())
+                onHardwareSettingsClick()
             }) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_hardware_settings),
@@ -288,10 +212,10 @@ fun AppDrawerContent(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .background(
-                        brush = Brush.verticalGradient(
+                        brush = Brush.horizontalGradient(
                             colors = listOf(
-                                Color(0xFFACA5FC), // Top color
-                                Color(0xFFD5D6FB)  // Bottom color
+                                Color(0xFFACA5FC),
+                                Color(0xFFD5D6FB)
                             )
                         )
                     )
@@ -345,74 +269,101 @@ fun AppDrawerContent(
         }
         
         
-        if (hasConversationHistory) {
-            // 对话历史列表
-            Column(modifier = Modifier.fillMaxWidth()) {
-                // 历史对话项目
-                ListItem(
-                    headlineContent = {
+        if (isConversationsLoading) {
+            // 显示加载中状态，区分首次加载和刷新加载
+            if (isFirstLoading) {
+                // 首次加载，显示全屏加载
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 120.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+            } else {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // 仍然显示会话列表
                         Text(
-                            text = "Douyin Entrepreneurial Opportunities",
-                            fontSize = 14.sp,
-                            color = Color(0xFF333333)
+                            text = "30 days",
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF4A4A89)
                         )
-                    },
-                    leadingContent = {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_conversation),
-                            contentDescription = null,
-                            tint = Color(0xFF8F93EA)
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        // 关闭抽屉，打开对话
-                        onCloseDrawer()
-                        // TODO: 打开对应对话
+                        
+                        // 显示当前会话列表
+                        if (conversations.isNotEmpty()) {
+                            renderConversationList(conversations, onConversationClick, onCloseDrawer)
+                        }
                     }
+                    // 已有数据的情况下刷新，显示现有数据的同时在顶部显示小型加载指示器
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 120.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                
+            }
+        } else if (conversations.isNotEmpty()) {
+            // 有对话历史时，显示对话列表
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "30 days",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFF4A4A89)
                 )
                 
-                ListItem(
-                    headlineContent = {
-                        Text(
-                            text = "Recommendations for Designer Order...",
-                            fontSize = 14.sp,
-                            color = Color(0xFF333333)
-                        )
-                    },
-                    leadingContent = {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_conversation),
-                            contentDescription = null,
-                            tint = Color(0xFF8F93EA)
-                        )
-                    },
-                    modifier = Modifier.clickable {
-                        // 关闭抽屉，打开对话
-                        onCloseDrawer()
-                        // TODO: 打开对应对话
+                // 使用可滚动区域包裹对话列表
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f) // 让会话列表填充剩余空间
+                ) {
+                    // 使用LazyColumn来高效渲染列表，支持滚动
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(conversations) { conversation ->
+                            ConversationListItem(
+                                conversation = conversation,
+                                onClick = { 
+                                    onCloseDrawer()
+                                    onConversationClick(conversation.id)
+                                }
+                            )
+                            
+                            // 添加水平分隔线
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 0.dp),
+                                thickness = 0.5.dp,
+                                color = Color(0xFFEEEEEE)
+                            )
+                        }
                     }
-                )
+                }
             }
-        } else {
+        }
+        else {
             // 没有对话历史时的显示
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 Column(
-                    modifier = Modifier.padding(top = 120.dp),
+                    modifier = Modifier.padding(top = 170.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // 导航标题
-                    Text(
-                        text = "Conversation History",
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFF4A4A89)
-                    )
-                    
                     Text(
                         text = "No conversation",
                         fontSize = 20.sp,
@@ -431,22 +382,32 @@ fun AppDrawerContent(
                     
                     Spacer(modifier = Modifier.height(24.dp))
                     
-                    Button(
-                        onClick = {
-                            // 关闭抽屉，开始新对话
-                            onCloseDrawer()
-                            // TODO: 开始新对话的逻辑
-                        },
+                    Box(
                         modifier = Modifier
                             .padding(horizontal = 36.dp)
                             .fillMaxWidth()
-                            .height(44.dp),
-                        shape = RoundedCornerShape(44.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFCAB5FF)
-                        )
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(44.dp))
+                            .background(
+                                brush = Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color(0xFFD49FFF),
+                                        Color(0xFF5E5FD6)
+                                    )
+                                )
+                            )
+                            .clickable {
+                                onCloseDrawer()
+                                onNewConversationClick()
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text("Start a new conversation")
+                        Text(
+                            text = "Start a new conversation", 
+                            fontSize = 13.sp,
+                            color = Color.White,
+                            fontWeight = FontWeight.Medium
+                        )
                     }
                 }
             }
@@ -462,7 +423,16 @@ fun AppDrawerContent(
 fun EmptyDrawerPreview() {
     Surface {
         AppDrawerContent(
-            hasConversationHistory = false
+            username = "User",
+            isVip = false,
+            avatarUrl = null,
+            conversations = emptyList(),
+            isConversationsLoading = false,
+            onProfileClick = {},
+            onKnowledgeBaseClick = {},
+            onHardwareSettingsClick = {},
+            onConversationClick = {},
+            onNewConversationClick = {}
         )
     }
 }
@@ -475,7 +445,182 @@ fun EmptyDrawerPreview() {
 fun DrawerWithHistoryPreview() {
     Surface {
         AppDrawerContent(
-            hasConversationHistory = true
+            username = "Rust",
+            isVip = true,
+            avatarUrl = null,
+            conversations = listOf(
+                Conversation(
+                    "1",
+                    "Douyin Entrepreneurial Opportunities",
+                    System.currentTimeMillis().toString(),
+                    System.currentTimeMillis().toString()
+                ),
+                Conversation(
+                    "2",
+                    "Recommendations for Designer Order...",
+                    System.currentTimeMillis().toString(),
+                    System.currentTimeMillis().toString()
+                )
+            ),
+            isConversationsLoading = false,
+            onProfileClick = {},
+            onKnowledgeBaseClick = {},
+            onHardwareSettingsClick = {},
+            onConversationClick = {},
+            onNewConversationClick = {}
+        )
+    }
+}
+
+/**
+ * Preview of drawer with loading state
+ */
+@Preview(showBackground = true, widthDp = 300)
+@Composable
+fun LoadingDrawerPreview() {
+    Surface {
+        AppDrawerContent(
+            username = "User",
+            isVip = false,
+            avatarUrl = null,
+            conversations = emptyList(),
+            isConversationsLoading = true,
+            isFirstLoading = true, // 首次加载状态
+            onProfileClick = {},
+            onKnowledgeBaseClick = {},
+            onHardwareSettingsClick = {},
+            onConversationClick = {},
+            onNewConversationClick = {}
+        )
+    }
+}
+
+/**
+ * Preview of drawer with refresh loading state
+ */
+@Preview(showBackground = true, widthDp = 300)
+@Composable
+fun RefreshLoadingDrawerPreview() {
+    Surface {
+        AppDrawerContent(
+            username = "User",
+            isVip = false,
+            avatarUrl = null,
+            conversations = listOf(
+                Conversation(
+                    "1",
+                    "Douyin Entrepreneurial Opportunities",
+                    System.currentTimeMillis().toString(),
+                    System.currentTimeMillis().toString()
+                ),
+                Conversation(
+                    "2",
+                    "Recommendations for Designer Order...",
+                    System.currentTimeMillis().toString(),
+                    System.currentTimeMillis().toString()
+                )
+            ),
+            isConversationsLoading = true,
+            isFirstLoading = false, // 非首次加载，显示刷新状态
+            onProfileClick = {},
+            onKnowledgeBaseClick = {},
+            onHardwareSettingsClick = {},
+            onConversationClick = {},
+            onNewConversationClick = {}
+        )
+    }
+}
+
+/**
+ * 渲染会话列表
+ */
+@Composable
+private fun renderConversationList(
+    conversations: List<Conversation>,
+    onConversationClick: (String) -> Unit,
+    onCloseDrawer: () -> Unit
+) {
+    
+    conversations.forEachIndexed { index, conversation ->
+        // 对每个项目创建独立的interaction source来监听按下状态
+        val interactionSource = remember { MutableInteractionSource() }
+        val isPressed by interactionSource.collectIsPressedAsState()
+        
+        // 按下时的颜色和样式
+        val textColor = if (isPressed) Color(0xFF3D4A8E) else Color(0xFF333333)
+        
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp) // 外部边距
+                .clip(RoundedCornerShape(8.dp)) // 添加圆角
+                .background(if (isPressed) Color.White else Color.Transparent) // 按下时显示白色背景
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null // 去除默认的波纹效果
+                ) {
+                    onCloseDrawer()
+                    onConversationClick(conversation.id)
+                }
+                .padding(horizontal = 12.dp, vertical = 12.dp), // 内部内边距
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(
+                text = conversation.title,
+                fontSize = 14.sp,
+                color = textColor,
+                fontWeight = if (isPressed) FontWeight.Medium else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        
+        // 添加水平分隔线
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 0.dp),
+            thickness = 0.5.dp,
+            color = Color(0xFFEEEEEE)
+        )
+    }
+}
+
+/**
+ * 会话列表项
+ */
+@Composable
+private fun ConversationListItem(
+    conversation: Conversation,
+    onClick: () -> Unit
+) {
+    // 创建独立的interaction source来监听按下状态
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    
+    // 按下时的颜色和样式
+    val textColor = if (isPressed) Color(0xFF3D4A8E) else Color(0xFF333333)
+    
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp) // 外部边距
+            .clip(RoundedCornerShape(8.dp)) // 添加圆角
+            .background(if (isPressed) Color.White else Color.Transparent) // 按下时显示白色背景
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null // 去除默认的波纹效果
+            ) {
+                onClick()
+            }
+            .padding(horizontal = 12.dp, vertical = 12.dp), // 内部内边距
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(
+            text = conversation.title,
+            fontSize = 14.sp,
+            color = textColor,
+            fontWeight = if (isPressed) FontWeight.Medium else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

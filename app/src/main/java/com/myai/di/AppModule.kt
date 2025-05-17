@@ -1,29 +1,37 @@
 package com.myai.di
 
-import org.koin.androidx.viewmodel.dsl.viewModel
-import org.koin.dsl.module
+import com.myai.bluetooth.BluetoothViewModel
 import com.myai.data.api.NetworkClient
 import com.myai.data.repository.AuthRepository
+import com.myai.data.repository.ConversationRepository
 import com.myai.data.repository.DocumentRepository
 import com.myai.data.user.UserManager
 import com.myai.ui.auth.AuthViewModel
 import com.myai.ui.auth.VerificationCodeViewModel
+import com.myai.ui.conversation.ConversationViewModel
+import com.myai.ui.home.HomeScreenViewModel
 import com.myai.ui.knowledge.KnowledgeBaseViewModel
 import com.myai.ui.knowledge.screens.AddFileViewModel
 import com.myai.ui.knowledge.screens.AddImageViewModel
 import com.myai.ui.knowledge.screens.AddLinkViewModel
 import com.myai.ui.knowledge.screens.AddTextViewModel
 import com.myai.ui.user.UserProfileViewModel
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+
 
 // 应用模块定义
 val appModule = module {
+    
     // API 相关
     single { NetworkClient.authApi }
     single { NetworkClient.documentApi }
+    single { NetworkClient.conversationApi }
     
     // 仓库
     single { AuthRepository(get()) }
     single { DocumentRepository(get()) }
+    single { ConversationRepository(get()) }
     
     // 用户管理
     single { UserManager(get()) }
@@ -39,4 +47,11 @@ val appModule = module {
     viewModel { AddLinkViewModel(get()) } // 注入 DocumentRepository
     viewModel { AddFileViewModel(get()) } // 注入 DocumentRepository
     viewModel { AddImageViewModel(get()) } // 注入 DocumentRepository
+    
+    // 对话相关 ViewModel
+    viewModel { (conversationId: String) -> ConversationViewModel(conversationId, get()) }
+    
+    // 首页相关 ViewModel
+    viewModel { BluetoothViewModel() }
+    viewModel { HomeScreenViewModel(get(), get()) } // 注入 ConversationRepository 和 UserProfileViewModel
 }
