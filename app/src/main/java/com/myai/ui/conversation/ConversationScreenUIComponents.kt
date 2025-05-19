@@ -29,8 +29,18 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.myai.R
 import com.myai.data.model.Message
 import com.myai.data.model.MessageRole
+
+/**
+ * 会话按钮类型枚举
+ */
+enum class ConversationActionType(val text: String, val selectedIcon: Int, val unselectedIcon: Int) {
+    THINK_DEEPLY("Think Deeply", R.drawable.ic_conversation_think_deeply_selected, R.drawable.ic_conversation_think_deeply_unselected),
+    SEARCH_ONLINE("Search Online", R.drawable.ic_conversation_search_online_selected, R.drawable.ic_conversation_search_online_unselected),
+    WORKING_MODE("Working Mode", R.drawable.ic_conversation_workink_mode_selected, R.drawable.ic_conversation_workink_mode_unselected)
+}
 
 
 /**
@@ -58,32 +68,6 @@ fun BottomInputArea(
             .background(Color.White)
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        // 功能按钮区域
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            ActionButton(
-                selected = thinkDeeplySelected,
-                onClick = { onToggleThinkDeeply(!thinkDeeplySelected) },
-                text = "Think Deeply"
-            )
-            
-            ActionButton(
-                selected = searchOnlineSelected,
-                onClick = { onToggleSearchOnline(!searchOnlineSelected) },
-                text = "Search Online"
-            )
-            
-            ActionButton(
-                selected = workingModeSelected,
-                onClick = { onToggleWorkingMode(!workingModeSelected) },
-                text = "Working Mode"
-            )
-        }
-        
         // 输入框和发送按钮
         MessageInputField(
             messageInput = messageInput,
@@ -93,43 +77,46 @@ fun BottomInputArea(
             onToggleVoiceMode = onToggleVoiceMode,
             keyboardController = keyboardController
         )
+        
+        // 功能按钮区域
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.Start  // 均匀分布按钮
+        ) {
+            Spacer(modifier = Modifier.width(8.dp))
+            
+            ActionButton(
+                actionType = ConversationActionType.THINK_DEEPLY,
+                selected = thinkDeeplySelected,
+                onClick = { onToggleThinkDeeply(!thinkDeeplySelected) }
+            )
+            
+            Spacer(modifier = Modifier.width(24.dp))
+            
+            ActionButton(
+                actionType = ConversationActionType.SEARCH_ONLINE,
+                selected = searchOnlineSelected,
+                onClick = { onToggleSearchOnline(!searchOnlineSelected) }
+            )
+            
+            Spacer(modifier = Modifier.width(24.dp))
+            
+            ActionButton(
+                actionType = ConversationActionType.WORKING_MODE,
+                selected = workingModeSelected,
+                onClick = { onToggleWorkingMode(!workingModeSelected) }
+            )
+        }
+        
     }
 }
 
-/**
- * 动作按钮组件
- */
 @Composable
 fun ActionButton(
+    actionType: ConversationActionType,
     selected: Boolean,
-    onClick: () -> Unit,
-    text: String
-) {
-    val backgroundColor = if (selected) Color(0xFF4B7BEC) else Color(0xFFF0F3F8)
-    val textColor = if (selected) Color.White else Color.Black
-    
-    Card(
-        modifier = Modifier
-            .padding(horizontal = 4.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = backgroundColor
-        ),
-        onClick = onClick
-    ) {
-        Text(
-            text = text,
-            color = textColor,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-        )
-    }
-}
-
-@Composable
-fun ActionButtonold(
-    icon: Int,
-    text: String,
-    isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -144,17 +131,20 @@ fun ActionButtonold(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
+            // 使用枚举中定义的图标资源
+            val iconRes = if (selected) actionType.selectedIcon else actionType.unselectedIcon
+            
             Icon(
-                painter = painterResource(id = icon),
-                contentDescription = text,
-                tint = Color.Unspecified,
-                modifier = Modifier.size(18.dp)
+                painter = painterResource(id = iconRes),
+                contentDescription = actionType.text,
+                tint = Color.Unspecified,  // 使用图标原色
+                modifier = Modifier.size(16.dp)
             )
-            Spacer(modifier = Modifier.width(4.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = text,
-                color = if (isSelected) Color(0xFF5E5FD6) else Color.Gray,
-                fontSize = 12.sp
+                text = actionType.text,
+                color = if (selected) Color(0xFF3D4A8E) else Color(0xFF333333),
+                fontSize = 10.sp
             )
         }
     }

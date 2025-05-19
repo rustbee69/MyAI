@@ -42,7 +42,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.painterResource
+import com.myai.R
 import com.myai.data.model.Conversation
 import com.myai.ui.home.AppDrawerContent
 import com.myaiapp.ui.components.ConversationTopBar
@@ -334,16 +354,110 @@ fun MessageInputField(
     onToggleVoiceMode: (Boolean) -> Unit,
     keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?
 ) {
-    // 实现消息输入框和发送/语音按钮
-    // 这里需要根据实际UI设计实现
+    val focusRequester = remember { FocusRequester() }
+    
+    // 输入框和发送/语音按钮行
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 这里实现输入框和按钮
-        // 示例实现，需要根据实际UI调整
-        Text(text = "Input field and send/voice buttons would be here")
+        // 输入框外层容器
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xFFF5F8FF))
+                .heightIn(min = 48.dp, max = 120.dp) // 设置最小和最大高度
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            BasicTextField(
+                value = messageInput,
+                onValueChange = onMessageInputChanged,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight() // 自适应高度
+                    .focusRequester(focusRequester),
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    fontSize = 16.sp,
+                    color = Color.Black
+                ),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    imeAction = ImeAction.Send
+                ),
+                keyboardActions = KeyboardActions(
+                    onSend = {
+                        if (messageInput.isNotBlank()) {
+                            onSendMessage(messageInput)
+                            keyboardController?.hide()
+                        }
+                    }
+                ),
+                maxLines = 5, // 最多显示5行
+                decorationBox = { innerTextField ->
+                    Box(
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (messageInput.isEmpty()) {
+                            Text(
+                                text = "What are the restrictive",
+                                color = Color.Gray,
+                                fontSize = 16.sp,
+                                overflow = TextOverflow.Ellipsis,
+                                maxLines = 1
+                            )
+                        }
+                        innerTextField()
+                    }
+                }
+            )
+        }
+        
+        Spacer(modifier = Modifier.width(8.dp))
+        
+        // 发送/语音按钮
+        if (messageInput.isNotBlank()) {
+            // 有文字时显示发送按钮
+            IconButton(
+                onClick = {
+                    onSendMessage(messageInput)
+                    keyboardController?.hide()
+                },
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF3479F6))
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_conversation_send_text),
+                    contentDescription = "Send",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        } else {
+            // 没有文字时显示语音按钮
+            IconButton(
+                onClick = { onToggleVoiceMode(!isVoiceMode) },
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .border(
+                        BorderStroke(1.dp, Color(0xFFD2D2D2)),
+                        shape = CircleShape
+                    )
+            ) {
+                Icon(
+                    painter = painterResource(
+                        id = if (isVoiceMode) R.drawable.ic_conversation_text else R.drawable.ic_conversation_speak
+                    ),
+                    contentDescription = if (isVoiceMode) "Switch to keyboard" else "Switch to voice",
+                    tint = Color.Gray,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
     }
 }
