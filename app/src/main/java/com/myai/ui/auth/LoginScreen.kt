@@ -13,8 +13,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -306,14 +307,19 @@ fun LoginScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                Checkbox(
-                    checked = isAgreementChecked.value,
-                    onCheckedChange = { isAgreementChecked.value = it },
-                    colors = CheckboxDefaults.colors(
-                        checkedColor = Color(0xFF5A5A8E)
-                    )
+                Image(
+                    painter = painterResource(
+                        id = if (isAgreementChecked.value) 
+                            R.drawable.ic_checkbox_checked 
+                        else 
+                            R.drawable.ic_checkbox_unchecked
+                    ),
+                    contentDescription = if (isAgreementChecked.value) "Checked" else "Unchecked",
+                    modifier = Modifier
+                        .size(14.dp)
+                        .clickable { isAgreementChecked.value = !isAgreementChecked.value }
                 )
                 
                 // 创建带有超链接的文本
@@ -376,7 +382,7 @@ fun LoginScreen(
                     },
                     modifier = Modifier.padding(start = 4.dp),
                     style = androidx.compose.ui.text.TextStyle(
-                        fontSize = 14.sp,
+                        fontSize = 12.sp,
                         color = Color(0xFF666666)
                     )
                 )
