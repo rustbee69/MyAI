@@ -2,6 +2,8 @@ package com.myai.ui.auth
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,10 +22,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.widget.Toast
+import androidx.compose.foundation.text.KeyboardActions
 import com.myai.R
 import com.airbnb.lottie.compose.*
 import com.airbnb.lottie.RenderMode
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.input.ImeAction
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,36 +49,45 @@ fun VerificationCodeScreen(
         }
     }
     
-    Box(
+    // 使用Scaffold来帮助处理空间和键盘
+    Scaffold(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF5F8FF))
-            .windowInsetsPadding(WindowInsets.systemBars)
-    ) {
-        // Lottie 动画替代静态图片
-        val composition by rememberLottieComposition(LottieCompositionSpec.Asset("appear.json"))
-        val lottieAnimatable by animateLottieCompositionAsState(
-            composition = composition,
-            isPlaying = true,
-            iterations = LottieConstants.IterateForever,
-            speed = 1.0f
-        )
-        
-        LottieAnimation(
-            composition = composition,
-            progress = { lottieAnimatable },
-            renderMode = RenderMode.AUTOMATIC,  // 自动选择最适合的渲染模式
-            contentScale = ContentScale.Fit,  // 保持原始比例，显示完整动画
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .size(240.dp) // 增大尺寸以显示周边元素
-        )
-        Column(
+            .imePadding(), // 这会让内容在键盘出现时自动上移
+        containerColor = Color(0xFFF5F8FF),
+    ) { innerPadding ->
+        // 使用Box包装所有内容，以便可以放置Lottie动画和内容
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(innerPadding) // 应用Scaffold的内边距
         ) {
+            // Lottie 动画替代静态图片
+            val composition by rememberLottieComposition(LottieCompositionSpec.Asset("appear.json"))
+            val lottieAnimatable by animateLottieCompositionAsState(
+                composition = composition,
+                isPlaying = true,
+                iterations = LottieConstants.IterateForever,
+                speed = 1.0f
+            )
+            
+            LottieAnimation(
+                composition = composition,
+                progress = { lottieAnimatable },
+                renderMode = RenderMode.AUTOMATIC,  // 自动选择最适合的渲染模式
+                contentScale = ContentScale.Fit,  // 保持原始比例，显示完整动画
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .size(240.dp) // 增大尺寸以显示周边元素
+            )
+            
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
             // Back button
             Row(
                 modifier = Modifier
@@ -149,7 +162,17 @@ fun VerificationCodeScreen(
                     )
                 },
                 textStyle = LocalTextStyle.current.copy(color = Color.Black),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Next
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = {
+                        if (isCodeValid) {
+                            onVerifyCode(verificationCode)
+                        }
+                    }
+                ),
                 shape = RoundedCornerShape(28.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color(0xFF3D4A8E),
@@ -205,6 +228,7 @@ fun VerificationCodeScreen(
             }
             
             Spacer(modifier = Modifier.height(24.dp))
+            }
         }
     }
 }
