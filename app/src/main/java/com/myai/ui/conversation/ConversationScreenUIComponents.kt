@@ -1,5 +1,6 @@
 package com.myai.ui.conversation
 
+import android.R.attr.iconTint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -56,7 +57,6 @@ enum class ConversationActionType(val text: String, val selectedIcon: Int, val u
     SEARCH_ONLINE("Search Online", R.drawable.ic_conversation_search_online_selected, R.drawable.ic_conversation_search_online_unselected),
     WORKING_MODE("Working Mode", R.drawable.ic_conversation_workink_mode_selected, R.drawable.ic_conversation_workink_mode_unselected)
 }
-
 
 /**
  * 底部输入区域组件
@@ -148,12 +148,15 @@ fun ActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val backgroundColor = if (selected) Color(0x80C3C8FF) else Color(0xFFF5F5F5)
+    val textColor = if (selected) Color(0xFF3D4A8E) else Color(0xFF333333)
+    
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 6.dp),
-        contentAlignment = Alignment.Center
+            .background(backgroundColor, RoundedCornerShape(20.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -165,14 +168,17 @@ fun ActionButton(
             Icon(
                 painter = painterResource(id = iconRes),
                 contentDescription = actionType.text,
-                tint = Color.Unspecified,  // 使用图标原色
+                tint = Color.Unspecified,
                 modifier = Modifier.size(16.dp)
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            
+            Spacer(modifier = Modifier.width(6.dp))
+            
             Text(
                 text = actionType.text,
-                color = if (selected) Color(0xFF3D4A8E) else Color(0xFF333333),
-                fontSize = 10.sp
+                color = textColor,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
             )
         }
     }
@@ -194,155 +200,6 @@ fun LoadingIndicator() {
         Text(text = "Loading...")
     }
 }
-
-@Composable
-fun LoadingIndicatorback() {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.Start
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color(0xFFD49FFF),
-                            Color(0xFFC3C8FF)
-                        )
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "AI",
-                color = Color.White,
-                fontSize = 14.sp
-            )
-        }
-        
-        Spacer(modifier = Modifier.width(8.dp))
-        
-        Box(
-            modifier = Modifier
-                .padding(start = 4.dp, top = 8.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color.White)
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
-                color = Color(0xFF8F93EA),
-                strokeWidth = 2.dp
-            )
-        }
-    }
-}
-
-@Composable
-fun MessageItemold(message: Message) {
-    val isUser = message.role == MessageRole.USER
-    
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp, horizontal = 8.dp),
-        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
-    ) {
-        if (!isUser) {
-            // AI头像（只在助手消息显示）
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                Color(0xFFD49FFF),
-                                Color(0xFFC3C8FF)
-                            )
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                // 根据截图中AI头像是一个渐变圆形
-                Text(
-                    text = "AI",
-                    color = Color.White,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-        
-        // 消息气泡
-        Box(
-            modifier = Modifier.widthIn(max = 280.dp)
-        ) {
-            if (isUser) {
-                // 用户消息 - 紫色渐变背景
-                Box(
-                    modifier = Modifier
-                        .clip(
-                            RoundedCornerShape(
-                                topStart = 16.dp,
-                                topEnd = 16.dp,
-                                bottomStart = 16.dp,
-                                bottomEnd = 4.dp
-                            )
-                        )
-                        .background(
-                            brush = Brush.linearGradient(
-                                colors = listOf(
-                                    Color(0xFFCAB5FF),
-                                    Color(0xFF8F93EA)
-                                )
-                            )
-                        )
-                ) {
-                    Text(
-                        text = message.content,
-                        color = Color.White,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-            } else {
-                // 助手消息 - 白色背景
-                Box(
-                    modifier = Modifier
-                        .clip(
-                            RoundedCornerShape(
-                                topStart = 4.dp,
-                                topEnd = 16.dp,
-                                bottomStart = 16.dp,
-                                bottomEnd = 16.dp
-                            )
-                        )
-                        .background(Color.White)
-                ) {
-                    Text(
-                        text = message.content,
-                        color = Color(0xFF333333),
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-            }
-        }
-        
-        if (isUser) {
-            Spacer(modifier = Modifier.width(8.dp))
-            
-            // 用户头像位置 (现在我们不显示用户头像)
-            Spacer(modifier = Modifier.size(36.dp))
-        }
-    }
-}
-
 
 @Composable
 fun MessageItem(message: Message) {
