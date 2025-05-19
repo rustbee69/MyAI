@@ -99,36 +99,107 @@ class ConversationRepository(private val conversationApi: ConversationApi) {
     
     /**
      * 发送消息并接收流式响应
+     * 
+     * @param conversationId 会话 ID
+     * @param content 消息内容
+     * @param contentTypes 内容类型过滤，可选值：["file", "text", "image"]
+     * @return 消息事件流
      */
     suspend fun sendMessage(
         conversationId: String, 
         content: String,
-        documentIds: List<String>? = null
+        contentTypes: List<String>? = null
     ): Flow<MessageEvent> = flow {
         try {
-            val request = SendMessageRequest(content, documentIds)
+            // 使用新的API格式请求
+            val request = SendMessageRequest(content, contentTypes)
             val response = conversationApi.sendMessage(conversationId, request)
             
             if (response.isSuccessful && response.body() != null) {
                 val responseBody = response.body()!!
                 val source = responseBody.byteStream().source().buffer()
+                val userMessageEvent = MessageEvent(
+                    type = MessageEventType.USER_MESSAGE,
+                    role = MessageRole.USER,
+                    content = content
+                )
+                emit(userMessageEvent)
+                
+                var assistantContent = ""
+                var messageId: String? = null
+                var isFirstChunk = true
                 
                 // 处理流式响应
                 while (!source.exhausted()) {
                     val line = source.readUtf8Line() ?: continue
                     if (!line.startsWith("data:")) continue
                     
-                    val eventType = when {
-                        line.contains("user_message") -> MessageEventType.USER_MESSAGE
-                        line.contains("assistant_message_start") -> MessageEventType.ASSISTANT_MESSAGE_START
-                        line.contains("assistant_message_delta") -> MessageEventType.ASSISTANT_MESSAGE_DELTA
-                        line.contains("assistant_message_complete") -> MessageEventType.ASSISTANT_MESSAGE_COMPLETE
-                        else -> null
-                    } ?: continue
+                    // 检测是否是最后一条数据
+                    if (line.trim() == "data: [DONE]") {
+                        Log.d(TAG, "收到流式响应结束标记: $line")
+                        
+                        // 发送助手回复完成事件
+                        if (messageId != null && assistantContent.isNotEmpty()) {
+                            emit(MessageEvent(
+                                type = MessageEventType.ASSISTANT_MESSAGE_COMPLETE,
+                                id = messageId,
+                                role = MessageRole.ASSISTANT,
+                                content = assistantContent
+                            ))
+                        }
+                        
+                        // 发送最终完成事件
+                        emit(MessageEvent(
+                            type = MessageEventType.DONE
+                        ))
+                        break  // 收到结束标记后退出循环
+                    }
                     
                     val jsonData = line.substringAfter("data:").trim()
-                    val event = parseEventData(eventType, jsonData)
-                    emit(event)
+                    try {
+                        val streamResponse = gson.fromJson(jsonData, OpenAIStreamResponse::class.java)
+                        
+                        // 从首个消息块获取ID
+                        if (isFirstChunk) {
+                            messageId = streamResponse.id
+                            // 发送助手回复开始事件
+                            emit(MessageEvent(
+                                type = MessageEventType.ASSISTANT_MESSAGE_START,
+                                id = messageId,
+                                role = MessageRole.ASSISTANT
+                            ))
+                            isFirstChunk = false
+                        }
+                        
+                        // 获取内容增量
+                        val contentDelta = streamResponse.choices.firstOrNull()?.delta?.content
+                        if (!contentDelta.isNullOrEmpty()) {
+                            assistantContent += contentDelta
+                            // 发送增量更新事件
+                            val deltaEvent = MessageEvent(
+                                type = MessageEventType.ASSISTANT_MESSAGE_DELTA,
+                                id = messageId,
+                                role = MessageRole.ASSISTANT,
+                                content = contentDelta
+                            )
+                            Log.d(TAG, "发送增量更新事件: id=$messageId, 内容长度=${contentDelta.length}")
+                            emit(deltaEvent)
+                        }
+                        
+                        // 检查是否完成
+                        val finishReason = streamResponse.choices.firstOrNull()?.finish_reason
+                        if (finishReason != null) {
+                            // 发送助手回复完成事件
+                            emit(MessageEvent(
+                                type = MessageEventType.ASSISTANT_MESSAGE_COMPLETE,
+                                id = messageId,
+                                role = MessageRole.ASSISTANT,
+                                content = assistantContent
+                            ))
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "解析SSE流式数据异常", e)
+                    }
                 }
             } else {
                 emit(MessageEvent(
@@ -145,52 +216,5 @@ class ConversationRepository(private val conversationApi: ConversationApi) {
         }
     }
     
-    private fun parseEventData(type: MessageEventType, jsonData: String): MessageEvent {
-        return try {
-            when (type) {
-                MessageEventType.USER_MESSAGE -> {
-                    val data = gson.fromJson(jsonData, UserMessageData::class.java)
-                    MessageEvent(
-                        type = type,
-                        id = data.id,
-                        role = MessageRole.USER,
-                        content = data.content
-                    )
-                }
-                MessageEventType.ASSISTANT_MESSAGE_START -> {
-                    val data = gson.fromJson(jsonData, AssistantMessageStartData::class.java)
-                    MessageEvent(
-                        type = type,
-                        id = data.id,
-                        role = MessageRole.ASSISTANT
-                    )
-                }
-                MessageEventType.ASSISTANT_MESSAGE_DELTA -> {
-                    val data = gson.fromJson(jsonData, AssistantMessageDeltaData::class.java)
-                    MessageEvent(
-                        type = type,
-                        content = data.content
-                    )
-                }
-                MessageEventType.ASSISTANT_MESSAGE_COMPLETE -> {
-                    val data = gson.fromJson(jsonData, AssistantMessageCompleteData::class.java)
-                    MessageEvent(
-                        type = type,
-                        id = data.id,
-                        role = MessageRole.ASSISTANT,
-                        content = data.content
-                    )
-                }
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "解析事件数据异常", e)
-            MessageEvent(type = type)
-        }
-    }
 }
 
-// 为解析事件数据定义的内部类
-private data class UserMessageData(val id: String, val role: String, val content: String)
-private data class AssistantMessageStartData(val id: String, val role: String)
-private data class AssistantMessageDeltaData(val content: String)
-private data class AssistantMessageCompleteData(val id: String, val role: String, val content: String)

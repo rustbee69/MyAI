@@ -53,6 +53,8 @@ class ConversationCoordinator(
     fun onSendMessage(message: String) {
         if (message.isNotBlank()) {
             viewModel.sendMessage(message)
+            // 清空输入框
+            viewModel.updateMessageInput("")
         }
     }
     

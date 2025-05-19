@@ -35,17 +35,18 @@ data class Conversation(
  */
 data class SendMessageRequest(
     @SerializedName("content") val content: String,
-    @SerializedName("documentIds") val documentIds: List<String>? = null
+    @SerializedName("contentTypes") val contentTypes: List<String>? = null // 新格式使用contentTypes而非documentIds
 )
 
 /**
  * 消息事件类型
  */
 enum class MessageEventType {
-    USER_MESSAGE,
-    ASSISTANT_MESSAGE_START,
-    ASSISTANT_MESSAGE_DELTA,
-    ASSISTANT_MESSAGE_COMPLETE
+    USER_MESSAGE,          // 用户消息
+    ASSISTANT_MESSAGE_START,  // 助手回复开始
+    ASSISTANT_MESSAGE_DELTA,  // 助手回复增量更新
+    ASSISTANT_MESSAGE_COMPLETE, // 助手回复完成
+    DONE                   // 响应结束
 }
 
 /**
@@ -118,4 +119,25 @@ data class ApiMessage(
 data class MessageListResponse(
     @SerializedName("messages") val messages: List<ApiMessage>,
     @SerializedName("hasMore") val hasMore: Boolean
+)
+
+/**
+ * OpenAI 格式的流式响应数据模型
+ */
+data class OpenAIStreamResponse(
+    val id: String,
+    @SerializedName("object") val `object`: String,
+    val created: Long,
+    val model: String,
+    val choices: List<OpenAIChoice>
+)
+
+data class OpenAIChoice(
+    val index: Int,
+    val delta: OpenAIDelta,
+    val finish_reason: String?
+)
+
+data class OpenAIDelta(
+    val content: String?
 )

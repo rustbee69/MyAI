@@ -1,7 +1,20 @@
 package com.myai.ui.conversation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateValueAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +33,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +60,7 @@ enum class ConversationActionType(val text: String, val selectedIcon: Int, val u
 
 /**
  * 底部输入区域组件
+ * 整合消息输入框和操作按钮
  */
 @Composable
 fun BottomInputArea(
@@ -61,12 +77,23 @@ fun BottomInputArea(
     onToggleWorkingMode: (Boolean) -> Unit,
     keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?
 ) {
-    // 底部输入区域的实现
+    // 底部弹性输入区域容器
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.White)
+            // 添加底部阴影线
+            .drawWithContent {
+                drawContent()
+                drawLine(
+                    color = Color(0xFFEEEEEE),
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, 0f),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
             .padding(horizontal = 16.dp, vertical = 8.dp)
+            .animateContentSize() // 添加内容大小变化动画
     ) {
         // 输入框和发送按钮
         MessageInputField(
@@ -78,38 +105,39 @@ fun BottomInputArea(
             keyboardController = keyboardController
         )
         
-        // 功能按钮区域
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.Start  // 均匀分布按钮
-        ) {
-            Spacer(modifier = Modifier.width(8.dp))
-            
-            ActionButton(
-                actionType = ConversationActionType.THINK_DEEPLY,
-                selected = thinkDeeplySelected,
-                onClick = { onToggleThinkDeeply(!thinkDeeplySelected) }
-            )
-            
-            Spacer(modifier = Modifier.width(24.dp))
-            
-            ActionButton(
-                actionType = ConversationActionType.SEARCH_ONLINE,
-                selected = searchOnlineSelected,
-                onClick = { onToggleSearchOnline(!searchOnlineSelected) }
-            )
-            
-            Spacer(modifier = Modifier.width(24.dp))
-            
-            ActionButton(
-                actionType = ConversationActionType.WORKING_MODE,
-                selected = workingModeSelected,
-                onClick = { onToggleWorkingMode(!workingModeSelected) }
-            )
+        // 功能按钮区域 - 使用动画来展现
+        AnimatedVisibility(visible = true) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.Start
+            ) {
+                Spacer(modifier = Modifier.width(8.dp))
+                
+                ActionButton(
+                    actionType = ConversationActionType.THINK_DEEPLY,
+                    selected = thinkDeeplySelected,
+                    onClick = { onToggleThinkDeeply(!thinkDeeplySelected) }
+                )
+                
+                Spacer(modifier = Modifier.width(24.dp))
+                
+                ActionButton(
+                    actionType = ConversationActionType.SEARCH_ONLINE,
+                    selected = searchOnlineSelected,
+                    onClick = { onToggleSearchOnline(!searchOnlineSelected) }
+                )
+                
+                Spacer(modifier = Modifier.width(24.dp))
+                
+                ActionButton(
+                    actionType = ConversationActionType.WORKING_MODE,
+                    selected = workingModeSelected,
+                    onClick = { onToggleWorkingMode(!workingModeSelected) }
+                )
+            }
         }
-        
     }
 }
 
@@ -323,6 +351,24 @@ fun MessageItem(message: Message) {
     val textColor = if (isUserMessage) Color.White else Color.Black
     val alignment = if (isUserMessage) Alignment.CenterEnd else Alignment.CenterStart
     
+    // Track the displayed text for assistant messages
+    var displayedText by remember { mutableStateOf("") }
+    
+    // Update the displayed text with animation when message content changes
+    LaunchedEffect(message.id, message.content) {
+        if (isUserMessage) {
+            // For user messages, show immediately
+            displayedText = message.content
+        } else {
+            // For assistant messages, animate the text character by character
+            displayedText = ""
+            message.content.forEachIndexed { index, _ ->
+                displayedText = message.content.take(index + 1)
+                delay(20) // Adjust typing speed here (20ms per character)
+            }
+        }
+    }
+    
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -332,7 +378,8 @@ fun MessageItem(message: Message) {
         Card(
             modifier = Modifier
                 .padding(horizontal = 8.dp)
-                .fillMaxWidth(0.8f),
+                .fillMaxWidth(0.8f)
+                .animateContentSize(),
             shape = RoundedCornerShape(
                 topStart = 16.dp,
                 topEnd = 16.dp,
@@ -344,7 +391,7 @@ fun MessageItem(message: Message) {
             )
         ) {
             Text(
-                text = message.content,
+                text = if (isUserMessage) message.content else displayedText,
                 color = textColor,
                 modifier = Modifier.padding(12.dp)
             )

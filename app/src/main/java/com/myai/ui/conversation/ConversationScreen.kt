@@ -1,5 +1,11 @@
 package com.myai.ui.conversation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,10 +47,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.CircleShape
@@ -58,15 +69,19 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
+import cafe.adriel.voyager.core.lifecycle.DefaultScreenLifecycleOwner.onDispose
 import com.myai.R
 import com.myai.data.model.Conversation
 import com.myai.ui.home.AppDrawerContent
 import com.myaiapp.ui.components.ConversationTopBar
 import kotlinx.coroutines.launch
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * 纯UI组件，显示会话界面
@@ -344,6 +359,7 @@ fun ConversationContent(
 
 /**
  * 消息输入框组件
+ * 支持动态高度调整，并在有文字时显示发送按钮
  */
 @Composable
 fun MessageInputField(
@@ -355,13 +371,25 @@ fun MessageInputField(
     keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?
 ) {
     val focusRequester = remember { FocusRequester() }
+    val hasContent = messageInput.isNotBlank()
+    // 添加发送按钮显示动画
+    val buttonAlpha by animateFloatAsState(
+        targetValue = if (hasContent) 1f else 0f,
+        animationSpec = tween(150), label = ""
+    )
+    
+    // 计算文本内容高度
+    val textLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
+    val textHeight = textLayoutResult.value?.size?.height ?: 0
+    // 动态计算输入框的高度，基于内容高度
+    val inputFieldHeight = max(48.dp.value, min(120.dp.value, with(LocalDensity.current) { textHeight.toDp().value })).dp
     
     // 输入框和发送/语音按钮行
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.Bottom // 更改为Bottom对齐，以便于多行时按钮位置正确
     ) {
         // 输入框外层容器
         Box(
@@ -369,7 +397,7 @@ fun MessageInputField(
                 .weight(1f)
                 .clip(RoundedCornerShape(24.dp))
                 .background(Color(0xFFF5F8FF))
-                .heightIn(min = 48.dp, max = 120.dp) // 设置最小和最大高度
+                .height(inputFieldHeight) // 使用计算出的高度
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             BasicTextField(
@@ -378,10 +406,12 @@ fun MessageInputField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .wrapContentHeight() // 自适应高度
+                    .align(Alignment.CenterStart) // 悬浮位置
                     .focusRequester(focusRequester),
                 textStyle = androidx.compose.ui.text.TextStyle(
                     fontSize = 16.sp,
-                    color = Color.Black
+                    color = Color.Black,
+                    lineHeight = 20.sp // 添加行高以便于多行显示
                 ),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Text,
@@ -389,20 +419,21 @@ fun MessageInputField(
                 ),
                 keyboardActions = KeyboardActions(
                     onSend = {
-                        if (messageInput.isNotBlank()) {
+                        if (hasContent) {
                             onSendMessage(messageInput)
                             keyboardController?.hide()
                         }
                     }
                 ),
                 maxLines = 5, // 最多显示5行
+                onTextLayout = { result -> textLayoutResult.value = result }, // 添加文本布局回调
                 decorationBox = { innerTextField ->
                     Box(
                         contentAlignment = Alignment.CenterStart
                     ) {
                         if (messageInput.isEmpty()) {
                             Text(
-                                text = "What are the restrictive",
+                                text = "Ask me anything...", // 更改提示文字
                                 color = Color.Gray,
                                 fontSize = 16.sp,
                                 overflow = TextOverflow.Ellipsis,
@@ -417,47 +448,64 @@ fun MessageInputField(
         
         Spacer(modifier = Modifier.width(8.dp))
         
-        // 发送/语音按钮
-        if (messageInput.isNotBlank()) {
-            // 有文字时显示发送按钮
-            IconButton(
-                onClick = {
-                    onSendMessage(messageInput)
-                    keyboardController?.hide()
-                },
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF3479F6))
+        // 创建一个固定大小的容器，用于放置发送或语音按钮
+        Box(modifier = Modifier.size(44.dp)) {
+            // 发送按钮 - 当有内容时显示
+            this@Row.AnimatedVisibility(
+                visible = hasContent,
+                enter = fadeIn(animationSpec = tween(150)),
+                exit = fadeOut(animationSpec = tween(150))
             ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_conversation_send_text),
-                    contentDescription = "Send",
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        } else {
-            // 没有文字时显示语音按钮
-            IconButton(
-                onClick = { onToggleVoiceMode(!isVoiceMode) },
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .border(
-                        BorderStroke(1.dp, Color(0xFFD2D2D2)),
-                        shape = CircleShape
+                IconButton(
+                    onClick = {
+                        onSendMessage(messageInput)
+                        keyboardController?.hide()
+                    },
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF3479F6))
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_conversation_send_text),
+                        contentDescription = "Send",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
                     )
+                }
+            }
+            
+            // 语音按钮 - 当没有内容时显示
+            this@Row.AnimatedVisibility(
+                visible = !hasContent,
+                enter = fadeIn(animationSpec = tween(150)),
+                exit = fadeOut(animationSpec = tween(150))
             ) {
-                Icon(
-                    painter = painterResource(
-                        id = if (isVoiceMode) R.drawable.ic_conversation_text else R.drawable.ic_conversation_speak
-                    ),
-                    contentDescription = if (isVoiceMode) "Switch to keyboard" else "Switch to voice",
-                    tint = Color.Gray,
-                    modifier = Modifier.size(22.dp)
-                )
+                IconButton(
+                    onClick = { onToggleVoiceMode(!isVoiceMode) },
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .border(
+                            BorderStroke(1.dp, Color(0xFFD2D2D2)),
+                            shape = CircleShape
+                        )
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            id = if (isVoiceMode) R.drawable.ic_conversation_text else R.drawable.ic_conversation_speak
+                        ),
+                        contentDescription = if (isVoiceMode) "Switch to keyboard" else "Switch to voice",
+                        tint = Color.Gray,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
         }
+    }
+    
+    // 消除副作用请求焦点
+    DisposableEffect(Unit) {
+        onDispose { }
     }
 }

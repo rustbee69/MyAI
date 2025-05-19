@@ -2,6 +2,7 @@ package com.myai.ui.conversation
 
 import android.content.Context
 import android.util.Log
+import android.util.Log.e
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.myai.data.model.Conversation
@@ -9,11 +10,13 @@ import com.myai.data.model.Message
 import com.myai.data.model.MessageEventType
 import com.myai.data.model.MessageRole
 import com.myai.data.repository.ConversationRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 class ConversationViewModel(
@@ -205,8 +208,11 @@ class ConversationViewModel(
     
     /**
      * 发送消息
+     * 
+     * @param content 消息内容
+     * @param contentTypes 内容类型过滤，可选值：["file", "text", "image"]
      */
-    fun sendMessage(content: String, documentIds: List<String>? = null) {
+    fun sendMessage(content: String, contentTypes: List<String>? = null) {
         if (content.isBlank()) return
         
         viewModelScope.launch {
@@ -226,25 +232,21 @@ class ConversationViewModel(
                 val userMessage = Message(
                     id = UUID.randomUUID().toString(),
                     role = MessageRole.USER,
-                    content = content,
-                    timestamp = System.currentTimeMillis()
+                    content = content
                 )
                 
-                // 创建助手消息的ID
-                currentAssistantMessageId = UUID.randomUUID().toString()
+                // 创建初始的助手消息
+                currentAssistantMessageId = "temp_${UUID.randomUUID()}"
                 currentAssistantContent.clear()
                 
-                // 创建占位助手消息
-                val assistantMessage = Message(
+                // 更新消息列表
+                val updatedMessages = currentState.messages + userMessage + Message(
                     id = currentAssistantMessageId!!,
                     role = MessageRole.ASSISTANT,
-                    content = "",  // 初始为空
-                    timestamp = System.currentTimeMillis()
+                    content = ""
                 )
                 
-                // 更新消息列表
-                val updatedMessages = currentState.messages + userMessage + assistantMessage
-                _uiStateFlow.value = (_uiStateFlow.value as ConversationUiState.Success).copy(
+                _uiStateFlow.value = currentState.copy(
                     messages = updatedMessages,
                     showAiCharacter = false
                 )
@@ -252,11 +254,13 @@ class ConversationViewModel(
                 // 发送消息到服务器
                 try {
                     // 直接收集流式响应
+                    Log.d(TAG, "开始收集消息事件流...")
                     conversationRepository.sendMessage(
                         conversationId = conversationId,
                         content = content,
-                        documentIds = documentIds
-                    ).collectLatest { event ->
+                        contentTypes = contentTypes
+                    ).collect { event ->
+                        Log.d(TAG, "收到消息事件: type=${event.type}, id=${event.id}, content_length=${event.content?.length ?: 0}")
                         when (event.type) {
                             MessageEventType.USER_MESSAGE -> {
                                 // 用户消息确认，不需要特殊处理
@@ -265,17 +269,35 @@ class ConversationViewModel(
                             MessageEventType.ASSISTANT_MESSAGE_START -> {
                                 // 助手消息开始
                                 Log.d(TAG, "助手消息开始: ${event.id}")
-                                // 更新助手消息ID
+                                // 更新助手消息ID并更新消息列表
                                 if (event.id != null) {
+                                    val oldId = currentAssistantMessageId
                                     currentAssistantMessageId = event.id
+                                    
+                                    // 更新消息列表中的消息ID
+                                    val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return@collect
+                                    val messages = currentState.messages.toMutableList()
+                                    val assistantIndex = messages.indexOfFirst { it.id == oldId }
+                                    
+                                    if (assistantIndex != -1) {
+                                        val assistantMessage = messages[assistantIndex]
+                                        messages[assistantIndex] = assistantMessage.copy(id = event.id)
+                                        _uiStateFlow.value = currentState.copy(messages = messages)
+                                        Log.d(TAG, "已更新助手消息ID: $oldId -> ${event.id}")
+                                    } else {
+                                        Log.e(TAG, "未找到要更新的助手消息，ID: $oldId")
+                                    }
                                 }
                             }
                             MessageEventType.ASSISTANT_MESSAGE_DELTA -> {
                                 // 收到内容片段
-                                event.content?.let {
-                                    currentAssistantContent.append(it)
+                                Log.d(TAG, "处理 ASSISTANT_MESSAGE_DELTA 事件, id: ${event.id}")
+                                event.content?.let { content ->
+                                    Log.d(TAG, "追加内容: ${content.length} 字符")
+                                    currentAssistantContent.append(content)
+                                    Log.d(TAG, "更新前 currentAssistantContent 长度: ${currentAssistantContent.length}")
                                     updateCurrentAssistantMessage()
-                                }
+                                } ?: Log.d(TAG, "ASSISTANT_MESSAGE_DELTA 事件内容为空")
                             }
                             MessageEventType.ASSISTANT_MESSAGE_COMPLETE -> {
                                 // 助手消息完成
@@ -303,6 +325,18 @@ class ConversationViewModel(
                                 currentAssistantContent.clear()
                                 
                                 Log.d(TAG, "消息发送成功并接收到完整响应")
+                            }
+                            MessageEventType.DONE -> {
+                                // 响应结束事件
+                                Log.d(TAG, "收到DONE事件，消息流结束")
+                                
+                                // 标记响应接收完成
+                                val successState = _uiStateFlow.value as? ConversationUiState.Success
+                                successState?.let {
+                                    _uiStateFlow.value = it.copy(
+                                        isReceivingResponse = false
+                                    )
+                                }
                             }
                         }
                     }
@@ -334,36 +368,6 @@ class ConversationViewModel(
     }
     
     /**
-     * 更新当前正在构建的助手消息
-     */
-    private fun updateCurrentAssistantMessage() {
-        if (currentAssistantMessageId == null) return
-        
-        try {
-            val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
-            val messages = currentState.messages.toMutableList()
-            
-            // 查找当前助手消息的索引
-            val assistantIndex = messages.indexOfLast { it.id == currentAssistantMessageId }
-            if (assistantIndex == -1) return
-            
-            // 更新助手消息的内容
-            val assistantMessage = messages[assistantIndex]
-            messages[assistantIndex] = assistantMessage.copy(content = currentAssistantContent.toString())
-            
-            // 更新UI状态
-            _uiStateFlow.value = currentState.copy(messages = messages)
-        } catch (e: Exception) {
-            Log.e(TAG, "更新助手消息异常: ${e.message}", e)
-            val currentState = _uiStateFlow.value as? ConversationUiState.Success
-            currentState?.let {
-                _uiStateFlow.value = it.copy(error = "更新助手消息异常: ${e.message}")
-            }
-        }
-    }
-    
-    /**
-     * 清除错误消息
      */
     fun clearError() {
         val currentState = _uiStateFlow.value
@@ -500,5 +504,29 @@ class ConversationViewModel(
      */
     fun setViewModelContext(context: Context) {
         this.viewModelContext = context
+    }
+    
+    /**
+     * 更新当前正在构建的助手消息内容
+     * 这个方法会在收到新的内容片段时被调用，用于增量更新UI
+     */
+    private fun updateCurrentAssistantMessage() {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        val messageId = currentAssistantMessageId ?: return
+        val currentContent = currentAssistantContent.toString()
+        
+        // 创建新的消息列表
+        val updatedMessages = currentState.messages.map { message ->
+            if (message.id == messageId) {
+                message.copy(content = currentContent)
+            } else {
+                message
+            }
+        }
+        
+        // 更新UI状态
+        _uiStateFlow.value = currentState.copy(messages = updatedMessages)
+        
+        Log.d(TAG, "更新助手消息成功，当前长度: ${currentContent.length}")
     }
 }
