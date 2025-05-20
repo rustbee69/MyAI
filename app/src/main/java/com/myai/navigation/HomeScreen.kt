@@ -3,9 +3,11 @@ package com.myai.navigation
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import com.myai.ui.home.GreetingViewModel
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import org.koin.androidx.compose.koinViewModel
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import cafe.adriel.voyager.core.screen.Screen
@@ -26,6 +28,8 @@ class HomeScreenDestination : Screen {
         val uiState by homeViewModel.uiState.collectAsState()
         val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
         val coroutineScope = rememberCoroutineScope()
+        // 使用Koin获取GreetingViewModel
+        val greetingViewModel: GreetingViewModel = org.koin.androidx.compose.koinViewModel()
         
         // 页面初始化时加载数据
         LaunchedEffect(Unit) {
@@ -55,6 +59,7 @@ class HomeScreenDestination : Screen {
         
         HomeScreen(
             uiState = uiState,
+            greetingViewModel = greetingViewModel,
             drawerState = drawerState,
             onProfileClick = { homeViewModel.showProfileSheet() },
             onKnowledgeBaseClick = {

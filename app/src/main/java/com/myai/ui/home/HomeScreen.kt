@@ -1,6 +1,8 @@
 package com.myai.ui.home
 
 import androidx.activity.compose.BackHandler
+import org.koin.androidx.compose.viewModel
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +29,11 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,13 +56,20 @@ import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.myai.R
 import com.myai.data.model.Conversation
+import com.myai.data.model.GreetingResponse
+import com.myai.data.api.ConversationApi
+
+import com.myai.ui.components.GreetingMessage
 import com.myaiapp.ui.components.ConversationTopBar
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     // UI状态
     uiState: HomeUiState,
+    // 问候语 ViewModel
+    greetingViewModel: GreetingViewModel = org.koin.androidx.compose.viewModel<GreetingViewModel>().value,
     
     // 抽屉状态
     drawerState: DrawerState,
@@ -167,6 +180,29 @@ fun HomeScreen(
                             speed = 1.0f
                         )
                         
+                        // 从 ViewModel 中获取问候语状态
+                        val greetings by greetingViewModel.greetings.collectAsState()
+                        val isLoading by greetingViewModel.isLoading.collectAsState()
+                        
+                        // 当前问候语索引
+                        var currentIndex by remember { mutableStateOf(0) }
+                        
+                        // 计算角度动画
+                        val angle by animateFloatAsState(
+                            targetValue = 60f + (currentIndex * 60) % 360,
+                            label = "greetingAngle"
+                        )
+                        
+                        // 每5秒更新一次位置
+                        LaunchedEffect(greetings) {
+                            if (greetings.isNotEmpty()) {
+                                while (true) {
+                                    delay(5000) // 等待5秒
+                                    currentIndex = (currentIndex + 1) % greetings.size
+                                }
+                            }
+                        }
+                        
                         Box(modifier = Modifier
                             .size(240.dp)
                             .constrainAs(background) {
@@ -174,6 +210,7 @@ fun HomeScreen(
                                 centerHorizontallyTo(parent)
                             }
                         ) {
+                            // AI动画
                             LottieAnimation(
                                 composition = composition,
                                 progress = { lottieAnimatable },
@@ -181,6 +218,15 @@ fun HomeScreen(
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize()
                             )
+                            
+                            // 问候语消息
+                            if (!isLoading && greetings.isNotEmpty()) {
+                                GreetingMessage(
+                                    text = greetings[currentIndex],
+                                    angle = angle,
+                                    modifier = Modifier.align(Alignment.Center)
+                                )
+                            }
                         }
                         
                         // message bubble
@@ -372,8 +418,24 @@ fun HomeScreenPreview() {
         )
         val mockDrawerState = DrawerState(DrawerValue.Closed)
         
+        // 创建一个模拟的GreetingViewModel
+        val mockGreetingViewModel = object : GreetingViewModel(org.koin.java.KoinJavaComponent.get(ConversationRepository::class.java)) {
+            // 重写属性，返回静态数据
+            override val greetings = kotlinx.coroutines.flow.MutableStateFlow(
+                listOf(
+                    "Hello! I'm ELLIA.",
+                    "Hi there! I'm ELLIA.", 
+                    "Welcome! I'm ELLIA.",
+                    "Greetings from ELLIA!",
+                    "ELLIA here to help!"
+                )
+            )
+            override val isLoading = kotlinx.coroutines.flow.MutableStateFlow(false)
+        }
+        
         HomeScreen(
             uiState = mockUiState,
+            greetingViewModel = mockGreetingViewModel,
             drawerState = mockDrawerState,
             onProfileClick = {},
             onKnowledgeBaseClick = {},
