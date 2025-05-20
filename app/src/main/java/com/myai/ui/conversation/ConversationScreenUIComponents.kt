@@ -10,15 +10,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,10 +37,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,14 +56,32 @@ import com.myai.R
 import com.myai.data.model.Message
 import com.myai.data.model.MessageRole
 import kotlinx.coroutines.delay
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * 会话按钮类型枚举
  */
-enum class ConversationActionType(val text: String, val selectedIcon: Int, val unselectedIcon: Int) {
-    THINK_DEEPLY("Think Deeply", R.drawable.ic_conversation_think_deeply_selected, R.drawable.ic_conversation_think_deeply_unselected),
-    SEARCH_ONLINE("Search Online", R.drawable.ic_conversation_search_online_selected, R.drawable.ic_conversation_search_online_unselected),
-    WORKING_MODE("Working Mode", R.drawable.ic_conversation_workink_mode_selected, R.drawable.ic_conversation_workink_mode_unselected)
+enum class ConversationActionType(
+    val text: String,
+    val selectedIcon: Int,
+    val unselectedIcon: Int
+) {
+    THINK_DEEPLY(
+        "Think Deeply",
+        R.drawable.ic_conversation_think_deeply_selected,
+        R.drawable.ic_conversation_think_deeply_unselected
+    ),
+    SEARCH_ONLINE(
+        "Search Online",
+        R.drawable.ic_conversation_search_online_selected,
+        R.drawable.ic_conversation_search_online_unselected
+    ),
+    WORKING_MODE(
+        "Working Mode",
+        R.drawable.ic_conversation_workink_mode_selected,
+        R.drawable.ic_conversation_workink_mode_unselected
+    )
 }
 
 /**
@@ -72,7 +107,7 @@ fun BottomInputArea(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Color.White)
+            .background(Color.Transparent)
             // 添加底部阴影线
             .drawWithContent {
                 drawContent()
@@ -99,20 +134,16 @@ fun BottomInputArea(
         // 功能按钮区域 - 使用动画来展现
         AnimatedVisibility(visible = true) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 8.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Start
             ) {
-                Spacer(modifier = Modifier.width(8.dp))
-                
                 ActionButton(
                     actionType = ConversationActionType.THINK_DEEPLY,
                     selected = thinkDeeplySelected,
                     onClick = { onToggleThinkDeeply(!thinkDeeplySelected) }
                 )
                 
-                Spacer(modifier = Modifier.width(24.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 
                 ActionButton(
                     actionType = ConversationActionType.SEARCH_ONLINE,
@@ -120,7 +151,7 @@ fun BottomInputArea(
                     onClick = { onToggleSearchOnline(!searchOnlineSelected) }
                 )
                 
-                Spacer(modifier = Modifier.width(24.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 
                 ActionButton(
                     actionType = ConversationActionType.WORKING_MODE,
@@ -144,10 +175,10 @@ fun ActionButton(
     
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(28.dp))
             .clickable(onClick = onClick)
             .background(backgroundColor, RoundedCornerShape(20.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -163,12 +194,12 @@ fun ActionButton(
                 modifier = Modifier.size(16.dp)
             )
             
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(2.dp))
             
             Text(
                 text = actionType.text,
                 color = textColor,
-                fontSize = 12.sp,
+                fontSize = 10.sp,
                 fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
             )
         }
@@ -292,6 +323,145 @@ fun MessageItem(message: Message) {
     }
 }
 
+
+/**
+ * 消息输入框组件
+ * 支持动态高度调整，并在输入框内部显示发送按钮
+ */
+@Composable
+fun MessageInputField(
+    messageInput: String,
+    isVoiceMode: Boolean,
+    onMessageInputChanged: (String) -> Unit,
+    onSendMessage: (String) -> Unit,
+    onToggleVoiceMode: (Boolean) -> Unit,
+    keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?
+) {
+    val focusRequester = remember { FocusRequester() }
+    val hasContent = messageInput.isNotBlank()
+    
+    // 计算文本内容高度
+    val textLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
+    val textHeight = textLayoutResult.value?.size?.height ?: 0
+    // 动态计算输入框的高度，基于内容高度
+    val inputFieldHeight = max(
+        48.dp.value,
+        min(120.dp.value, with(LocalDensity.current) { textHeight.toDp().value })
+    ).dp
+    
+    // 输入框和发送/语音按钮行
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // 输入框外层容器
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xFFFFFFFF))
+                .height(inputFieldHeight)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.BottomEnd
+        ) {
+            // 输入框
+            BasicTextField(
+                value = messageInput,
+                onValueChange = onMessageInputChanged,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight()
+                    .align(Alignment.CenterStart)
+                    .focusRequester(focusRequester)
+                    .padding(end = if (hasContent) 36.dp else 0.dp), // 为发送按钮留出空间
+                textStyle = androidx.compose.ui.text.TextStyle(
+                    fontSize = 16.sp,
+                    color = Color.Black,
+                    lineHeight = 20.sp
+                ),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    imeAction = ImeAction.Send
+                ),
+                keyboardActions = KeyboardActions(
+                    onSend = {
+                        if (hasContent) {
+                            onSendMessage(messageInput)
+                            keyboardController?.hide()
+                        }
+                    }
+                ),
+                maxLines = 15,
+                onTextLayout = { result -> textLayoutResult.value = result },
+                decorationBox = { innerTextField ->
+                    Box(
+                        contentAlignment = Alignment.CenterStart,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (messageInput.isEmpty()) {
+                            Text(
+                                text = "Send a message to ELLA",
+                                color = Color(0x80000000),
+                                fontSize = 14.sp,
+                                overflow = TextOverflow.Ellipsis,
+                                maxLines = 1
+                            )
+                        }
+                        innerTextField()
+                    }
+                }
+            )
+            
+            // 发送按钮 - 显示在输入框内部右侧
+            if (hasContent) {
+                IconButton(
+                    onClick = {
+                        onSendMessage(messageInput)
+                        keyboardController?.hide()
+                    },
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .size(24.dp)
+                        .background(Color(0xFF252C53))
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_conversation_send_text),
+                        contentDescription = "Send",
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+        
+        Spacer(modifier = Modifier.width(8.dp))
+        
+        // 语音/文本切换按钮
+        IconButton(
+            onClick = { onToggleVoiceMode(!isVoiceMode) },
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+        ) {
+            Icon(
+                painter = painterResource(
+                    id = if (isVoiceMode) R.drawable.ic_conversation_text
+                    else R.drawable.ic_conversation_speak
+                ),
+                contentDescription = if (isVoiceMode) "Switch to keyboard" else "Switch to voice",
+                tint = Color.Unspecified,
+                modifier = Modifier.size(40.dp)
+            )
+        }
+    }
+    
+    // 请求焦点
+    DisposableEffect(Unit) {
+        focusRequester.requestFocus()
+        onDispose { }
+    }
+}
+
 @Preview(showBackground = true, backgroundColor = 0xFFF5F5F5)
 @Composable
 fun MessageItemPreviews() {
@@ -330,6 +500,92 @@ fun MessageItemPreviews() {
                 content = "This is a longer message that should wrap to multiple lines to test how the UI handles longer content. It's important to ensure that the layout remains clean and readable even with extensive text.",
                 timestamp = System.currentTimeMillis(),
             )
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFFFFFFF)
+@Composable
+fun BottomInputAreaPreviews() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Default state
+        BottomInputAreaPreview(
+            messageInput = "",
+            thinkDeeplySelected = false,
+            searchOnlineSelected = false,
+            workingModeSelected = false,
+            title = "Default State"
+        )
+        
+        // With text input
+        BottomInputAreaPreview(
+            messageInput = "Hello, how can I help you today?",
+            thinkDeeplySelected = false,
+            searchOnlineSelected = false,
+            workingModeSelected = false,
+            title = "With Text Input"
+        )
+        
+        // With long text input
+        BottomInputAreaPreview(
+            messageInput = "LONG LONG\n" +
+                    "This is a longer message that should wrap to multiple lines to test how the UI handles longer content. " +
+                    "It's important to ensure that the layout remains clean and readable even with extensive text.",
+            thinkDeeplySelected = false,
+            searchOnlineSelected = false,
+            workingModeSelected = false,
+            title = "With Text Input"
+        )
+        
+        // With options selected
+        BottomInputAreaPreview(
+            messageInput = "",
+            thinkDeeplySelected = true,
+            searchOnlineSelected = true,
+            workingModeSelected = false,
+            title = "With Options Selected"
+        )
+    }
+}
+
+@Composable
+private fun BottomInputAreaPreview(
+    messageInput: String,
+    thinkDeeplySelected: Boolean,
+    searchOnlineSelected: Boolean,
+    workingModeSelected: Boolean,
+    title: String
+) {
+    var currentMessage by remember { mutableStateOf(messageInput) }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    
+    Column {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.Gray,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        
+        BottomInputArea(
+            messageInput = currentMessage,
+            isVoiceMode = false,
+            thinkDeeplySelected = thinkDeeplySelected,
+            searchOnlineSelected = searchOnlineSelected,
+            workingModeSelected = workingModeSelected,
+            onMessageInputChanged = { currentMessage = it },
+            onSendMessage = { /* Handle send message */ },
+            onToggleVoiceMode = { /* Handle voice mode toggle */ },
+            onToggleThinkDeeply = { /* Handle think deeply toggle */ },
+            onToggleSearchOnline = { /* Handle search online toggle */ },
+            onToggleWorkingMode = { /* Handle working mode toggle */ },
+            keyboardController = keyboardController
         )
     }
 }
