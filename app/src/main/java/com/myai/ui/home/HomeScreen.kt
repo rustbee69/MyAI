@@ -130,6 +130,7 @@ fun HomeScreen(
                     .windowInsetsPadding(WindowInsets.systemBars)
             ) {
                 ConversationTopBar(
+                    showBackButton = false,
                     onMenuClick = onOpenDrawer,
                     onCallClick = onCallClick,
                     onNewConversationClick = onNewConversationClick

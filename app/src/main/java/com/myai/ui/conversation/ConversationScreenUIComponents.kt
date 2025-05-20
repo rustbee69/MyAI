@@ -9,11 +9,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +43,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -56,6 +60,9 @@ import com.myai.R
 import com.myai.data.model.Message
 import com.myai.data.model.MessageRole
 import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
@@ -130,6 +137,8 @@ fun BottomInputArea(
             onToggleVoiceMode = onToggleVoiceMode,
             keyboardController = keyboardController
         )
+        
+        Spacer(modifier = Modifier.height(12.dp))
         
         // 功能按钮区域 - 使用动画来展现
         AnimatedVisibility(visible = true) {
@@ -271,9 +280,12 @@ private fun LoadingIndicatorPreview() {
 @Composable
 fun MessageItem(message: Message) {
     val isUserMessage = message.isUserMessage
-    val backgroundColor = if (isUserMessage) Color(0xFF4B7BEC) else Color.White
-    val textColor = if (isUserMessage) Color.White else Color.Black
     val alignment = if (isUserMessage) Alignment.CenterEnd else Alignment.CenterStart
+    val gradientBrush = Brush.horizontalGradient(
+        colors = listOf(Color(0xFFD49FFF), Color(0xFFC3C8FF)),
+        startX = 0f,
+        endX = Float.POSITIVE_INFINITY
+    )
     
     // Track the displayed text for assistant messages
     var displayedText by remember { mutableStateOf("") }
@@ -299,30 +311,45 @@ fun MessageItem(message: Message) {
             .padding(vertical = 4.dp),
         contentAlignment = alignment
     ) {
-        Card(
+        Box(
             modifier = Modifier
                 .padding(horizontal = 8.dp)
                 .fillMaxWidth(0.8f)
-                .animateContentSize(),
-            shape = RoundedCornerShape(
-                topStart = 16.dp,
-                topEnd = 16.dp,
-                bottomStart = if (isUserMessage) 16.dp else 4.dp,
-                bottomEnd = if (isUserMessage) 4.dp else 16.dp
-            ),
-            colors = CardDefaults.cardColors(
-                containerColor = backgroundColor
-            )
+                .animateContentSize()
+                .then(
+                    if (isUserMessage) {
+                        Modifier.background(
+                            brush = gradientBrush,
+                            shape = RoundedCornerShape(
+                                topStart = 16.dp,
+                                topEnd = 16.dp,
+                                bottomStart = 16.dp,
+                                bottomEnd = 4.dp
+                            )
+                        )
+                    } else {
+                        Modifier.background(
+                            color = Color.White,
+                            shape = RoundedCornerShape(
+                                topStart = 16.dp,
+                                topEnd = 16.dp,
+                                bottomStart = 4.dp,
+                                bottomEnd = 16.dp
+                            )
+                        )
+                    }
+                )
+                .padding(12.dp)
         ) {
             Text(
                 text = if (isUserMessage) message.content else displayedText,
-                color = textColor,
-                modifier = Modifier.padding(12.dp)
+                color = if (isUserMessage) Color.White else Color.Black,
+                fontSize = 13.sp,
+                lineHeight = 16.sp
             )
         }
     }
 }
-
 
 /**
  * 消息输入框组件
@@ -340,28 +367,43 @@ fun MessageInputField(
     val focusRequester = remember { FocusRequester() }
     val hasContent = messageInput.isNotBlank()
     
-    // 计算文本内容高度
+    // 计算文本内容高度和行数
     val textLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
     val textHeight = textLayoutResult.value?.size?.height ?: 0
-    // 动态计算输入框的高度，基于内容高度
-    val inputFieldHeight = max(
-        48.dp.value,
-        min(120.dp.value, with(LocalDensity.current) { textHeight.toDp().value })
-    ).dp
+    val lineCount = textLayoutResult.value?.lineCount ?: 1
+    
+    // 获取单行高度
+    val lineHeight = with(LocalDensity.current) {
+        textHeight.toDp() / lineCount
+    }
+    
+    val maxLine = 15
+    val textMarginVertical = 8.dp
+    val minHeight = 40.dp
+    val maxHeight = lineHeight * maxLine + textMarginVertical + textMarginVertical
+    val currentTextHeight =
+        with(LocalDensity.current) { (textHeight.toDp() + textMarginVertical + textMarginVertical).value }
+    
+    // 动态计算输入框的高度，基于内容高度，最小高度为40dp
+    val inputFieldHeight = max(minHeight.value, min(maxHeight.value, currentTextHeight)).dp
+    
+    // 判断是否有多行文本
+    val hasMultipleLines = lineCount > 1
     
     // 输入框和发送/语音按钮行
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.Bottom
     ) {
         // 输入框外层容器
+        val cornerRadius = if (lineCount <= 1) 20.dp else 12.dp
         Box(
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(cornerRadius))
                 .background(Color(0xFFFFFFFF))
                 .height(inputFieldHeight)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = textMarginVertical),
             contentAlignment = Alignment.BottomEnd
         ) {
             // 输入框
@@ -375,9 +417,9 @@ fun MessageInputField(
                     .focusRequester(focusRequester)
                     .padding(end = if (hasContent) 36.dp else 0.dp), // 为发送按钮留出空间
                 textStyle = androidx.compose.ui.text.TextStyle(
-                    fontSize = 16.sp,
+                    fontSize = 14.sp,
                     color = Color.Black,
-                    lineHeight = 20.sp
+                    lineHeight = 18.sp
                 ),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Text,
@@ -391,7 +433,7 @@ fun MessageInputField(
                         }
                     }
                 ),
-                maxLines = 15,
+                maxLines = maxLine,
                 onTextLayout = { result -> textLayoutResult.value = result },
                 decorationBox = { innerTextField ->
                     Box(
@@ -414,22 +456,29 @@ fun MessageInputField(
             
             // 发送按钮 - 显示在输入框内部右侧
             if (hasContent) {
-                IconButton(
-                    onClick = {
-                        onSendMessage(messageInput)
-                        keyboardController?.hide()
-                    },
+                Box(
                     modifier = Modifier
-                        .clip(CircleShape)
-                        .size(24.dp)
-                        .background(Color(0xFF252C53))
+                        .fillMaxHeight()
+                        .padding(bottom = if (hasMultipleLines) 8.dp else 0.dp),
+                    contentAlignment = if (hasMultipleLines) Alignment.BottomEnd else Alignment.CenterEnd
                 ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_conversation_send_text),
-                        contentDescription = "Send",
-                        tint = Color.Unspecified,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    IconButton(
+                        onClick = {
+                            onSendMessage(messageInput)
+                            keyboardController?.hide()
+                        },
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .size(24.dp)
+                            .background(Color(0xFF252C53))
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_conversation_send_text),
+                            contentDescription = "Send",
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }

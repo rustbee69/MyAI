@@ -130,7 +130,8 @@ fun ConversationScreen(
                 containerColor = Color.Transparent,
                 topBar = {
                     ConversationTopBar(
-                        onMenuClick = { onOpenDrawer() },  // 使用本地定义的onOpenDrawer
+                        showBackButton = true,
+                        onBackClick = { /* Handle back navigation */ },
                         onCallClick = actions.onVoiceCall,
                         onNewConversationClick = actions.onNewConversation
                     )
