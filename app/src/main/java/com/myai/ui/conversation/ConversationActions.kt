@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
  * 封装对话界面的所有用户交互动作
  */
 data class ConversationActions(
+    val onBack: () -> Unit = {},
     val onMessageInputChanged: (String) -> Unit = {},
     val onSendMessage: (String) -> Unit = {},
     val onToggleVoiceMode: (Boolean) -> Unit = {},
@@ -27,6 +28,7 @@ data class ConversationActions(
 fun rememberConversationActions(coordinator: ConversationCoordinator): ConversationActions {
     return remember(coordinator) {
         ConversationActions(
+            onBack = coordinator::onBack,
             onMessageInputChanged = coordinator::onMessageInputChanged,
             onSendMessage = coordinator::onSendMessage,
             onToggleVoiceMode = coordinator::onToggleVoiceMode,

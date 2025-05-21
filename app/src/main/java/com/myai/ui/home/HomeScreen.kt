@@ -69,7 +69,6 @@ fun HomeScreen(
     // 抽屉状态
     drawerState: DrawerState,
     // 回调函数
-    onProfileClick: () -> Unit,
     onKnowledgeBaseClick: () -> Unit,
     onConversationClick: (String) -> Unit,
     onCallClick: () -> Unit,
@@ -407,7 +406,6 @@ fun HomeScreenPreview() {
         HomeScreen(
             uiState = mockUiState,
             drawerState = mockDrawerState,
-            onProfileClick = {},
             onKnowledgeBaseClick = {},
             onConversationClick = {},
             onCallClick = {},

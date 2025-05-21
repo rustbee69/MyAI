@@ -56,7 +56,6 @@ class HomeScreenDestination : Screen {
         HomeScreen(
             uiState = uiState,
             drawerState = drawerState,
-            onProfileClick = { homeViewModel.showProfileSheet() },
             onKnowledgeBaseClick = {
                 coroutineScope.launch {
                     drawerState.close()

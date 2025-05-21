@@ -1,5 +1,6 @@
 package com.myai.ui.conversation
 
+import android.R.id.message
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.runtime.Composable
@@ -43,6 +44,11 @@ class ConversationCoordinator(
     // 显示Toast消息
     private fun showToast(message: String) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+    
+    // 处理UI事件的方法
+    fun onBack() {
+        navigator?.pop()
     }
     
     // 处理UI事件的方法

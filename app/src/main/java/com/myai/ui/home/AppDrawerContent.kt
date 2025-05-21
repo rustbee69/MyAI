@@ -82,13 +82,11 @@ fun AppDrawerContent(
         drawerContainerColor = Color(0xFFF9F9FD),
         drawerContentColor = Color(0xFF333333)
     ) {
-        Spacer(modifier = Modifier.height(8.dp))
-        
         // 用户个人资料头部
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(horizontal = 16.dp, )
                 .clickable { onProfileClick() },  // 使用回调处理个人资料点击
             verticalAlignment = Alignment.CenterVertically
         ) {

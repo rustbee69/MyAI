@@ -53,111 +53,47 @@ fun ConversationScreen(
     actions: ConversationActions,
     modifier: Modifier = Modifier
 ) {
-    // 创建抽屉状态
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
-    
-    // 示例会话数据，实际应用中应从ViewModel获取
-    val conversations = remember { 
-        listOf(
-            Conversation(
-                id = "1",
-                title = "关于AI的讨论",
-                createdAt = System.currentTimeMillis().toString(),
-                updatedAt = System.currentTimeMillis().toString()
-            ),
-            Conversation(
-                id = "2",
-                title = "项目计划讨论",
-                createdAt = System.currentTimeMillis().toString(),
-                updatedAt = System.currentTimeMillis().toString()
+    Scaffold(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFFEEF5FD),
+                        Color(0xFFEAF1F8)
+                    )
+                )
             )
-        )
-    }
-    
-    // 处理抽屉打开和关闭
-    val onOpenDrawer = {
-        scope.launch {
-            drawerState.open()
-        }
-    }
-    
-    val onCloseDrawer = {
-        scope.launch {
-            drawerState.close()
-        }
-    }
-    
-    // 使用ModalNavigationDrawer包装Scaffold
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            AppDrawerContent(
-                username = "用户",
-                isVip = false,
-                avatarUrl = null,
-                conversations = conversations,
-                isConversationsLoading = false,
-                onConversationClick = { conversationId ->
-                    // 处理会话点击
-                    actions.onConversationClick(conversationId)
-                    onCloseDrawer()
-                },
-                onNewConversationClick = {
-                    // 处理新建会话
-                    actions.onNewConversation()
-                    onCloseDrawer()
-                },
-                onCloseDrawer = {
-                    onCloseDrawer()
-                }
+            .windowInsetsPadding(WindowInsets.systemBars),
+        containerColor = Color.Transparent,
+        topBar = {
+            ConversationTopBar(
+                showBackButton = true,
+                onBackClick = actions.onBack,
+                onCallClick = actions.onVoiceCall,
+                onNewConversationClick = actions.onNewConversation
             )
         },
-        content = {
-            // 主界面内容
-            Scaffold(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFFEEF5FD),
-                                Color(0xFFEAF1F8)
-                            )
-                        )
-                    )
-                    .windowInsetsPadding(WindowInsets.systemBars),
-                containerColor = Color.Transparent,
-                topBar = {
-                    ConversationTopBar(
-                        showBackButton = true,
-                        onBackClick = { /* Handle back navigation */ },
-                        onCallClick = actions.onVoiceCall,
-                        onNewConversationClick = actions.onNewConversation
-                    )
-                },
-                content = { paddingValues ->
-                    when (uiState) {
-                        is ConversationUiState.Loading -> {
-                            LoadingScreen(modifier = Modifier.fillMaxSize())
-                        }
-                        
-                        is ConversationUiState.Error -> {
-                            ErrorScreen(message = uiState.message, modifier = Modifier.fillMaxSize())
-                        }
-                        
-                        is ConversationUiState.Success -> {
-                            ConversationContent(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(paddingValues),
-                                uiState = uiState, 
-                                actions = actions,
-                            )
-                        }
-                    }
+        content = { paddingValues ->
+            when (uiState) {
+                is ConversationUiState.Loading -> {
+                    LoadingScreen(modifier = Modifier.fillMaxSize())
                 }
-            )
+                
+                is ConversationUiState.Error -> {
+                    ErrorScreen(message = uiState.message, modifier = Modifier.fillMaxSize())
+                }
+                
+                is ConversationUiState.Success -> {
+                    ConversationContent(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(paddingValues),
+                        uiState = uiState,
+                        actions = actions,
+                    )
+                }
+            }
         }
     )
 }
