@@ -1,5 +1,15 @@
 package com.myai.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
@@ -17,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.cos
 import kotlin.math.sin
 
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun GreetingMessage(
     text: String,
@@ -24,7 +35,7 @@ fun GreetingMessage(
     modifier: Modifier = Modifier
 ) {
     // Calculate position based on angle (in degrees)
-    val radius = 180.dp  // Adjust this radius to fit your design
+    val radius = 90.dp  // Adjust this radius to fit your design
     val radians = Math.toRadians(angle.toDouble())
     val x = (radius.value * cos(radians)).dp
     val y = (radius.value * sin(radians)).dp
@@ -39,12 +50,27 @@ fun GreetingMessage(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            color = Color(0xFF3D4A8E),
-            fontSize = 14.sp,
-            textAlign = TextAlign.Center,
-            lineHeight = 18.sp
-        )
+        // 使用AnimatedContent为文本切换添加动画
+        AnimatedContent(
+            targetState = text,
+            transitionSpec = {
+                // 自定义进入和退出动画
+                val enterTransition = slideInVertically(initialOffsetY = { it }, animationSpec = tween(300)) + 
+                    fadeIn(animationSpec = tween(300))
+                val exitTransition = slideOutVertically(targetOffsetY = { -it }, animationSpec = tween(300)) + 
+                    fadeOut(animationSpec = tween(150))
+                
+                enterTransition.togetherWith(exitTransition)
+            },
+            label = "greetingAnimation"
+        ) { targetText ->
+            Text(
+                text = targetText,
+                color = Color(0xFF3D4A8E),
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+                lineHeight = 18.sp
+            )
+        }
     }
 }

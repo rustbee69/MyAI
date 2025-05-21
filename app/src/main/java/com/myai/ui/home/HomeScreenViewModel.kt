@@ -30,7 +30,10 @@ data class HomeUiState(
     val showProfileSheet: Boolean = false,
     val isBluetoothConnected: Boolean = false,
     val showAlternateMessage: Boolean = false,
-    val bluetoothBatteryLevel: Int? = null
+    val bluetoothBatteryLevel: Int? = null,
+    
+    // 问候语相关状态
+    val greetings: List<String> = emptyList()
 )
 
 /**
@@ -41,7 +44,7 @@ class HomeScreenViewModel(
     private val conversationRepository: ConversationRepository,
     private val userProfileViewModel: UserProfileViewModel
 ) : ViewModel() {
-
+    
     private val TAG = "HomeScreenViewModel"
     
     // 使用单一的UI状态
@@ -68,6 +71,9 @@ class HomeScreenViewModel(
                 _uiState.update { it.copy(isLogoutSuccess = success) }
             }
         }
+        
+        // 加载问候语
+        loadGreetings()
     }
     
     // ViewModel 初始化时尝试从 Android 上下文获取数据
@@ -180,6 +186,28 @@ class HomeScreenViewModel(
      */
     fun resetState() {
         _uiState.value = HomeUiState()
+    }
+    
+    /**
+     * 加载问候语列表
+     */
+    fun loadGreetings() {
+        viewModelScope.launch {
+            // 直接加载问候语，无需设置加载状态
+            try {
+                val result = conversationRepository.getGreetings()
+                result.onSuccess { response ->
+                    Log.d(TAG, "加载问候语成功: ${response.greetings.size} 条")
+                    _uiState.update {
+                        it.copy(greetings = response.greetings)
+                    }
+                }.onFailure { e ->
+                    Log.e(TAG, "加载问候语失败", e)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "加载问候语异常", e)
+            }
+        }
     }
     
     /**

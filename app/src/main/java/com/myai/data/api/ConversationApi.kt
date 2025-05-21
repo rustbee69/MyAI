@@ -3,6 +3,7 @@ package com.myai.data.api
 import com.myai.data.model.ConversationListResponse
 import com.myai.data.model.CreateConversationRequest
 import com.myai.data.model.CreateConversationResponse
+import com.myai.data.model.GreetingResponse
 import com.myai.data.model.MessageListResponse
 import com.myai.data.model.SendMessageRequest
 import okhttp3.ResponseBody
@@ -49,4 +50,10 @@ interface ConversationApi {
         @Query("limit") limit: Int? = 50,
         @Query("before") before: String? = null
     ): Response<MessageListResponse>
+    
+    /**
+     * 获取问候语列表
+     */
+    @GET("greetings")
+    suspend fun getGreetings(): Response<GreetingResponse>
 }

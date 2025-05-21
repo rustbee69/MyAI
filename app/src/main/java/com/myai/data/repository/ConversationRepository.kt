@@ -4,6 +4,7 @@ import android.util.Log
 import com.google.gson.Gson
 import com.myai.data.api.ConversationApi
 import com.myai.data.model.*
+import com.myai.data.model.GreetingResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -216,5 +217,28 @@ class ConversationRepository(private val conversationApi: ConversationApi) {
         }
     }
     
+    /**
+     * 获取问候语列表
+     * 
+     * @return 问候语列表
+     */
+    suspend fun getGreetings(): Result<GreetingResponse> = withContext(Dispatchers.IO) {
+        try {
+            val response = conversationApi.getGreetings()
+            
+            if (response.isSuccessful) {
+                val body = response.body()
+                if (body != null) {
+                    Result.success(body)
+                } else {
+                    Result.failure(Exception("Empty response body"))
+                }
+            } else {
+                Result.failure(Exception("Failed to get greetings: ${response.code()} ${response.message()}"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }
 

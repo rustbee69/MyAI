@@ -1,7 +1,6 @@
 package com.myai.ui.home
 
 import androidx.activity.compose.BackHandler
-import org.koin.androidx.compose.viewModel
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,9 +30,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +44,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
+import android.util.Log
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import com.airbnb.lottie.RenderMode
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
@@ -56,9 +57,6 @@ import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.myai.R
 import com.myai.data.model.Conversation
-import com.myai.data.model.GreetingResponse
-import com.myai.data.api.ConversationApi
-
 import com.myai.ui.components.GreetingMessage
 import com.myaiapp.ui.components.ConversationTopBar
 import kotlinx.coroutines.delay
@@ -68,12 +66,8 @@ import kotlinx.coroutines.delay
 fun HomeScreen(
     // UI状态
     uiState: HomeUiState,
-    // 问候语 ViewModel
-    greetingViewModel: GreetingViewModel = org.koin.androidx.compose.viewModel<GreetingViewModel>().value,
-    
     // 抽屉状态
     drawerState: DrawerState,
-    
     // 回调函数
     onProfileClick: () -> Unit,
     onKnowledgeBaseClick: () -> Unit,
@@ -85,7 +79,7 @@ fun HomeScreen(
     onShowProfileSheet: () -> Unit,
     onHideProfileSheet: () -> Unit,
     onOpenDrawer: () -> Unit,
-    onCloseDrawer: () -> Unit
+    onCloseDrawer: () -> Unit,
 ) {
     // 屏蔽了Android的返回按钮，改为关闭抽屉
     BackHandler(enabled = drawerState.isOpen) {
@@ -129,6 +123,35 @@ fun HomeScreen(
             )
         },
         content = {
+            // 从 uiState 中获取问候语列表，其他状态在组件内部管理
+            val greetings = uiState.greetings
+            
+            // 使用组件内部状态管理当前问候语索引
+            var displayGreetingsCount by remember { mutableIntStateOf(0) }
+            
+            // 使用rememberUpdatedState捕获最新的问候语数据，确保LaunchedEffect可以访问到最新状态
+            val latestGreetings = rememberUpdatedState(greetings)
+            
+            val angle by animateFloatAsState(
+                targetValue = -60f + (displayGreetingsCount * 60) % 360,
+                label = "greetingAngle"
+            )
+            
+            // 安全地计算positionIndex，确保不会因为greetings为空而崩溃
+            val positionIndex = if (latestGreetings.value.isNotEmpty()) {
+                displayGreetingsCount % greetings.size
+            } else {
+                0 // 当没有问候语时使用默认索引
+            }
+            
+            // 仅在组件首次加载时启动定时器
+            LaunchedEffect(Unit) {
+                while (true) {
+                    delay(5000) // 等待5秒
+                    if ( latestGreetings.value.isNotEmpty()) {  displayGreetingsCount++ }
+                }
+            }
+            
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -180,28 +203,6 @@ fun HomeScreen(
                             speed = 1.0f
                         )
                         
-                        // 从 ViewModel 中获取问候语状态
-                        val greetings by greetingViewModel.greetings.collectAsState()
-                        val isLoading by greetingViewModel.isLoading.collectAsState()
-                        
-                        // 当前问候语索引
-                        var currentIndex by remember { mutableStateOf(0) }
-                        
-                        // 计算角度动画
-                        val angle by animateFloatAsState(
-                            targetValue = 60f + (currentIndex * 60) % 360,
-                            label = "greetingAngle"
-                        )
-                        
-                        // 每5秒更新一次位置
-                        LaunchedEffect(greetings) {
-                            if (greetings.isNotEmpty()) {
-                                while (true) {
-                                    delay(5000) // 等待5秒
-                                    currentIndex = (currentIndex + 1) % greetings.size
-                                }
-                            }
-                        }
                         
                         Box(modifier = Modifier
                             .size(240.dp)
@@ -220,46 +221,21 @@ fun HomeScreen(
                             )
                             
                             // 问候语消息
-                            if (!isLoading && greetings.isNotEmpty()) {
+                            if (greetings.isNotEmpty()) {
+                                // 正确地使用当前的greetings和positionIndex显示问候语
+                                // 确保安全访问
+                                val safeIndex = positionIndex.coerceIn(0, greetings.size - 1)
+                                val textToShow = greetings[safeIndex]
+                                
+                                Log.d("HomeScreen", "Displaying greeting: $textToShow and angle = $angle (index=$safeIndex, total=${greetings.size})")
                                 GreetingMessage(
-                                    text = greetings[currentIndex],
+                                    text = textToShow,
                                     angle = angle,
                                     modifier = Modifier.align(Alignment.Center)
                                 )
+                            } else {
+                                Log.d("HomeScreen", "No greetings to display in UI")
                             }
-                        }
-                        
-                        // message bubble
-                        Box(
-                            modifier = Modifier
-                                .constrainAs(messageBubble) {
-                                    top.linkTo(
-                                        background.top, margin = if (!uiState.showAlternateMessage) {
-                                            12.dp
-                                        } else {
-                                            178.dp
-                                        }
-                                    )
-                                    start.linkTo(centerGuideline)
-                                    end.linkTo(parent.end, margin = 12.dp)
-                                    width = Dimension.fillToConstraints
-                                }
-                                .height(56.dp)
-                                .clip(RoundedCornerShape(28.dp))
-                                .background(Color.White)
-                                .padding(horizontal = 16.dp)
-                        ) {
-                            Text(
-                                text = if (!uiState.showAlternateMessage) {
-                                    "Hello! I'm ELLA, your AI Friend"
-                                } else {
-                                    "Is there anything you want to know?"
-                                },
-                                fontSize = 14.sp,
-                                color = Color(0xE5000000),
-                                lineHeight = 18.sp,
-                                modifier = Modifier.align(Alignment.CenterStart)
-                            )
                         }
                         
                         // Welcome text
@@ -404,6 +380,15 @@ fun HomeScreenPreview() {
         color = MaterialTheme.colorScheme.background
     ) {
         // 为Preview创建模拟数据和回调
+        // 创建模拟的问候语数据
+        val mockGreetings = listOf(
+            "How can I assist you today?",
+            "Ask me anything you'd like to know",
+            "I can help with information and tasks",
+            "What would you like to explore?",
+            "Let me know how I can be of service"
+        )
+        
         val mockUiState = HomeUiState(
             username = "Preview User",
             isVip = true,
@@ -414,28 +399,13 @@ fun HomeScreenPreview() {
                     createdAt = "2023-01-01",
                     updatedAt = "2023-01-01",
                 )
-            )
+            ),
+            greetings = mockGreetings,
         )
         val mockDrawerState = DrawerState(DrawerValue.Closed)
         
-        // 创建一个模拟的GreetingViewModel
-        val mockGreetingViewModel = object : GreetingViewModel(org.koin.java.KoinJavaComponent.get(ConversationRepository::class.java)) {
-            // 重写属性，返回静态数据
-            override val greetings = kotlinx.coroutines.flow.MutableStateFlow(
-                listOf(
-                    "Hello! I'm ELLIA.",
-                    "Hi there! I'm ELLIA.", 
-                    "Welcome! I'm ELLIA.",
-                    "Greetings from ELLIA!",
-                    "ELLIA here to help!"
-                )
-            )
-            override val isLoading = kotlinx.coroutines.flow.MutableStateFlow(false)
-        }
-        
         HomeScreen(
             uiState = mockUiState,
-            greetingViewModel = mockGreetingViewModel,
             drawerState = mockDrawerState,
             onProfileClick = {},
             onKnowledgeBaseClick = {},
@@ -447,7 +417,7 @@ fun HomeScreenPreview() {
             onShowProfileSheet = {},
             onHideProfileSheet = {},
             onOpenDrawer = {},
-            onCloseDrawer = {}
+            onCloseDrawer = {},
         )
     }
 }

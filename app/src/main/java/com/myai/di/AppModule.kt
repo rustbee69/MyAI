@@ -9,7 +9,6 @@ import com.myai.data.user.UserManager
 import com.myai.ui.auth.AuthViewModel
 import com.myai.ui.auth.VerificationCodeViewModel
 import com.myai.ui.conversation.ConversationViewModel
-import com.myai.ui.home.GreetingViewModel
 import com.myai.ui.home.HomeScreenViewModel
 import com.myai.ui.knowledge.KnowledgeBaseViewModel
 import com.myai.ui.knowledge.screens.AddFileViewModel
@@ -55,5 +54,4 @@ val appModule = module {
     // 首页相关 ViewModel
     viewModel { BluetoothViewModel() }
     viewModel { HomeScreenViewModel(get(), get()) } // 注入 ConversationRepository 和 UserProfileViewModel
-    viewModel { GreetingViewModel(get()) } // 注入 ConversationRepository
 }
