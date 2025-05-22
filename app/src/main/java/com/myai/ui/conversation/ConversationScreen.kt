@@ -217,7 +217,20 @@ fun ConversationContent(
                     contentPadding = PaddingValues(vertical = 16.dp)
                 ) {
                     items(uiState.messages) { message ->
-                        MessageItem(message = message)
+                        // 判断这条消息是否是正在生成中的AI回复
+                        val isGeneratingMessage = (
+                            // 非用户消息
+                            !message.isUserMessage && 
+                            // 正在接收响应
+                            uiState.isReceivingResponse && 
+                            // 是最后一条AI消息
+                            message.id == uiState.messages.lastOrNull { !it.isUserMessage }?.id
+                        )
+                        
+                        MessageItem(
+                            message = message,
+                            isGenerating = isGeneratingMessage
+                        )
                         Spacer(modifier = Modifier.height(8.dp))
                     }
                     

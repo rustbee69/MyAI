@@ -278,7 +278,10 @@ private fun LoadingIndicatorPreview() {
 }
 
 @Composable
-fun MessageItem(message: Message) {
+fun MessageItem(
+    message: Message,
+    isGenerating: Boolean = false // 新参数，用于标识当前消息是否正在生成中
+) {
     val isUserMessage = message.isUserMessage
     val alignment = if (isUserMessage) Alignment.CenterEnd else Alignment.CenterStart
     val gradientBrush = Brush.horizontalGradient(
@@ -287,21 +290,39 @@ fun MessageItem(message: Message) {
         endX = Float.POSITIVE_INFINITY
     )
     
-    // Track the displayed text for assistant messages
-    var displayedText by remember { mutableStateOf("") }
+    // 记住该消息是否已经完成了动画展示
+    val animationCompleted = remember(message.id) { mutableStateOf(isUserMessage) }
     
-    // Update the displayed text with animation when message content changes
+    // Track the displayed text for assistant messages
+    var displayedText by remember(message.id) { mutableStateOf(if (isUserMessage || !isGenerating) message.content else "") }
+    
+    // 只有当消息是AI消息且正在生成时才应用打字机效果
     LaunchedEffect(message.id, message.content) {
+        // 用户消息无需动画
         if (isUserMessage) {
-            // For user messages, show immediately
             displayedText = message.content
-        } else {
-            // For assistant messages, animate the text character by character
-            displayedText = ""
-            message.content.forEachIndexed { index, _ ->
-                displayedText = message.content.take(index + 1)
-                delay(20) // Adjust typing speed here (20ms per character)
+            return@LaunchedEffect
+        }
+        
+        // 已经完成动画的AI消息无需再次动画
+        if (animationCompleted.value && !isGenerating) {
+            displayedText = message.content
+            return@LaunchedEffect
+        }
+        
+        // 只有AI消息且正在生成时才应用打字机效果
+        if (isGenerating) {
+            // 从当前显示长度开始，避免已展示的内容重新动画
+            val startIndex = displayedText.length
+            for (i in startIndex until message.content.length) {
+                displayedText = message.content.take(i + 1)
+                delay(50) // 调整打字速度 (每字符50ms)
             }
+            // 标记为已完成动画
+            animationCompleted.value = true
+        } else {
+            // 非正在生成的消息，直接完整显示
+            displayedText = message.content
         }
     }
     
