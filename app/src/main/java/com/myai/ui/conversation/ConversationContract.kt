@@ -3,6 +3,15 @@ package com.myai.ui.conversation
 import com.myai.data.model.Message
 
 /**
+ * UI事件类型 - 用于标识不同的UI事件，如权限请求
+ */
+enum class ConversationUiEvent {
+    NONE,                // 无事件
+    NEED_MIC_PERMISSION, // 需要麦克风权限
+    RECORDING_ERROR      // 录音错误
+}
+
+/**
  * 表示对话界面的UI状态
  */
 sealed interface ConversationUiState {
@@ -21,6 +30,7 @@ sealed interface ConversationUiState {
         val workingModeSelected: Boolean = false,
         val showAiCharacter: Boolean = true,
         val error: String? = null,
+        val uiEvent: ConversationUiEvent = ConversationUiEvent.NONE, // 新增事件类型字段
         val conversationId: String? = null
     ) : ConversationUiState
     

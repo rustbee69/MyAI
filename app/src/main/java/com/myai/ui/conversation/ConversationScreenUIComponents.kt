@@ -4,6 +4,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.ripple.rememberRipple
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -45,6 +51,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -102,9 +109,13 @@ fun BottomInputArea(
     thinkDeeplySelected: Boolean,
     searchOnlineSelected: Boolean,
     workingModeSelected: Boolean,
+    isRecording: Boolean = false,
+    recordingAmplitude: Float = 0f,
     onMessageInputChanged: (String) -> Unit,
     onSendMessage: (String) -> Unit,
     onToggleVoiceMode: (Boolean) -> Unit,
+    onStartVoiceRecording: () -> Unit = {},
+    onStopVoiceRecording: () -> Unit = {},
     onToggleThinkDeeply: (Boolean) -> Unit,
     onToggleSearchOnline: (Boolean) -> Unit,
     onToggleWorkingMode: (Boolean) -> Unit,
@@ -132,9 +143,13 @@ fun BottomInputArea(
         MessageInputField(
             messageInput = messageInput,
             isVoiceMode = isVoiceMode,
+            isRecording = isRecording,
+            recordingAmplitude = recordingAmplitude,
             onMessageInputChanged = onMessageInputChanged,
             onSendMessage = onSendMessage,
             onToggleVoiceMode = onToggleVoiceMode,
+            onStartVoiceRecording = onStartVoiceRecording,
+            onStopVoiceRecording = onStopVoiceRecording,
             keyboardController = keyboardController
         )
         
@@ -375,6 +390,7 @@ fun MessageItem(
 /**
  * 消息输入框组件
  * 支持动态高度调整，并在输入框内部显示发送按钮
+ * 语音模式下显示语音录制按钮
  */
 @Composable
 fun MessageInputField(
@@ -383,6 +399,10 @@ fun MessageInputField(
     onMessageInputChanged: (String) -> Unit,
     onSendMessage: (String) -> Unit,
     onToggleVoiceMode: (Boolean) -> Unit,
+    onStartVoiceRecording: () -> Unit,
+    onStopVoiceRecording: () -> Unit,
+    isRecording: Boolean = false,
+    recordingAmplitude: Float = 0f,
     keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -416,89 +436,169 @@ fun MessageInputField(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Bottom
     ) {
-        // 输入框外层容器
-        val cornerRadius = if (lineCount <= 1) 20.dp else 12.dp
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(cornerRadius))
-                .background(Color(0xFFFFFFFF))
-                .height(inputFieldHeight)
-                .padding(horizontal = 12.dp, vertical = textMarginVertical),
-            contentAlignment = Alignment.BottomEnd
-        ) {
-            // 输入框
-            BasicTextField(
-                value = messageInput,
-                onValueChange = onMessageInputChanged,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .wrapContentHeight()
-                    .align(Alignment.CenterStart)
-                    .focusRequester(focusRequester)
-                    .padding(end = if (hasContent) 36.dp else 0.dp), // 为发送按钮留出空间
-                textStyle = androidx.compose.ui.text.TextStyle(
-                    fontSize = 14.sp,
-                    color = Color.Black,
-                    lineHeight = 18.sp
-                ),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Text,
-                    imeAction = ImeAction.Send
-                ),
-                keyboardActions = KeyboardActions(
-                    onSend = {
-                        if (hasContent) {
-                            onSendMessage(messageInput)
-                            keyboardController?.hide()
+        // 根据模式切换显示文本输入框或语音按钮
+        if (isVoiceMode) {
+            // 语音模式 - 显示长按录音按钮
+            val interactionSource = remember { MutableInteractionSource() }
+            var isPressed by remember { mutableStateOf(false) }
+            
+            // 监听按下状态
+            LaunchedEffect(interactionSource) {
+                interactionSource.interactions.collect { interaction ->
+                    when (interaction) {
+                        is PressInteraction.Press -> {
+                            isPressed = true
+                            onStartVoiceRecording()
                         }
-                    }
-                ),
-                maxLines = maxLine,
-                onTextLayout = { result -> textLayoutResult.value = result },
-                decorationBox = { innerTextField ->
-                    Box(
-                        contentAlignment = Alignment.CenterStart,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (messageInput.isEmpty()) {
-                            Text(
-                                text = "Send a message to ELLA",
-                                color = Color(0x80000000),
-                                fontSize = 14.sp,
-                                overflow = TextOverflow.Ellipsis,
-                                maxLines = 1
-                            )
+                        is PressInteraction.Release, is PressInteraction.Cancel -> {
+                            isPressed = false
+                            onStopVoiceRecording()
                         }
-                        innerTextField()
                     }
                 }
-            )
+            }
             
-            // 发送按钮 - 显示在输入框内部右侧
-            if (hasContent) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(bottom = if (hasMultipleLines) 8.dp else 0.dp),
-                    contentAlignment = if (hasMultipleLines) Alignment.BottomEnd else Alignment.CenterEnd
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        if (isRecording || isPressed) Color(0xFFEEF0FF) else Color(0xFFFFFFFF)
+                    )
+                    // 使用基本的点击交互，传入interactionSource来捕获按下事件
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,  // 使用Material3默认ripple效果
+                        onClick = { /* 单击不做任何操作 */ }
+                    )
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                
+                // 录音按钮的文本提示
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
                 ) {
-                    IconButton(
-                        onClick = {
-                            onSendMessage(messageInput)
-                            keyboardController?.hide()
-                        },
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .size(24.dp)
-                            .background(Color(0xFF252C53))
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_conversation_send_text),
-                            contentDescription = "Send",
-                            tint = Color.Unspecified,
-                            modifier = Modifier.size(16.dp)
+                    if (isRecording) {
+                        // 录音中显示动态波形
+                        val waves = (1..5).map { 
+                            val scale = 0.2f + (it * 0.15f) * min(1f, recordingAmplitude / 50f)
+                            scale
+                        }
+                        
+                        waves.forEach { scale ->
+                            Box(
+                                modifier = Modifier
+                                    .padding(horizontal = 3.dp)
+                                    .size(width = 3.dp, height = (15 * scale).dp)
+                                    .background(Color(0xFF3D4A8E), RoundedCornerShape(1.dp))
+                            )
+                        }
+                        
+                        Spacer(modifier = Modifier.width(8.dp))
+                        
+                        Text(
+                            text = "Recording...",
+                            color = Color(0xFF3D4A8E),
+                            fontSize = 14.sp
                         )
+                    } else {
+                        Text(
+                            text = "Press and hold to speak",
+                            color = Color(0x80000000),
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            }
+        } else {
+            // 文本模式 - 显示输入框
+            val cornerRadius = if (lineCount <= 1) 20.dp else 12.dp
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(cornerRadius))
+                    .background(Color(0xFFFFFFFF))
+                    .height(inputFieldHeight)
+                    .padding(horizontal = 12.dp, vertical = textMarginVertical),
+                contentAlignment = Alignment.BottomEnd
+            ) {
+                // 输入框
+                BasicTextField(
+                    value = messageInput,
+                    onValueChange = onMessageInputChanged,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .wrapContentHeight()
+                        .align(Alignment.CenterStart)
+                        .focusRequester(focusRequester)
+                        .padding(end = if (hasContent) 36.dp else 0.dp), // 为发送按钮留出空间
+                    textStyle = androidx.compose.ui.text.TextStyle(
+                        fontSize = 14.sp,
+                        color = Color.Black,
+                        lineHeight = 18.sp
+                    ),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Text,
+                        imeAction = ImeAction.Send
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onSend = {
+                            if (hasContent) {
+                                onSendMessage(messageInput)
+                                keyboardController?.hide()
+                            }
+                        }
+                    ),
+                    maxLines = maxLine,
+                    onTextLayout = { result -> textLayoutResult.value = result },
+                    decorationBox = { innerTextField ->
+                        Box(
+                            contentAlignment = Alignment.CenterStart,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (messageInput.isEmpty()) {
+                                Text(
+                                    text = "Send a message to ELLA",
+                                    color = Color(0x80000000),
+                                    fontSize = 14.sp,
+                                    overflow = TextOverflow.Ellipsis,
+                                    maxLines = 1
+                                )
+                            }
+                            innerTextField()
+                        }
+                    }
+                )
+                
+                // 发送按钮 - 显示在输入框内部右侧
+                if (hasContent) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(bottom = if (hasMultipleLines) 8.dp else 0.dp),
+                        contentAlignment = if (hasMultipleLines) Alignment.BottomEnd else Alignment.CenterEnd
+                    ) {
+                        IconButton(
+                            onClick = {
+                                onSendMessage(messageInput)
+                                keyboardController?.hide()
+                            },
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .size(24.dp)
+                                .background(Color(0xFF252C53))
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_conversation_send_text),
+                                contentDescription = "Send",
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -508,7 +608,20 @@ fun MessageInputField(
         
         // 语音/文本切换按钮
         IconButton(
-            onClick = { onToggleVoiceMode(!isVoiceMode) },
+            onClick = { 
+                // 点击时仅切换UI模式，不启动录音
+                onToggleVoiceMode(!isVoiceMode) 
+                // 如果从语音模式切换到文本模式且正在录音，应停止录音
+                if (isVoiceMode && isRecording) {
+                    onStopVoiceRecording()
+                }
+                // 切换到文本模式时自动显示键盘
+                if (isVoiceMode) {
+                    keyboardController?.show()
+                } else {
+                    keyboardController?.hide()
+                }
+            },
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
@@ -525,9 +638,11 @@ fun MessageInputField(
         }
     }
     
-    // 请求焦点
-    DisposableEffect(Unit) {
-        focusRequester.requestFocus()
+    // 文本模式下请求焦点
+    DisposableEffect(isVoiceMode) {
+        if (!isVoiceMode) {
+            focusRequester.requestFocus()
+        }
         onDispose { }
     }
 }

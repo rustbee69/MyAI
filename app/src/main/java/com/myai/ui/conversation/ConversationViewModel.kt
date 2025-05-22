@@ -1,8 +1,11 @@
 package com.myai.ui.conversation
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.util.Log
 import android.util.Log.e
+import androidx.core.app.ActivityCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.myai.data.model.Conversation
@@ -35,6 +38,21 @@ class ConversationViewModel(
     
     private var viewModelContext: Context? = null
     private var voiceRecorder: VoiceRecorder? = null
+    private var hasRecordingPermission = false // 缓存权限状态
+    
+    // 初始化时检查权限状态，确保在切换屏幕后不会丢失权限状态
+    init {
+        // 在初始化时更新录音状态，以防录音模式切换时重复请求权限
+        viewModelScope.launch {
+            viewModelContext?.let { context ->
+                hasRecordingPermission = ActivityCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+                Log.d(TAG, "初始化时权限状态: $hasRecordingPermission")
+            }
+        }
+    }
     
     // 分页参数
     private var currentOffset = 0
@@ -388,10 +406,69 @@ class ConversationViewModel(
     
     /**
      * 更新语音模式
+     * 只切换UI状态，不检查权限或开始录音
      */
     fun updateVoiceMode(enabled: Boolean) {
         val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
         _uiStateFlow.value = currentState.copy(isVoiceMode = enabled)
+    }
+    
+    /**
+     * 检查是否有录音权限
+     */
+    fun hasRecordPermission(context: Context): Boolean {
+        // 如果已经缓存了权限状态，直接返回
+        if (hasRecordingPermission) {
+            return true
+        }
+        
+        // 否则检查实际权限状态
+        if (voiceRecorder == null) {
+            voiceRecorder = VoiceRecorder(context)
+        }
+        return voiceRecorder?.hasRecordPermission() == true
+    }
+    
+    /**
+     * 请求录音权限
+     * 触发权限请求对话框
+     */
+    fun requestRecordingPermission() {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        _uiStateFlow.value = currentState.copy(
+            uiEvent = ConversationUiEvent.NEED_MIC_PERMISSION
+        )
+    }
+    
+    /**
+     * 更新录音权限状态
+     * 当用户授予麦克风权限后调用
+     */
+    fun updateRecordingPermissionStatus(granted: Boolean) {
+        hasRecordingPermission = granted
+        Log.d(TAG, "录音权限状态已更新: $granted")
+        
+        // 如果授予了权限，自动切换到语音模式
+        if (granted) {
+            val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+            // 切换到语音模式并清除事件
+            _uiStateFlow.value = currentState.copy(
+                isVoiceMode = true,
+                uiEvent = ConversationUiEvent.NONE // 确保清除事件
+            )
+        }
+    }
+    
+    /**
+     * 清除当前的UI事件
+     * 用于避免事件被重复处理
+     */
+    fun clearUiEvent() {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        if (currentState.uiEvent != ConversationUiEvent.NONE) {
+            _uiStateFlow.value = currentState.copy(uiEvent = ConversationUiEvent.NONE)
+            Log.d(TAG, "已清除UI事件")
+        }
     }
     
     /**
@@ -420,18 +497,42 @@ class ConversationViewModel(
     
     /**
      * 开始语音录制
+     * 只有在实际开始录音时才检查权限
+     * 如果没有权限，将设置error状态来触发权限请求
      */
     fun startVoiceRecording(context: Context) {
         val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
         if (currentState.isRecording) return
         
-        voiceRecorder = VoiceRecorder(context)
+        // 保存上下文以便后续使用
+        viewModelContext = context
         
-        if (voiceRecorder?.hasRecordPermission() != true) {
-            _uiStateFlow.value = currentState.copy(error = "需要录音权限")
+        // 初始化录音器
+        if (voiceRecorder == null) {
+            voiceRecorder = VoiceRecorder(context)
+        }
+        
+        // 如果已经获得过权限，直接开始录音
+        if (hasRecordingPermission) {
+            startRecordingWithPermission(currentState)
             return
         }
         
+        // 首次使用时检查权限
+        if (voiceRecorder?.hasRecordPermission() == true) {
+            // 有权限，记录权限状态并开始录音
+            hasRecordingPermission = true
+            startRecordingWithPermission(currentState)
+        } else {
+            // 没有权限，设置error状态触发权限请求对话框
+            _uiStateFlow.value = currentState.copy(error = "需要录音权限")
+        }
+    }
+    
+    /**
+     * 在有权限的情况下开始录音
+     */
+    private fun startRecordingWithPermission(currentState: ConversationUiState.Success) {
         viewModelScope.launch {
             // 更新为录音状态
             _uiStateFlow.value = currentState.copy(isRecording = true)

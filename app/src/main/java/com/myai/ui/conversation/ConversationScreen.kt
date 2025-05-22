@@ -43,6 +43,16 @@ import com.myai.data.model.Conversation
 import com.myai.ui.home.AppDrawerContent
 import com.myaiapp.ui.components.ConversationTopBar
 import kotlinx.coroutines.launch
+import android.Manifest
+import android.widget.Toast
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 
 /**
  * 纯UI组件，显示会话界面
@@ -53,6 +63,74 @@ fun ConversationScreen(
     actions: ConversationActions,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    
+    // 添加麦克风权限请求逻辑
+    var showPermissionDialog by remember { mutableStateOf(false) }
+    
+    // 监听 UI 事件以显示相应对话框
+    LaunchedEffect(uiState) {
+        if (uiState is ConversationUiState.Success) {
+            when (uiState.uiEvent) {
+                ConversationUiEvent.NEED_MIC_PERMISSION -> {
+                    // 显示权限请求对话框
+                    showPermissionDialog = true
+                    // 清除事件状态以避免重复触发
+                    actions.onEventHandled()
+                }
+                ConversationUiEvent.RECORDING_ERROR -> {
+                    // 在这里处理录音错误
+                    Toast.makeText(context, uiState.error ?: "录音错误", Toast.LENGTH_SHORT).show()
+                    actions.onEventHandled()
+                }
+                else -> { /* 不处理其他事件 */ }
+            }
+        }
+    }
+    
+    // 权限请求启动器
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        showPermissionDialog = false
+        if (isGranted) {
+            // 权限被授予，更新内部权限状态
+            // 这将自动切换到语音模式
+            actions.onMicPermissionGranted()
+            
+            // 显示成功提示
+            Toast.makeText(context, "麦克风权限已授予", Toast.LENGTH_SHORT).show()
+        } else {
+            // 权限被拒绝，显示提示
+            Toast.makeText(context, "需要麦克风权限才能使用语音输入", Toast.LENGTH_SHORT).show()
+        }
+    }
+    
+    // 权限请求对话框
+    if (showPermissionDialog) {
+        AlertDialog(
+            onDismissRequest = { showPermissionDialog = false },
+            title = { Text("需要麦克风权限") },
+            text = { Text("为了使用语音输入功能，我们需要访问您的麦克风。请授予麦克风权限以继续。") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                ) {
+                    Text("授予权限")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showPermissionDialog = false }
+                ) {
+                    Text("取消")
+                }
+            }
+        )
+    }
+    
     Scaffold(
         modifier = modifier
             .fillMaxSize()
@@ -255,9 +333,13 @@ fun ConversationContent(
                 thinkDeeplySelected = uiState.thinkDeeplySelected,
                 searchOnlineSelected = uiState.searchOnlineSelected,
                 workingModeSelected = uiState.workingModeSelected,
+                isRecording = uiState.isRecording,
+                recordingAmplitude = uiState.voiceAmplitude,
                 onMessageInputChanged = actions.onMessageInputChanged,
                 onSendMessage = actions.onSendMessage,
                 onToggleVoiceMode = actions.onToggleVoiceMode,
+                onStartVoiceRecording = actions.onStartRecording,
+                onStopVoiceRecording = actions.onStopRecording,
                 onToggleThinkDeeply = actions.onToggleThinkDeeply,
                 onToggleSearchOnline = actions.onToggleSearchOnline,
                 onToggleWorkingMode = actions.onToggleWorkingMode,

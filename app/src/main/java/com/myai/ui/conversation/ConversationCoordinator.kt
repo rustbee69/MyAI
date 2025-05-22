@@ -2,6 +2,7 @@ package com.myai.ui.conversation
 
 import android.R.id.message
 import android.content.Context
+import android.util.Log
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -64,17 +65,65 @@ class ConversationCoordinator(
         }
     }
     
+    /**
+     * 切换语音模式
+     * 当切换到语音模式时检查权限
+     */
     fun onToggleVoiceMode(enabled: Boolean) {
-        viewModel.updateVoiceMode(enabled)
+        // 如果要切换到语音模式，先检查权限
         if (enabled) {
-            // 协调器处理依赖context的操作
-            viewModel.startVoiceRecording(context)
+            // 检查是否有麦克风权限
+            if (!viewModel.hasRecordPermission(context)) {
+                // 没有权限，触发权限请求对话框
+                viewModel.requestRecordingPermission()
+                // 不切换模式，等待权限授予后再切换
+                return
+            }
+            // 有权限，更新权限状态并切换到语音模式
+            viewModel.updateRecordingPermissionStatus(true)
         } else {
+            // 如果从语音模式切换到文本模式且正在录音，停止录音
             val currentState = uiStateFlow.value
             if (currentState is ConversationUiState.Success && currentState.isRecording) {
                 viewModel.stopVoiceRecording()
             }
         }
+        
+        // 更新UI状态
+        viewModel.updateVoiceMode(enabled)
+    }
+    
+    /**
+     * 开始录音
+     * 只在用户按住语音按钮时调用
+     */
+    fun onStartRecording() {
+        viewModel.startVoiceRecording(context)
+    }
+    
+    /**
+     * 当麦克风权限被授予时调用
+     * 通知ViewModel权限已被授予
+     */
+    fun onMicPermissionGranted() {
+        // 先验证权限是否真的已经授予
+        if (viewModel.hasRecordPermission(context)) {
+            // 如果权限真的已经授予，更新状态
+            viewModel.updateRecordingPermissionStatus(true)
+            Log.d("ConversationCoordinator", "麦克风权限已被授予，状态已更新")
+        } else {
+            // 此时权限实际上并未授予，这种情况很罕见，但为了安全起见，我们需要再次请求权限
+            Log.e("ConversationCoordinator", "权限回调显示授予，但实际检查显示未授予")
+            viewModel.requestRecordingPermission()
+        }
+    }
+    
+    /**
+     * 处理UI事件完成后调用
+     * 清除当前的UI事件以避免重复触发
+     */
+    fun onEventHandled() {
+        viewModel.clearUiEvent()
     }
     
     fun onStopRecording() {
@@ -91,14 +140,6 @@ class ConversationCoordinator(
     
     fun onToggleWorkingMode(selected: Boolean) {
         viewModel.updateWorkingMode(selected)
-    }
-    
-    fun onOpenDrawer() {
-        // 协调器处理导航相关逻辑
-        // 这里可以实现打开抽屉的逻辑，如果有Navigator的话
-        navigator?.let {
-            // 实现打开抽屉的逻辑
-        }
     }
     
     fun onNewConversation() {
