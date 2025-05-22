@@ -118,18 +118,12 @@ fun AppDrawerContent(
                         },
                         error = {
                             Log.e("AppDrawerContent", "SubcomposeAsyncImage error callback triggered")
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(Color(0xFF8F93EA)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = username.take(1).uppercase(),
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_avatar_default),
+                                contentDescription = "Default Avatar",
+                                modifier = Modifier.fillMaxSize(),
+                                tint = Color.Unspecified
+                            )
                         }
                     )
                 } else {
@@ -137,14 +131,14 @@ fun AppDrawerContent(
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF8F93EA)),
+                            .clip(CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = username.take(1).uppercase(),
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_avatar_default),
+                            contentDescription = "Default Avatar",
+                            modifier = Modifier.fillMaxSize(),
+                            tint = Color.Unspecified
                         )
                     }
                     Log.d("AppDrawerContent", "Using default avatar for username: $username")

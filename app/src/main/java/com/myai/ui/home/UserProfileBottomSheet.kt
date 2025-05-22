@@ -9,13 +9,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,6 +63,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import com.myai.R
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -67,6 +72,7 @@ import com.myai.R
 fun UserProfileBottomSheet(
     username: String,
     isVip: Boolean,
+    avatarUrl: String? = null,
     onDismiss: () -> Unit,
     onLogout: () -> Unit,
     isLoading: Boolean = false,
@@ -107,406 +113,541 @@ fun UserProfileBottomSheet(
     }
     val version = remember { "V${packageInfo?.versionName ?: "1.0"}" }
     
+    // 使用默认展开状态创建ModalBottomSheet
+    LaunchedEffect(sheetState) {
+        // 让底部表单默认展开到最大值
+        sheetState.expand()
+    }
+    
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = Color.White,
-        dragHandle = { /* 不显示拖动手柄 */ }
+        //windowInsets = WindowInsets(0, 0, 0, 0),
+        dragHandle = null
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 400.dp, max = 720.dp)
-                .padding(bottom = 16.dp)
+                .padding(bottom = 0.dp)
                 .verticalScroll(scrollState)
         ) {
             // 顶部标题栏
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Spacer(modifier = Modifier.width(24.dp)) // 平衡布局
-                
                 Text(
                     text = "Settings",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.align(Alignment.Center)
                 )
                 
-                IconButton(onClick = onDismiss) {
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                ) {
                     Icon(
-                        imageVector = Icons.Default.Close,
+                        painter = painterResource(id = R.drawable.ic_close),
                         contentDescription = "Close",
-                        tint = Color(0xFF666666)
+                        tint = Color.Unspecified
                     )
                 }
             }
             
-            // 用户资料部分
-            Row(
+            // 用户资料部分 - 使用卡片样式
+            Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
                     .clickable { /* 编辑个人资料 */ },
-                verticalAlignment = Alignment.CenterVertically
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color(0xFFF9F9F9)
+                ),
+                elevation = CardDefaults.cardElevation(
+                    defaultElevation = 0.dp
+                )
             ) {
-                // 用户头像 - 使用灰色背景与设计图一致
-                Box(
+                Row(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFE0E0E0)),
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    // 用户头像 - 使用Coil加载头像或显示默认头像
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (avatarUrl != null) {
+                            // 使用Coil加载头像
+                            SubcomposeAsyncImage(
+                                model = ImageRequest.Builder(LocalContext.current)
+                                    .data(avatarUrl)
+                                    .crossfade(true)
+                                    .build(),
+                                contentDescription = "User Avatar",
+                                modifier = Modifier.fillMaxSize(),
+                                loading = {
+                                    // 加载时显示默认头像图标
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_avatar_default),
+                                        contentDescription = "Default Avatar",
+                                        modifier = Modifier.fillMaxSize(),
+                                        tint = Color.Unspecified
+                                    )
+                                },
+                                error = {
+                                    // 错误时显示默认头像图标
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_avatar_default),
+                                        contentDescription = "Default Avatar",
+                                        modifier = Modifier.fillMaxSize(),
+                                        tint = Color.Unspecified
+                                    )
+                                }
+                            )
+                        } else {
+                            // 如果没有头像链接，则显示默认头像图标
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_avatar_default),
+                                contentDescription = "Default Avatar",
+                                modifier = Modifier.fillMaxSize(),
+                                tint = Color.Unspecified
+                            )
+                        }
+                        
+                        // VIP皇冠标志
+                        if (isVip) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(16.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                                    .padding(2.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_crown),
+                                    contentDescription = "VIP",
+                                    tint = Color(0xFFFFD700),
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                        }
+                    }
+                    
+                    Spacer(modifier = Modifier.width(12.dp))
+                    
                     Text(
-                        text = username.take(1).uppercase(),
-                        color = Color(0xFF666666),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        text = username,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color(0xFF333333)
                     )
                     
-                    // VIP皇冠标志
-                    if (isVip) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(16.dp)
-                                .clip(CircleShape)
-                                .background(Color.White)
-                                .padding(2.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
+                    Spacer(modifier = Modifier.weight(1f))
+                    
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_chevron_right),
+                        contentDescription = "Edit Profile",
+                        tint = Color(0xFFCCCCCC),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                
+                // 硬件类名分组标题
+                Text(
+                    text = "Hardware class name",
+                    fontSize = 14.sp,
+                    color = Color(0xFF666666),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+                
+                // 设置卡片 - 包含所有开关和选项
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFFF9F9F9)
+                    ),
+                    elevation = CardDefaults.cardElevation(
+                        defaultElevation = 0.dp
+                    )
+                ) {
+                    // 知识库开关
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Start the knowledge base",
+                            fontSize = 16.sp,
+                            color = Color(0xFF333333)
+                        )
+                        
+                        Switch(
+                            checked = startKnowledgeBase,
+                            onCheckedChange = { startKnowledgeBase = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = Color(0xFF4A4A89),
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = Color(0xFFDDDDDD)
+                            )
+                        )
+                    }
+                    
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = Color(0xFFEEEEEE),
+                        thickness = 0.5.dp
+                    )
+                    
+                    // 历史对话作为知识库开关
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Enable historical conversations as the knowledge base",
+                            fontSize = 16.sp,
+                            color = Color(0xFF333333),
+                            modifier = Modifier.weight(1f)
+                        )
+                        
+                        Switch(
+                            checked = enableHistoricalConversations,
+                            onCheckedChange = { enableHistoricalConversations = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = Color(0xFF4A4A89),
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = Color(0xFFDDDDDD)
+                            )
+                        )
+                    }
+                    
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = Color(0xFFEEEEEE),
+                        thickness = 0.5.dp
+                    )
+                    
+                    // 语言选择
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .clickable { /* 打开语言选择 */ },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Language",
+                            fontSize = 16.sp,
+                            color = Color(0xFF333333)
+                        )
+                        
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = currentLanguage,
+                                fontSize = 16.sp,
+                                color = Color(0xFF999999)
+                            )
+                            
+                            Spacer(modifier = Modifier.width(4.dp))
+                            
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_crown),
-                                contentDescription = "VIP",
-                                tint = Color(0xFFFFD700),
-                                modifier = Modifier.size(12.dp)
+                                painter = painterResource(id = R.drawable.ic_chevron_right),
+                                contentDescription = "Select Language",
+                                tint = Color(0xFFCCCCCC),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = Color(0xFFEEEEEE),
+                        thickness = 0.5.dp
+                    )
+                    
+                    // 语音选择
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .clickable { /* 打开语音选择 */ },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Voice selection",
+                            fontSize = 16.sp,
+                            color = Color(0xFF333333)
+                        )
+                        
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = currentVoice,
+                                fontSize = 16.sp,
+                                color = Color(0xFF999999)
+                            )
+                            
+                            Spacer(modifier = Modifier.width(4.dp))
+                            
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_chevron_right),
+                                contentDescription = "Select Voice",
+                                tint = Color(0xFFCCCCCC),
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                 }
                 
-                Spacer(modifier = Modifier.width(12.dp))
-                
+                // 服务协议分区
                 Text(
-                    text = username,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFF333333)
-                )
-                
-                Spacer(modifier = Modifier.weight(1f))
-                
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_chevron_right),
-                    contentDescription = "Edit Profile",
-                    tint = Color(0xFFCCCCCC),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            
-            // 在用户信息边缘添加分隔线
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                color = Color(0xFFEEEEEE),
-                thickness = 0.5.dp
-            )
-            
-            // 设备类名称 分区标题
-            Text(
-                text = "Hardware class name",
-                fontSize = 14.sp,
-                color = Color(0xFF999999),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-            
-            // 知识库开关
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Start the knowledge base",
-                    fontSize = 16.sp,
-                    color = Color(0xFF333333)
-                )
-                
-                Switch(
-                    checked = startKnowledgeBase,
-                    onCheckedChange = { startKnowledgeBase = it },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = Color(0xFF4A4A89),
-                        uncheckedThumbColor = Color.White,
-                        uncheckedTrackColor = Color(0xFFDDDDDD)
+                    text = "Service agreement",
+                    fontSize = 14.sp,
+                    color = Color(0xFF666666),
+                    modifier = Modifier.padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 16.dp,
+                        bottom = 8.dp
                     )
                 )
-            }
-            
-            // 历史对话作为知识库开关
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Enable historical conversations as the knowledge base",
-                    fontSize = 16.sp,
-                    color = Color(0xFF333333),
-                    modifier = Modifier.weight(1f)
-                )
                 
-                Switch(
-                    checked = enableHistoricalConversations,
-                    onCheckedChange = { enableHistoricalConversations = it },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = Color(0xFF4A4A89),
-                        uncheckedThumbColor = Color.White,
-                        uncheckedTrackColor = Color(0xFFDDDDDD)
+                // 服务协议卡片
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color(0xFFF9F9F9)
+                    ),
+                    elevation = CardDefaults.cardElevation(
+                        defaultElevation = 0.dp
                     )
-                )
-            }
-            
-            // 语言选择
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .clickable { /* 打开语言选择 */ },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Language",
-                    fontSize = 16.sp,
-                    color = Color(0xFF333333)
-                )
-                
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = currentLanguage,
-                        fontSize = 16.sp,
-                        color = Color(0xFF999999)
-                    )
-                    
-                    Spacer(modifier = Modifier.width(4.dp))
-                    
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_chevron_right),
-                        contentDescription = "Select Language",
-                        tint = Color(0xFFCCCCCC),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-            
-            // 语音选择
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .clickable { /* 打开语音选择 */ },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Voice selection",
-                    fontSize = 16.sp,
-                    color = Color(0xFF333333)
-                )
-                
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = currentVoice,
-                        fontSize = 16.sp,
-                        color = Color(0xFF999999)
-                    )
-                    
-                    Spacer(modifier = Modifier.width(4.dp))
-                    
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_chevron_right),
-                        contentDescription = "Select Voice",
-                        tint = Color(0xFFCCCCCC),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-            
-            // 服务协议分区
-            Text(
-                text = "Service agreement",
-                fontSize = 14.sp,
-                color = Color(0xFF999999),
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
-            )
-            
-            // 用户协议
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .clickable { /* 打开用户协议 */ },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "User agreement",
-                    fontSize = 16.sp,
-                    color = Color(0xFF333333)
-                )
-                
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_chevron_right),
-                    contentDescription = "User Agreement",
-                    tint = Color(0xFFCCCCCC),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            
-            // 隐私协议
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .clickable { /* 打开隐私协议 */ },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Privacy agreement",
-                    fontSize = 16.sp,
-                    color = Color(0xFF333333)
-                )
-                
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_chevron_right),
-                    contentDescription = "Privacy Policy",
-                    tint = Color(0xFFCCCCCC),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            
-            // 关于分区
-            Text(
-                text = "About",
-                fontSize = 14.sp,
-                color = Color(0xFF999999),
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
-            )
-            
-            // 联系我们
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .clickable { /* 打开联系我们 */ },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Contact us",
-                    fontSize = 16.sp,
-                    color = Color(0xFF333333)
-                )
-                
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_chevron_right),
-                    contentDescription = "Contact Us",
-                    tint = Color(0xFFCCCCCC),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            
-            // 计费
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .clickable { /* 打开计费页面 */ },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Billing",
-                    fontSize = 16.sp,
-                    color = Color(0xFF333333)
-                )
-                
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_chevron_right),
-                    contentDescription = "Billing",
-                    tint = Color(0xFFCCCCCC),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            
-            // 版本更新
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Version update",
-                    fontSize = 16.sp,
-                    color = Color(0xFF333333)
-                )
-                
-                Text(
-                    text = version,
-                    fontSize = 16.sp,
-                    color = Color(0xFF999999)
-                )
-            }
-            
-            // 添加Spacer增加底部空间
-            Spacer(modifier = Modifier.weight(1f))
-        
-            // 单独的登出按钮行
-            Text(
-                text = "Log out",
-                fontSize = 16.sp,
-                color = Color(0xFFFF5252),
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        // 显示登出确认对话框
-                        showLogoutConfirmation = true
+                ) {
+                    // 用户协议
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .clickable { /* 打开用户协议 */ },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "User agreement",
+                            fontSize = 16.sp,
+                            color = Color(0xFF333333)
+                        )
+                        
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_chevron_right),
+                            contentDescription = "User Agreement",
+                            tint = Color(0xFFCCCCCC),
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
-                    .padding(vertical = 16.dp)
-            )
-            
-            // 底部的额外空间
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-        
-        // 登出确认对话框
-        if (showLogoutConfirmation) {
-            LogoutConfirmationDialog(
-                onDismiss = { showLogoutConfirmation = false },
-                onConfirm = {
-                    // 先调用登出方法，触发加载状态
-                    // 对话框等加载完成后自动关闭
-                    onLogout()
-                    // 不在这里关闭对话框，而是依靠isLoading状态来控制
-                },
-                isLoading = isLoading
-            )
+                    
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = Color(0xFFEEEEEE),
+                        thickness = 0.5.dp
+                    )
+                    
+                    // 隐私协议
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .clickable { /* 打开隐私协议 */ },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Privacy agreement",
+                            fontSize = 16.sp,
+                            color = Color(0xFF333333)
+                        )
+                        
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_chevron_right),
+                            contentDescription = "Privacy Policy",
+                            tint = Color(0xFFCCCCCC),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    
+                    // 关于分区
+                    Text(
+                        text = "About",
+                        fontSize = 14.sp,
+                        color = Color(0xFF666666),
+                        modifier = Modifier.padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 16.dp,
+                            bottom = 8.dp
+                        )
+                    )
+                    
+                    // 关于卡片
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = Color(0xFFF9F9F9)
+                        ),
+                        elevation = CardDefaults.cardElevation(
+                            defaultElevation = 0.dp
+                        )
+                    ) {
+                        // 联系我们
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .clickable { /* 打开联系我们 */ },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Contact us",
+                                fontSize = 16.sp,
+                                color = Color(0xFF333333)
+                            )
+                            
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_chevron_right),
+                                contentDescription = "Contact Us",
+                                tint = Color(0xFFCCCCCC),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = Color(0xFFEEEEEE),
+                            thickness = 0.5.dp
+                        )
+                        
+                        // 计费
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .clickable { /* 打开计费页面 */ },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Billing",
+                                fontSize = 16.sp,
+                                color = Color(0xFF333333)
+                            )
+                            
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_chevron_right),
+                                contentDescription = "Billing",
+                                tint = Color(0xFFCCCCCC),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = Color(0xFFEEEEEE),
+                            thickness = 0.5.dp
+                        )
+                        
+                        // 版本更新
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Version update",
+                                fontSize = 16.sp,
+                                color = Color(0xFF333333)
+                            )
+                            
+                            Text(
+                                text = version,
+                                fontSize = 16.sp,
+                                color = Color(0xFF999999)
+                            )
+                        }
+                    }
+                    
+                    // 添加更多底部空间
+                    Spacer(modifier = Modifier.weight(1f))
+                    
+                    // 登出按钮 - 简洁的文本式样式
+                    Text(
+                        text = "Log out",
+                        fontSize = 16.sp,
+                        color = Color(0xFFFF5252),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                // 显示登出确认对话框
+                                showLogoutConfirmation = true
+                            }
+                            .padding(vertical = 20.dp)
+                    )
+                    
+                    // 底部滑动手柄指示器
+                    Box(
+                        modifier = Modifier
+                            .padding(bottom = 8.dp)
+                            .size(width = 32.dp, height = 4.dp)
+                            .background(Color(0xFFDDDDDD), RoundedCornerShape(2.dp))
+                            .align(Alignment.CenterHorizontally)
+                    )
+                }
+                
+                // 登出确认对话框
+                if (showLogoutConfirmation) {
+                    LogoutConfirmationDialog(
+                        onDismiss = { showLogoutConfirmation = false },
+                        onConfirm = {
+                            // 先调用登出方法，触发加载状态
+                            // 对话框等加载完成后自动关闭
+                            onLogout()
+                            // 不在这里关闭对话框，而是依靠isLoading状态来控制
+                        },
+                        isLoading = isLoading
+                    )
+                }
+            }
         }
     }
 }
@@ -518,6 +659,7 @@ fun UserProfileBottomSheetPreview() {
     UserProfileBottomSheet(
         username = "Thomas Jordan",
         isVip = true,
+        avatarUrl = "https://randomuser.me/api/portraits/men/32.jpg", // Example avatar URL for preview
         onDismiss = {},
         onLogout = {},
         isLoading = false
@@ -531,6 +673,7 @@ fun UserProfileBottomSheetNonVipPreview() {
     UserProfileBottomSheet(
         username = "kenui",
         isVip = false,
+        avatarUrl = null, // No avatar for non-VIP preview
         onDismiss = {},
         onLogout = {},
         isLoading = false

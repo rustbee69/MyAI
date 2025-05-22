@@ -90,6 +90,7 @@ fun HomeScreen(
         UserProfileBottomSheet(
             username = uiState.username,
             isVip = uiState.isVip,
+            avatarUrl = uiState.avatarUrl,
             isLoading = uiState.isProfileLoading,
             onDismiss = onHideProfileSheet,
             onLogout = onLogoutClick
