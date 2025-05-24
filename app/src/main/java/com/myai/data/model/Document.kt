@@ -17,7 +17,7 @@ data class Document(
     val createdAt: String,
     @SerializedName("updatedAt")
     val updatedAt: String,
-    val formatTime: String,
+    val formatTime: String? = "",
 ) {
     /**
      * 根据文档MIME类型确定知识库项目类型

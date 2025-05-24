@@ -29,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,6 +76,9 @@ fun AddFileScreen(
     
     // 自动生成标题逻辑
     var shouldUseAutoTitle by remember { mutableStateOf(true) }
+    
+    // 获取键盘控制器
+    val keyboardController = LocalSoftwareKeyboardController.current
     
     // 当文件首次选择后自动生成标题
     LaunchedEffect(fileName) {
@@ -192,6 +196,9 @@ fun AddFileScreen(
         isActionEnabled = actionEnabled,
         onBack = onBack,
         onAction = {
+            // 隐藏键盘
+            keyboardController?.hide()
+            
             selectedFile?.let { uri ->
                 viewModel.uploadFile(
                     context = context,

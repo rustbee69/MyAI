@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -86,6 +87,9 @@ fun AddImageScreen(
     // 自动生成标题逻辑
     var shouldUseAutoTitle by remember { mutableStateOf(true) }
     
+    // 获取键盘控制器
+    val keyboardController = LocalSoftwareKeyboardController.current
+    
     // 当图片首次选择后自动生成标题
     LaunchedEffect(selectedImage) {
         if (selectedImage !=null && title.isEmpty() && shouldUseAutoTitle) {
@@ -119,7 +123,7 @@ fun AddImageScreen(
                     title = currentState.document.title ?: title,
                     content = description.ifEmpty { "Uploaded image" },
                     type = KnowledgeType.IMAGE,
-                    formatTime = currentState.document.formatTime
+                    formatTime = currentState.document.formatTime.orEmpty()
                 )
                 onSave(item)
                 viewModel.resetState() // 重置状态
@@ -140,7 +144,7 @@ fun AddImageScreen(
     val imageFileName = "JPEG_${timeStamp}_"
     
     // 创建文件和获取Uri
-    val (tempImageFile, tempImageUri) = remember {
+    val tempImageUri = remember {
         val tempFile = File.createTempFile(
             imageFileName,
             ".jpg",
@@ -149,13 +153,11 @@ fun AddImageScreen(
             deleteOnExit()
         }
         
-        val uri = FileProvider.getUriForFile(
+        FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",  // 使用应用程序包名构建完整authority
             tempFile
         )
-        
-        Pair(tempFile, uri)
     }
     
     // 检查相册权限 - 对Android 13+使用READ_MEDIA_IMAGES权限
@@ -255,6 +257,9 @@ fun AddImageScreen(
         isActionEnabled = selectedImage != null,
         onBack = onBack,
         onAction = {
+            // 隐藏键盘
+            keyboardController?.hide()
+            
             selectedImage?.let { uri ->
                 // 获取文件名
                 val fileName = uri.toString().substringAfterLast("/")

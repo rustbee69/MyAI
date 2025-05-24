@@ -136,7 +136,7 @@ class KnowledgeBaseViewModel(private val documentRepository: DocumentRepository)
             title = this.title ?: this.filename,
             content = this.description ?: "${this.filename} - ${formatSize(this.size)}",
             type = this.toKnowledgeType(),
-            formatTime = this.formatTime,
+            formatTime = this.formatTime.orEmpty(),
         )
     }
 }

@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -50,6 +51,9 @@ fun AddLinkScreen(
     
     // 自动生成标题逻辑
     var shouldUseAutoTitle by remember { mutableStateOf(true) }
+    
+    // 获取键盘控制器
+    val keyboardController = LocalSoftwareKeyboardController.current
     
     // 当链接内容首次有值时自动生成标题
     LaunchedEffect(link) {
@@ -97,6 +101,9 @@ fun AddLinkScreen(
         isActionEnabled = actionEnabled,
         onBack = onBack,
         onAction = {
+            // 隐藏键盘
+            keyboardController?.hide()
+            
             if (title.isNotEmpty() && isValidUrl(link)) {
                 viewModel.addLinkDocument(title, link)
             }

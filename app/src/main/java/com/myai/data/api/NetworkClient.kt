@@ -81,4 +81,12 @@ object NetworkClient {
     val conversationApi: ConversationApi by lazy {
         retrofit.create(ConversationApi::class.java)
     }
+    
+    /**
+     * 获取OkHttpClient用于直接的网络请求
+     * 主要用于GCS上传等非Retrofit场景
+     */
+    fun getHttpClient(): OkHttpClient {
+        return httpClient
+    }
 }

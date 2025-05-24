@@ -5,10 +5,11 @@ import com.myai.data.model.DocumentDeleteRequest
 import com.myai.data.model.DocumentDeleteResponse
 import com.myai.data.model.DocumentListResponse
 import com.myai.data.model.DocumentUploadResponse
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import com.myai.data.model.GcsUploadRequest
+import com.myai.data.model.GcsUploadResponse
+import com.myai.data.model.ImportFromGcsRequest
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -82,4 +83,20 @@ interface DocumentApi {
      */
     @DELETE("documents/{id}")
     suspend fun deleteDocument(@Path("id") documentId: String): Response<DocumentDeleteResponse>
+    
+    /**
+     * 获取GCS签名上传URL
+     */
+    @POST("gcs/get-upload-url")
+    suspend fun getGcsUploadUrl(
+        @Body request: GcsUploadRequest
+    ): Response<GcsUploadResponse>
+    
+    /**
+     * 通知后端处理已上传到GCS的文件
+     */
+    @POST("documents/import-from-gcs")
+    suspend fun importFromGcs(
+        @Body request: ImportFromGcsRequest
+    ): Response<DocumentUploadResponse>
 }
