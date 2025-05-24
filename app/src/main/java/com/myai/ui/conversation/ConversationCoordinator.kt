@@ -161,9 +161,8 @@ class ConversationCoordinator(
     }
     
     fun onVoiceCall() {
-        // 语音通话功能，未实现
-        // 这里可以添加语音通话的实现逻辑
-        showToast("语音通话功能即将上线")
+        // 导航到语音通话页面
+        navigator?.push(com.myai.navigation.VoiceCallDestination())
     }
     
     /**

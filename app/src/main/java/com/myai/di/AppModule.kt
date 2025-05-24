@@ -18,6 +18,7 @@ import com.myai.ui.knowledge.screens.AddImageViewModel
 import com.myai.ui.knowledge.screens.AddLinkViewModel
 import com.myai.ui.knowledge.screens.AddTextViewModel
 import com.myai.ui.user.UserProfileViewModel
+import com.myai.ui.voicecall.VoiceCallViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
@@ -57,4 +58,5 @@ val appModule = module {
     // 首页相关 ViewModel
     viewModel { BluetoothViewModel() }
     viewModel { HomeScreenViewModel(get(), get()) } // 注入 ConversationRepository 和 UserProfileViewModel
+    viewModel { VoiceCallViewModel(get(), get()) } // 注入 ConversationRepository 和 UserProfileViewModel
 }

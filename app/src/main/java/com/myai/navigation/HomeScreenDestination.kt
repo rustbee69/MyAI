@@ -69,7 +69,10 @@ class HomeScreenDestination : Screen {
                 }
             },
             onCallClick = {
-            
+                coroutineScope.launch {
+                    drawerState.close()
+                    navigator.push(VoiceCallDestination())
+                }
             },
             onNewConversationClick = {
                 coroutineScope.launch {
