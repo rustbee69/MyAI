@@ -47,6 +47,20 @@ class ConversationCoordinator(
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
     
+    // 处理重试操作
+    fun onRetry() {
+        // 获取当前的conversationId（如果有）
+        val currentConversationId = (uiStateFlow.value as? ConversationUiState.Success)?.conversationId
+        
+        if (currentConversationId != null) {
+            // 如果有会话ID，重新加载该会话
+            viewModel.loadConversation(currentConversationId)
+        } else {
+            // 如果没有会话ID，创建新会话
+            viewModel.createConversation()
+        }
+    }
+    
     // 处理UI事件的方法
     fun onBack() {
         navigator?.pop()

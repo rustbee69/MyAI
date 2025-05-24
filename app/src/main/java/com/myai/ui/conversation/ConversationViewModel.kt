@@ -29,7 +29,7 @@ class ConversationViewModel(
     
     private val TAG = "ConversationViewModel"
     
-    private val _uiStateFlow = MutableStateFlow<ConversationUiState>(ConversationUiState.Loading)
+    private val _uiStateFlow = MutableStateFlow<ConversationUiState>(ConversationUiState.Success(isInitialLoading = true))
     val uiStateFlow = _uiStateFlow.asStateFlow()
     
     // 会话列表 - 保留为单独状态，因为它不属于当前对话UI状态
@@ -80,7 +80,7 @@ class ConversationViewModel(
      */
     fun createConversation() {
         viewModelScope.launch {
-            _uiStateFlow.value = ConversationUiState.Loading
+            _uiStateFlow.value = ConversationUiState.Success(isInitialLoading = true)
             
             try {
                 val title = "新会话" // 默认标题
@@ -119,7 +119,7 @@ class ConversationViewModel(
      */
     fun loadConversation(conversationId: String) {
         viewModelScope.launch {
-            _uiStateFlow.value = ConversationUiState.Loading
+            _uiStateFlow.value = ConversationUiState.Success(isInitialLoading = true)
             
             try {
                 // 直接加载消息，因为我们已经有会话ID

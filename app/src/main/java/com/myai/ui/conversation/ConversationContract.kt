@@ -15,14 +15,13 @@ enum class ConversationUiEvent {
  * 表示对话界面的UI状态
  */
 sealed interface ConversationUiState {
-    object Loading : ConversationUiState
-    
     data class Success(
         val messages: List<Message> = emptyList(),
         val messageInput: String = "",
         val isVoiceMode: Boolean = false,
         val isRecording: Boolean = false,
-        val isLoading: Boolean = false,
+        val isLoading: Boolean = false,        // 消息加载中
+        val isInitialLoading: Boolean = false, // 首次加载页面内容时的加载状态
         val isReceivingResponse: Boolean = false,
         val voiceAmplitude: Float = 0f,
         val thinkDeeplySelected: Boolean = false,
@@ -34,7 +33,7 @@ sealed interface ConversationUiState {
         val conversationId: String? = null
     ) : ConversationUiState
     
-    data class Error(val message: String) : ConversationUiState
+    data class Error(val message: String, val canRetry: Boolean = true) : ConversationUiState
 }
 
 

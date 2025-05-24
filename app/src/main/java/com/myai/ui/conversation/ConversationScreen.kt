@@ -1,5 +1,9 @@
 package com.myai.ui.conversation
 
+import android.Manifest
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,44 +19,44 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Error
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.unit.dp
-import com.myai.data.model.Conversation
-import com.myai.ui.home.AppDrawerContent
-import com.myaiapp.ui.components.ConversationTopBar
-import kotlinx.coroutines.launch
-import android.Manifest
-import android.widget.Toast
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.myaiapp.ui.components.ConversationTopBar
 
 /**
  * 纯UI组件，显示会话界面
@@ -78,12 +82,15 @@ fun ConversationScreen(
                     // 清除事件状态以避免重复触发
                     actions.onEventHandled()
                 }
+                
                 ConversationUiEvent.RECORDING_ERROR -> {
                     // 在这里处理录音错误
                     Toast.makeText(context, uiState.error ?: "录音错误", Toast.LENGTH_SHORT).show()
                     actions.onEventHandled()
                 }
-                else -> { /* 不处理其他事件 */ }
+                
+                else -> { /* 不处理其他事件 */
+                }
             }
         }
     }
@@ -154,50 +161,110 @@ fun ConversationScreen(
         },
         content = { paddingValues ->
             when (uiState) {
-                is ConversationUiState.Loading -> {
-                    LoadingScreen(modifier = Modifier.fillMaxSize())
-                }
-                
                 is ConversationUiState.Error -> {
-                    ErrorScreen(message = uiState.message, modifier = Modifier.fillMaxSize())
-                }
-                
-                is ConversationUiState.Success -> {
-                    ConversationContent(
+                    ErrorScreen(
+                        message = uiState.message,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(paddingValues),
-                        uiState = uiState,
-                        actions = actions,
+                        onRetry = if (uiState.canRetry) actions.onRetry else null
                     )
+                }
+                
+                is ConversationUiState.Success -> {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        // 显示主要内容
+                        ConversationContent(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(paddingValues),
+                            uiState = uiState,
+                            actions = actions,
+                        )
+                        
+                        // 初始加载状态显示覆盖层
+                        if (uiState.isInitialLoading) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = 0.5f))
+                                    .zIndex(1f),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(48.dp),
+                                    color = Color(0xFF3D4A8E)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
     )
 }
 
-@Composable
-fun LoadingScreen(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(48.dp),
-            color = Color(0xFF3D4A8E)
-        )
-    }
-}
+// 不再需要单独的LoadingScreen，已集成到Success状态中
 
 @Composable
-fun ErrorScreen(message: String, modifier: Modifier = Modifier) {
+fun ErrorScreen(message: String, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(text = "出错了", color = Color.Red)
-            Text(text = message, color = Color.Gray)
+        Card(
+            modifier = Modifier
+                .width(300.dp)
+                .wrapContentHeight(),
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = Color.White
+            ),
+            elevation = CardDefaults.cardElevation(
+                defaultElevation = 4.dp
+            )
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Error,
+                    contentDescription = "错误",
+                    tint = Color(0xFFE53935),
+                    modifier = Modifier.size(48.dp)
+                )
+                
+                Text(
+                    text = "出错了",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF333333)
+                )
+                
+                Text(
+                    text = message,
+                    fontSize = 14.sp,
+                    color = Color(0xFF757575),
+                    textAlign = TextAlign.Center
+                )
+                
+                if (onRetry != null) {
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF3D4A8E)
+                        ),
+                        shape = RoundedCornerShape(24.dp)
+                    ) {
+                        Text("重试", color = Color.White, fontSize = 16.sp)
+                    }
+                }
+            }
         }
     }
 }
@@ -221,10 +288,12 @@ fun ConversationContent(
         }
     }
     
-    Box(modifier = modifier
-        .fillMaxSize()
-        .background(Color.Transparent)
-        .imePadding()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Transparent)
+            .imePadding()
+    ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Content area
             Box(
@@ -297,13 +366,13 @@ fun ConversationContent(
                     items(uiState.messages) { message ->
                         // 判断这条消息是否是正在生成中的AI回复
                         val isGeneratingMessage = (
-                            // 非用户消息
-                            !message.isUserMessage && 
-                            // 正在接收响应
-                            uiState.isReceivingResponse && 
-                            // 是最后一条AI消息
-                            message.id == uiState.messages.lastOrNull { !it.isUserMessage }?.id
-                        )
+                                // 非用户消息
+                                !message.isUserMessage &&
+                                        // 正在接收响应
+                                        uiState.isReceivingResponse &&
+                                        // 是最后一条AI消息
+                                        message.id == uiState.messages.lastOrNull { !it.isUserMessage }?.id
+                                )
                         
                         MessageItem(
                             message = message,
