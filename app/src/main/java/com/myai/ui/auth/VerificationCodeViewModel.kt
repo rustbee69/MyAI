@@ -5,10 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.myai.data.model.User
 import com.myai.data.repository.AuthRepository
-import com.myai.data.datastore.TokenDataStore
+import com.myai.data.user.IUserManager
 import com.myai.data.datastore.UserPreferences
-import com.myai.data.api.NetworkClient
-import com.myai.data.user.UserManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,7 +22,7 @@ sealed class VerificationUiState {
 
 class VerificationCodeViewModel(
     private val repository: AuthRepository,
-    private val userManager: UserManager
+    private val userManager: IUserManager
 ) : ViewModel() {
     private val _uiState = MutableStateFlow<VerificationUiState>(VerificationUiState.Initial)
     val uiState: StateFlow<VerificationUiState> = _uiState.asStateFlow()
@@ -53,13 +51,8 @@ class VerificationCodeViewModel(
                         
                         // Save token and user data to persistent storage if context is provided
                         context?.let {
-                            // Save token to DataStore
-                            TokenDataStore.saveToken(it, response.token)
-                            // Set token for API requests
-                            NetworkClient.setToken(response.token)
-                            
-                            // 使用注入的 UserManager 持久化用户数据
-                            userManager.persistUserData(it, response.user)
+                            // 使用 IUserManager 保存令牌和用户数据
+                            userManager.saveAuthData(response.token, response.user)
                             
                             viewModelScope.launch {
                                 // 验证数据是否被正确保存

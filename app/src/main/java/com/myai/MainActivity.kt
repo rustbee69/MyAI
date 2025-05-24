@@ -50,13 +50,15 @@ import com.myai.bluetooth.VoiceRecordingActivity
 import com.myai.navigation.LoginScreenDestination
 import com.myai.navigation.HomeScreenDestination
 import com.myai.ui.theme.MyAITheme
-import com.myai.data.datastore.TokenDataStore
+import com.myai.data.user.IUserManager
+import org.koin.android.ext.android.inject
 import com.myai.data.api.NetworkClient
 import com.myai.data.datastore.UserPreferences
 import com.myai.data.session.SessionManager
 import kotlinx.coroutines.flow.first
 
 class MainActivity : ComponentActivity() {
+    private val userManager: IUserManager by inject()
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
@@ -88,10 +90,10 @@ class MainActivity : ComponentActivity() {
                 var startupComplete by remember { mutableStateOf(false) }
                 
                 LaunchedEffect(Unit) {
-                    val token = TokenDataStore.getTokenFlow(context).first()
+                    val token = userManager.getTokenFlow().first()
                     if (token.isNullOrBlank()) {
-                        TokenDataStore.clearToken(context)
-                        UserPreferences.clearUserData(context)
+                        userManager.clearLocalUserData()
+                        // UserPreferences的清除已经包含在userManager.clearLocalUserData()中
                         NetworkClient.setToken(null)
                         initialScreen = LoginScreenDestination()
                     } else {
@@ -105,8 +107,8 @@ class MainActivity : ComponentActivity() {
                     // Handle session expiration globally
                     LaunchedEffect(Unit) {
                         SessionManager.sessionExpiredFlow.collect {
-                            // Clear token from DataStore and NetworkClient
-                            TokenDataStore.clearToken(context)
+                            // 清除用户数据和令牌
+                            userManager.clearLocalUserData()
                             NetworkClient.setToken(null)
                             // Navigate to login screen
                             initialScreen = LoginScreenDestination()

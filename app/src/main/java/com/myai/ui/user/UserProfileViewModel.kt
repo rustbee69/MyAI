@@ -4,8 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.myai.data.datastore.TokenDataStore
-import com.myai.data.user.UserManager
+import com.myai.data.user.IUserManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,7 +12,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 class UserProfileViewModel(
-    private val userManager: UserManager
+    private val userManager: IUserManager
 ) : ViewModel() {
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
@@ -31,7 +30,7 @@ class UserProfileViewModel(
     fun fetchUserProfile(context: Context) {
         // 检查令牌是否存在
         viewModelScope.launch {
-            val token = TokenDataStore.getTokenFlow(context).firstOrNull()
+            val token = userManager.getTokenFlow().firstOrNull()
             if (token.isNullOrEmpty()) {
                 _error.value = "未登录状态"
                 return@launch
@@ -41,7 +40,7 @@ class UserProfileViewModel(
             _error.value = null
             
             try {
-                val result = userManager.fetchUserProfile(context)
+                val result = userManager.fetchUserProfile()
                 result.onSuccess { user ->
                     // 用户信息已在 UserManager 中保存
                     Log.d("UserProfileViewModel", "用户信息获取成功: ${user.name}")
@@ -70,7 +69,7 @@ class UserProfileViewModel(
             _logoutSuccess.value = false
             
             try {
-                val result = userManager.logout(context)
+                val result = userManager.logout()
                 result.onSuccess { response ->
                     _logoutSuccess.value = true
                     Log.d("UserProfileViewModel", "登出成功: ${response.message}")

@@ -1,12 +1,14 @@
 package com.myai.ui.auth
 
-import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.GoogleAuthProvider
+import com.myai.data.api.NetworkClient
+import com.myai.data.datastore.UserPreferences
+import com.myai.data.user.IUserManager
 import com.myai.data.model.User
 import com.myai.data.repository.AuthRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +28,8 @@ sealed class AuthUiState {
 }
 
 class AuthViewModel(
-    private val repository: AuthRepository
+    private val repository: AuthRepository,
+    private val userManager: IUserManager
 ) : ViewModel() {
     
     private val TAG = "AuthViewModel"
@@ -131,8 +134,14 @@ class AuthViewModel(
                     Log.d(TAG, "Backend authentication successful: ${response.success}")
                     if (response.success) {
                         Log.d(TAG, "JWT token received, updating UI state to Authenticated")
+                        
+                        // Save token and user data
+                        viewModelScope.launch {
+                            saveUserData(response.token, response.user)
+                        }
+                        
                         _uiState.value = AuthUiState.Authenticated(
-                            token = response.token ?: "",
+                            token = response.token,
                             user = response.user
                         )
                     } else {
@@ -151,5 +160,17 @@ class AuthViewModel(
             Log.e(TAG, "Unexpected error during backend authentication: ${e.message}", e)
             _uiState.value = AuthUiState.Error(e.message ?: "后端认证失败")
         }
+    }
+    
+    /**
+     * Saves user data to persistent storage
+     */
+    private suspend fun saveUserData(token: String, user: User?) {
+        Log.d(TAG, "Saving user data to persistent storage")
+        
+        // 使用IUserManager保存认证数据（令牌和用户信息）
+        userManager.saveAuthData(token, user)
+        
+        Log.d(TAG, "User data successfully saved")
     }
 }

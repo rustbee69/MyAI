@@ -5,7 +5,8 @@ import com.myai.data.api.NetworkClient
 import com.myai.data.repository.AuthRepository
 import com.myai.data.repository.ConversationRepository
 import com.myai.data.repository.DocumentRepository
-import com.myai.data.user.UserManager
+import com.myai.data.user.IUserManager
+import com.myai.data.user.UserManagerImpl
 import com.myai.ui.auth.AuthViewModel
 import com.myai.ui.auth.VerificationCodeViewModel
 import com.myai.ui.conversation.ConversationViewModel
@@ -22,7 +23,6 @@ import org.koin.dsl.module
 
 // 应用模块定义
 val appModule = module {
-    
     // API 相关
     single { NetworkClient.authApi }
     single { NetworkClient.documentApi }
@@ -34,10 +34,10 @@ val appModule = module {
     single { ConversationRepository(get()) }
     
     // 用户管理
-    single { UserManager(get()) }
+    single<IUserManager> { UserManagerImpl(get(), get()) }
     
     // ViewModel
-    viewModel { AuthViewModel(get()) } // 注入 AuthRepository
+    viewModel { AuthViewModel(get(), get()) } // 注入 AuthRepository 和 IUserManager
     viewModel { VerificationCodeViewModel(get(), get()) } // 注入 AuthRepository 和 UserManager
     viewModel { UserProfileViewModel(get()) } // 注入 UserManager
     
