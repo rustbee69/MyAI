@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "808080079435",
+    "project_id": "myai-e130e",
+    "storage_bucket": "myai-e130e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:808080079435:android:9905163965c996b72c2bce",
+        "android_client_info": {
+          "package_name": "com.myai"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "808080079435-rdde98kv4nc9kf7d3amhg25l4qjp5vnu.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.myai",
+            "certificate_hash": "7fb39329683f8ba614f43f16409a47fb2aedaf2c"
+          }
+        },
+        {
+          "client_id": "808080079435-vpt34d9e79bnuumj5jhp8sehb112m3t7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCTyb2cTvPBRAqOfAgVM9KO20Jc9dm14hY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "808080079435-vpt34d9e79bnuumj5jhp8sehb112m3t7.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "808080079435-kmrnnbtitevbl66r23efmq869bmiksve.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.MyaAI"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,6 +1,7 @@
 package com.myai.data.repository
 
 import com.myai.data.api.AuthApi
+import com.myai.data.model.GoogleAuthRequest
 import com.myai.data.model.LogoutResponse
 import com.myai.data.model.RequestCodeRequest
 import com.myai.data.model.RequestCodeResponse
@@ -43,6 +44,24 @@ class AuthRepository(private val authApi: AuthApi) {
             val response = authApi.getUserProfile()
             if (response.isSuccessful && response.body() != null) {
                 Result.success(response.body()!!.user)
+            } else {
+                Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    
+    /**
+     * 使用Google ID Token进行身份验证
+     * @param idToken Firebase ID Token
+     * @return Result<VerifyLoginResponse> 登录结果
+     */
+    suspend fun authenticateWithGoogle(idToken: String): Result<VerifyLoginResponse> = withContext(Dispatchers.IO) {
+        try {
+            val response = authApi.authenticateWithGoogle(GoogleAuthRequest(idToken))
+            if (response.isSuccessful && response.body() != null) {
+                Result.success(response.body()!!)
             } else {
                 Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
             }

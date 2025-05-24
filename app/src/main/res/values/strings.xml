@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">MyAI</string>
+    <!-- This is a placeholder. The actual value will be automatically populated by Firebase -->
+    <string name="default_web_client_id">placeholder_web_client_id</string>
 </resources>

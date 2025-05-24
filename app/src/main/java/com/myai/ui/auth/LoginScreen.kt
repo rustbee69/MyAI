@@ -16,6 +16,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -44,6 +46,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.zIndex
 import com.airbnb.lottie.RenderMode
 import com.myai.R
 
@@ -52,7 +55,8 @@ fun LoginScreen(
     onGoogleSignInClick: () -> Unit = {},
     onEmailSignInClick: () -> Unit = {},
     onUserAgreementClick: () -> Unit = {},
-    onPrivacyPolicyClick: () -> Unit = {}
+    onPrivacyPolicyClick: () -> Unit = {},
+    isLoading: Boolean = false // 添加加载状态参数
 ) {
     val isAgreementChecked = remember { mutableStateOf(false) }
     var showAgreementDialog by remember { mutableStateOf(false) }
@@ -163,6 +167,23 @@ fun LoginScreen(
             )
             .windowInsetsPadding(WindowInsets.systemBars)
     ) {
+        // 加载中的灰色蒙层和居中进度指示器
+        if (isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.5f))
+                    .zIndex(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(48.dp),
+                    color = Color(0xFF3D4A8E),
+                    strokeWidth = 4.dp
+                )
+                
+            }
+        }
         val composition by rememberLottieComposition(LottieCompositionSpec.Asset("appear.json"))
         val lottieAnimatable by animateLottieCompositionAsState(
             composition = composition,
@@ -171,15 +192,19 @@ fun LoginScreen(
             speed = 1.0f
         )
         
-        LottieAnimation(
-            composition = composition,
-            progress = { lottieAnimatable },
-            renderMode = RenderMode.AUTOMATIC,  // 自动选择最适合的渲染模式
-            contentScale = ContentScale.Fit,  // 保持原始比例，显示完整动画
+        Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .size(240.dp) // 增大尺寸以显示周边元素
-        )
+                .size(240.dp)
+        ) {
+            LottieAnimation(
+                composition = composition,
+                progress = { lottieAnimatable },
+                renderMode = RenderMode.AUTOMATIC,  // 自动选择最适合的渲染模式
+                contentScale = ContentScale.Fit,  // 保持原始比例，显示完整动画
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         
         Column(
             modifier = Modifier
@@ -209,13 +234,14 @@ fun LoginScreen(
             // Google Sign-in Button
             Button(
                 onClick = {
-                    if (isAgreementChecked.value) {
+                    if (!isLoading && isAgreementChecked.value) {
                         onGoogleSignInClick()
-                    } else {
+                    } else if (!isLoading && !isAgreementChecked.value) {
                         pendingAction = onGoogleSignInClick
                         showAgreementDialog = true
                     }
                 },
+                enabled = !isLoading,
                 modifier = Modifier
                     .padding(horizontal = 26.dp)
                     .fillMaxWidth()

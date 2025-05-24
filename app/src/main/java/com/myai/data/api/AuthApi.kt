@@ -17,6 +17,11 @@ interface AuthApi {
         @Body request: VerifyLoginRequest
     ): Response<VerifyLoginResponse>
     
+    @POST("auth/firebase-login")
+    suspend fun authenticateWithGoogle(
+        @Body request: GoogleAuthRequest
+    ): Response<VerifyLoginResponse>
+    
     @GET("protected/user")
     suspend fun getUserProfile(): Response<UserProfileResponse>
     

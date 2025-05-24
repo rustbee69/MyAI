@@ -34,8 +34,14 @@ object NetworkClient {
         val response = chain.proceed(requestBuilder.build())
         // Global 401 error handling
         if (response.code == 401) {
-            Log.w("NetworkClient", "Received 401 Unauthorized. Token may be expired.")
-            SessionManager.notifySessionExpired()
+            val url = chain.request().url.toString()
+            // 不对登录相关的 API 调用触发会话过期
+            if (!url.contains("/auth/firebase-login") && !url.contains("/auth/google")) {
+                Log.w("NetworkClient", "Received 401 Unauthorized. Token may be expired.")
+                SessionManager.notifySessionExpired()
+            } else {
+                Log.d("NetworkClient", "Ignoring 401 for authentication endpoint: $url")
+            }
         }
         response
     }
