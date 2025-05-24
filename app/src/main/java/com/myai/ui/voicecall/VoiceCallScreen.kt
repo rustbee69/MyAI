@@ -455,16 +455,21 @@ fun CallControls(
     ) {
         // 静音按钮
         val isMuted = callState is VoiceCallState.Muted
-        val hasRecordPermission = callState !is VoiceCallState.Error || 
-                                 !((callState as? VoiceCallState.Error)?.message?.contains("permission", ignoreCase = true) ?: false)
         
-        // 添加呼吸动画效果的麦克风按钮
+        // 检查是否有权限错误 - 注意这里的逻辑应该是检查是否有权限相关的错误
+        val permissionError = when {
+            callState is VoiceCallState.Error && 
+            callState.message.contains("permission", ignoreCase = true) -> true
+            else -> false
+        }
+        
+        // 麦克风按钮
         MuteButton(
             isMuted = isMuted,
             onClick = onMuteToggle,
             enabled = callState !is VoiceCallState.AIAnswering && 
                      callState !is VoiceCallState.Loading && 
-                     hasRecordPermission,
+                     !permissionError, // 权限被拒绝时禁用按钮
             isRecording = callState is VoiceCallState.UserSpeaking
         )
         
@@ -483,28 +488,9 @@ fun MuteButton(
     enabled: Boolean,
     isRecording: Boolean = false
 ) {
-    // 录音状态下的微克风按钮呼吸效果
-    val infiniteTransition = rememberInfiniteTransition(label = "MicPulse")
-    val scale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.2f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                700,
-                easing = FastOutSlowInEasing
-            ),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "MicScale"
-    )
-    
-    // 应用缩放效果，但仅在录音时
-    val currentScale = if (isRecording && !isMuted && enabled) scale else 1f
-    
     Box(
         modifier = Modifier
             .size(64.dp)
-            .scale(currentScale)
             .clip(CircleShape)
             .background(
                 if (enabled) {
@@ -613,16 +599,31 @@ fun RecordButton(
 fun InterruptButton(onClick: () -> Unit) {
     var isPressed by remember { mutableStateOf(false) }
     
-    // 中断按钮简化为文本按钮样式
-    Text(
-        text = "Interrupted by speaking or clicking.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = Color.Gray,
+    // 中断按钮使用更明显的按钮样式
+    Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { onClick() }
-            .padding(vertical = 8.dp, horizontal = 16.dp)
-    )
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.errorContainer)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Stop,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error
+            )
+            Text(
+                text = "Tap to interrupt",
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onErrorContainer
+            )
+        }
+    }
 }
 
 /**

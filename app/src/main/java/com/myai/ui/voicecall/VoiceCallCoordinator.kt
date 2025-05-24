@@ -104,6 +104,7 @@ class VoiceCallCoordinator(
             
             // 暂时设置为静音状态，并记录这是由于权限原因
             viewModel.onRecordingError("需要录音权限才能继续")
+            viewModel.toggleMute(true) // 缺少权限时强制静音
             isMutedDueToPermission = true
         }
     }
@@ -116,9 +117,11 @@ class VoiceCallCoordinator(
             // 权限授予，开始录音
             startRecordingWithPermission()
             isMutedDueToPermission = false
+            viewModel.toggleMute(false) // 恢复非静音状态
         } else {
             // 权限被拒绝，保持静音状态
             viewModel.onRecordingError("无法获取录音权限")
+            viewModel.toggleMute(true) // 权限被拒绝时强制静音
             isMutedDueToPermission = true
         }
     }

@@ -249,22 +249,35 @@ class VoiceCallViewModel(
     
     /**
      * 切换静音状态
+     * @param forceMute 可选参数，如果提供，则强制设置为指定的静音状态：true=静音，false=非静音
      */
-    fun toggleMute() {
-        if (_callState.value is VoiceCallState.AIAnswering) {
-            return // AI回答时不允许切换静音
+    fun toggleMute(forceMute: Boolean? = null) {
+        // 如果在AI回答中且不是强制设置，则忽略
+        if (_callState.value is VoiceCallState.AIAnswering && forceMute == null) {
+            return // AI回答时不允许手动切换静音
         }
         
-        if (_callState.value is VoiceCallState.Muted) {
-            // 取消静音
-            _callState.value = VoiceCallState.UserSpeaking
-            onUserSpeaking()
-        } else {
-            // 设置静音
-            _callState.value = VoiceCallState.Muted
-            
-            // 已设置为静音状态
-            // 录音在Coordinator中停止
+        when {
+            // 强制设置为静音
+            forceMute == true -> {
+                _callState.value = VoiceCallState.Muted
+            }
+            // 强制设置为非静音
+            forceMute == false -> {
+                _callState.value = VoiceCallState.UserSpeaking
+                onUserSpeaking()
+            }
+            // 普通切换
+            _callState.value is VoiceCallState.Muted -> {
+                // 取消静音
+                _callState.value = VoiceCallState.UserSpeaking
+                onUserSpeaking()
+            }
+            else -> {
+                // 设置静音
+                _callState.value = VoiceCallState.Muted
+                // 录音在Coordinator中停止
+            }
         }
     }
     
