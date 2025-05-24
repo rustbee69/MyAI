@@ -11,10 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -103,7 +100,7 @@ fun KnowledgeItemCard(
                     .weight(1f)
             ) {
                 Text(
-                    text = item.timestamp.toString(),
+                    text = item.formatTime.toString(),
                     fontSize = 11.sp,
                     color = Color(0xFF666666),
                     maxLines = 1
@@ -133,7 +130,8 @@ fun KnowledgeItemCardPreview() {
                 id = "1",
                 title = "Text20250202121",
                 content = "10m ago",
-                type = KnowledgeType.TEXT
+                type = KnowledgeType.TEXT,
+                formatTime = "2025/5/17 1:18 PM"
             ),
             isSelected = true
         )
@@ -144,7 +142,8 @@ fun KnowledgeItemCardPreview() {
                 id = "2",
                 title = "Image20250202121",
                 content = "10m ago",
-                type = KnowledgeType.IMAGE
+                type = KnowledgeType.IMAGE,
+                formatTime = "2025/5/17 1:18 PM"
             ),
             isSelected = false
         )
@@ -155,7 +154,8 @@ fun KnowledgeItemCardPreview() {
                 id = "3",
                 title = "Link20250202121",
                 content = "10m ago",
-                type = KnowledgeType.LINK
+                type = KnowledgeType.LINK,
+                formatTime = "2025/5/17 1:18 PM"
             ),
         )
         
@@ -165,7 +165,8 @@ fun KnowledgeItemCardPreview() {
                 id = "4",
                 title = "File20250202121",
                 content = "2025/4/8 7:32 PM",
-                type = KnowledgeType.FILE
+                type = KnowledgeType.FILE,
+                formatTime = "2025/5/17 1:18 PM"
             ),
         )
     }

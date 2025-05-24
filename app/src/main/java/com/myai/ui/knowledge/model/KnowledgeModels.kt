@@ -15,5 +15,5 @@ data class KnowledgeItem(
     val title: String,
     val content: String,
     val type: KnowledgeType,
-    val timestamp: Long = System.currentTimeMillis() // 时间戳，用于显示时间和排序
+    val formatTime: String,
 )

@@ -131,32 +131,12 @@ class KnowledgeBaseViewModel(private val documentRepository: DocumentRepository)
     
     // 辅助方法：将后端Document转换为UI组件需要的KnowledgeItem
     private fun Document.toKnowledgeItem(): KnowledgeItem {
-        // 格式化时间为相对时间描述
-        val timeText = try {
-            val instant = Instant.parse(this.createdAt)
-            val now = Instant.now()
-            val diffMinutes = (now.epochSecond - instant.epochSecond) / 60
-            
-            when {
-                diffMinutes < 60 -> "${diffMinutes.toInt()}m ago"
-                diffMinutes < 24 * 60 -> "${(diffMinutes / 60).toInt()}h ago"
-                diffMinutes < 30 * 24 * 60 -> "${(diffMinutes / (24 * 60)).toInt()}d ago"
-                else -> {
-                    val formatter = DateTimeFormatter.ofPattern("yyyy/MM/dd h:mm a")
-                    ZonedDateTime.parse(this.createdAt).format(formatter)
-                }
-            }
-        } catch (e: Exception) {
-            this.createdAt
-        }
-        
         return KnowledgeItem(
             id = this.id,
             title = this.title ?: this.filename,
             content = this.description ?: "${this.filename} - ${formatSize(this.size)}",
             type = this.toKnowledgeType(),
-            timestamp = System.currentTimeMillis(),  //todo 要转换
-            
+            formatTime = this.formatTime,
         )
     }
 }

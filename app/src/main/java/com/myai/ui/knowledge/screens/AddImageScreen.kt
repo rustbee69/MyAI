@@ -119,7 +119,7 @@ fun AddImageScreen(
                     title = currentState.document.title ?: title,
                     content = description.ifEmpty { "Uploaded image" },
                     type = KnowledgeType.IMAGE,
-                    timestamp = System.currentTimeMillis()
+                    formatTime = currentState.document.formatTime
                 )
                 onSave(item)
                 viewModel.resetState() // 重置状态
