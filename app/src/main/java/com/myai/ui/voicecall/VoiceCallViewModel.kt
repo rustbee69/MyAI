@@ -120,6 +120,14 @@ class VoiceCallViewModel(
     }
     
     /**
+     * 检查当前是否处于用户说话状态
+     * @return true 如果当前是用户说话状态
+     */
+    fun isUserSpeaking(): Boolean {
+        return _callState.value is VoiceCallState.UserSpeaking
+    }
+    
+    /**
      * 设置录音错误状态
      */
     fun onRecordingError(errorMsg: String) {

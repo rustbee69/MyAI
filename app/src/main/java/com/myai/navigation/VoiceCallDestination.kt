@@ -22,7 +22,6 @@ class VoiceCallDestination : Screen {
         
         // 设置ViewModel的Context并在页面销毁时清理资源
         DisposableEffect(Unit) {
-            coordinator.setContext(context)
             onDispose {
                 coordinator.cleanup()
             }
