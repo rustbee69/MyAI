@@ -276,7 +276,7 @@ fun HomeScreen(
                         ) {
                             // Microphone button
                             IconButton(
-                                onClick = {}, // 处理麦克风点击，如通过ViewModel
+                                onClick = onCallClick,
                                 modifier = Modifier
                                     .size(80.dp, 40.dp)
                                     .clip(RoundedCornerShape(40.dp))

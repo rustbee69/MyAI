@@ -26,15 +26,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
@@ -63,116 +63,157 @@ import com.myai.ui.theme.MyAITheme
  */
 @Composable
 fun VoiceCallScreen(
-    viewModel: VoiceCallViewModel,
-    onBackClick: () -> Unit
+    uiState: VoiceCallUiState,
+    actions: VoiceCallActions,
+    modifier: Modifier = Modifier
 ) {
+    // 在通话中不显示状态栏
     val context = LocalContext.current
-    val callState by viewModel.callState.collectAsState()
-    val indicatorMode by viewModel.indicatorMode.collectAsState()
     
-    // 初始化ViewModel的Context
-    LaunchedEffect(Unit) {
-        viewModel.setViewModelContext(context)
-        viewModel.startListening()
-    }
+    // 自定义过渡效果
+    val scale = animateFloatAsState(
+        targetValue = if (uiState is VoiceCallUiState.Error) 0.9f else 1f,
+        label = "scale"
+    )
     
-    // 确保在离开页面时释放资源
-    DisposableEffect(Unit) {
-        onDispose {
-            viewModel.endCall()
-        }
-    }
-    
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .scale(scale.value),
+        contentAlignment = Alignment.Center
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            
-            // 中间区域：AI头像和状态
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
+        when (uiState) {
+            is VoiceCallUiState.Loading -> {
+                // 加载中界面
                 Column(
+                    modifier = Modifier
+                        .fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    CircularProgressIndicator()
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text("Initializing voice call...")
+                }
+            }
+            
+            is VoiceCallUiState.Error -> {
+                // 显示错误状态
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // AI头像动画
-                    AiAvatar(callState)
+                    Text(
+                        text = uiState.message,
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center
+                    )
                     
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
                     
-                    // 状态指示器或文本
-                    when (callState) {
-                        is VoiceCallState.UserSpeaking -> {
-                            // 当用户说话状态时显示状态指示器
-                            StatusIndicator(indicatorMode)
-                            
-                            // 下方显示提示文本
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                "Is there anything you want to know?",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.Gray,
-                                modifier = Modifier.padding(top = 12.dp)
-                            )
-                        }
-                        
-                        is VoiceCallState.AIAnswering -> {
-                            // 显示AI回复文本
-                            Text(
-                                text = (callState as VoiceCallState.AIAnswering).text,
-                                style = MaterialTheme.typography.bodyLarge,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 32.dp)
-                            )
-                        }
-                        
-                        is VoiceCallState.Loading -> {
-                            StatusIndicator(IndicatorMode.DOTS)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text("处理中...", color = Color.Gray)
-                        }
-                        
-                        is VoiceCallState.Error -> {
-                            Text(
-                                text = (callState as VoiceCallState.Error).message,
-                                color = Color.Red,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                        
-                        is VoiceCallState.Muted -> {
-                            Text("已静音", color = Color.Gray)
-                        }
+                    Button(
+                        onClick = { actions.onEndCall() }
+                    ) {
+                        Text("Return")
                     }
                 }
             }
             
-            // 底部区域：控制按钮
-            CallControls(
-                callState = callState,
-                onMuteToggle = { viewModel.toggleMute() },
-                onEndCall = onBackClick,
-                onInterrupt = {
-                    if (callState is VoiceCallState.AIAnswering) {
-                        viewModel.interruptAIResponse()
-                    }
-                },
-                onStartRecording = {
-                    viewModel.startListening()
-                },
-                onStopRecording = {
-                    viewModel.stopListening(context)
-                }
-            )
+            is VoiceCallUiState.Success -> {
+                // 正常通话内容
+                VoiceCallContent(
+                    callState = uiState.callState,
+                    actions = actions,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
+    }
+}
+
+/**
+ * 语音通话界面内容
+ */
+@Composable
+fun VoiceCallContent(
+    callState: VoiceCallState,
+    actions: VoiceCallActions,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        // AI头像和状态
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // AI头像
+                AiAvatar(callState)
+                
+                Spacer(modifier = Modifier.height(24.dp))
+                
+                // 状态指示
+                when (callState) {
+                    is VoiceCallState.Loading -> {
+                        StatusIndicator(IndicatorMode.DOTS)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text("Processing...", color = Color.Gray)
+                    }
+                    
+                    is VoiceCallState.UserSpeaking -> {
+                        StatusIndicator(IndicatorMode.DOTS_WAVE)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "Is there anything you want to know?",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.Gray,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
+                    }
+                    
+                    is VoiceCallState.AIAnswering -> {
+                        // 显示AI回复文本
+                        Text(
+                            text = callState.text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(horizontal = 32.dp)
+                        )
+                    }
+                    
+                    is VoiceCallState.Error -> {
+                        Text(
+                            text = callState.message,
+                            color = Color.Red,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    
+                    is VoiceCallState.Muted -> {
+                        Text("Muted", color = Color.Gray)
+                    }
+                }
+            }
+        }
+        
+        // 控制按钮
+        CallControls(
+            callState = callState,
+            onMuteToggle = actions.onMuteToggle,
+            onEndCall = actions.onEndCall,
+            onInterrupt = actions.onInterrupt,
+            onStartRecording = actions.onStartRecording,
+            onStopRecording = actions.onStopRecording
+        )
     }
 }
 
@@ -192,28 +233,12 @@ fun AiAvatar(callState: VoiceCallState) {
         LottieCompositionSpec.Asset(assetName)
     )
     
-    // 动画缩放效果
-    val scale by animateFloatAsState(
-        targetValue = if (callState is VoiceCallState.AIAnswering) 1.1f else 1.0f,
-        animationSpec = tween(durationMillis = 300),
-        label = "AvatarScale"
+    LottieAnimation(
+        composition = composition,
+        iterations = LottieConstants.IterateForever,
+        isPlaying = true,  // 始终播放动画
+        modifier = Modifier.size(240.dp)
     )
-    
-    Box(
-        modifier = Modifier
-            .size(180.dp)
-            .scale(scale)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primaryContainer),
-        contentAlignment = Alignment.Center
-    ) {
-        LottieAnimation(
-            composition = composition,
-            iterations = LottieConstants.IterateForever,
-            isPlaying = true,  // 始终播放动画
-            modifier = Modifier.fillMaxSize(0.8f)
-        )
-    }
 }
 
 /**
@@ -638,68 +663,79 @@ fun EndCallButton(onClick: () -> Unit) {
     }
 }
 
-@Preview(showBackground = true)
+/**
+ * 语音通话界面的全状态预览
+ */
+@Preview(showBackground = true, group = "VoiceCall")
 @Composable
-fun VoiceCallPreview() {
+fun VoiceCallPreview(
+    @PreviewParameter(VoiceCallUiStateProvider::class) uiState: VoiceCallUiState
+) {
     MyAITheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                // 中间区域：AI头像和状态
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        // 预览时使用静态头像
-                        Box(
-                            modifier = Modifier
-                                .size(240.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            // 预览中显示简单头像
-                        }
-                        
-                        Spacer(modifier = Modifier.height(24.dp))
-                        
-                        // 状态指示器
-                        StatusIndicator(IndicatorMode.DOTS_WAVE)
-                        
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            "Is there anything you want to know?",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.Gray,
-                            modifier = Modifier.padding(top = 12.dp)
-                        )
-                    }
-                }
-                
-                // 底部控制按钮
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 32.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    MuteButton(isMuted = false, onClick = {}, enabled = true)
-                    RecordButton(onStartRecording = {}, onStopRecording = {})
-                    EndCallButton(onClick = {})
-                }
-            }
+            VoiceCallScreen(
+                uiState = uiState,
+                actions = previewVoiceCallActions()
+            )
         }
+    }
+}
+
+/**
+ * 加载状态预览
+ */
+@Preview(showBackground = true, group = "VoiceCall-States")
+@Composable
+fun VoiceCallLoadingPreview() {
+    MyAITheme {
+        VoiceCallScreen(
+            uiState = VoiceCallUiState.Loading,
+            actions = previewVoiceCallActions()
+        )
+    }
+}
+
+/**
+ * 用户说话状态预览
+ */
+@Preview(showBackground = true, group = "VoiceCall-States")
+@Composable
+fun VoiceCallUserSpeakingPreview() {
+    MyAITheme {
+        VoiceCallScreen(
+            uiState = VoiceCallUiState.Success(VoiceCallState.UserSpeaking),
+            actions = previewVoiceCallActions()
+        )
+    }
+}
+
+/**
+ * AI回答状态预览
+ */
+@Preview(showBackground = true, group = "VoiceCall-States")
+@Composable
+fun VoiceCallAIAnsweringPreview() {
+    MyAITheme {
+        VoiceCallScreen(
+            uiState = VoiceCallUiState.Success(VoiceCallState.AIAnswering("我是AI助手，很高兴为您服务。有什么我可以帮助您的吗？")),
+            actions = previewVoiceCallActions()
+        )
+    }
+}
+
+/**
+ * 错误状态预览
+ */
+@Preview(showBackground = true, group = "VoiceCall-States")
+@Composable
+fun VoiceCallErrorPreview() {
+    MyAITheme {
+        VoiceCallScreen(
+            uiState = VoiceCallUiState.Error("网络连接错误，请检查网络后重试"),
+            actions = previewVoiceCallActions()
+        )
     }
 }

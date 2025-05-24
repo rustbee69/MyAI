@@ -36,7 +36,7 @@ class VoiceRecorder(private val context: Context) {
         private const val PCM_FILE_EXTENSION = ".pcm"
         private const val WAV_FILE_EXTENSION = ".wav"
     }
-
+    
     private var audioRecord: AudioRecord? = null
     private var isRecording = false
     private var tempPcmFile: File? = null
@@ -46,7 +46,7 @@ class VoiceRecorder(private val context: Context) {
         CHANNEL_CONFIG,
         AUDIO_FORMAT
     ) * BUFFER_SIZE_FACTOR
-
+    
     /**
      * 检查是否有录音权限
      */
@@ -56,7 +56,7 @@ class VoiceRecorder(private val context: Context) {
             Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
     }
-
+    
     /**
      * 创建临时PCM文件
      */
@@ -78,7 +78,7 @@ class VoiceRecorder(private val context: Context) {
             Log.e(TAG, "没有录音权限")
             return@flow
         }
-
+        
         try {
             // 创建临时PCM文件
             tempPcmFile = createTempPcmFile()
@@ -91,16 +91,16 @@ class VoiceRecorder(private val context: Context) {
                 AUDIO_FORMAT,
                 bufferSize
             )
-
+            
             if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
                 Log.e(TAG, "AudioRecord初始化失败")
                 return@flow
             }
-
+            
             val buffer = ShortArray(bufferSize / 2)
             isRecording = true
             audioRecord?.startRecording()
-
+            
             while (isRecording) {
                 val readSize = audioRecord?.read(buffer, 0, buffer.size) ?: 0
                 if (readSize > 0) {
@@ -138,7 +138,7 @@ class VoiceRecorder(private val context: Context) {
             Log.e(TAG, "写入音频数据失败: ${e.message}", e)
         }
     }
-
+    
     /**
      * 停止录音并返回录制的WAV文件
      */
@@ -203,8 +203,16 @@ class VoiceRecorder(private val context: Context) {
             randomAccessFile.write(shortToByteArray(1), 0, 2) // AudioFormat (1 for PCM)
             randomAccessFile.write(shortToByteArray(WAV_CHANNEL_COUNT), 0, 2) // NumChannels
             randomAccessFile.write(intToByteArray(SAMPLE_RATE), 0, 4) // SampleRate
-            randomAccessFile.write(intToByteArray(SAMPLE_RATE * WAV_CHANNEL_COUNT * WAV_BITS_PER_SAMPLE / 8), 0, 4) // ByteRate
-            randomAccessFile.write(shortToByteArray(WAV_CHANNEL_COUNT * WAV_BITS_PER_SAMPLE / 8), 0, 2) // BlockAlign
+            randomAccessFile.write(
+                intToByteArray(SAMPLE_RATE * WAV_CHANNEL_COUNT * WAV_BITS_PER_SAMPLE / 8),
+                0,
+                4
+            ) // ByteRate
+            randomAccessFile.write(
+                shortToByteArray(WAV_CHANNEL_COUNT * WAV_BITS_PER_SAMPLE / 8),
+                0,
+                2
+            ) // BlockAlign
             randomAccessFile.write(shortToByteArray(WAV_BITS_PER_SAMPLE), 0, 2) // BitsPerSample
             
             // data子块
@@ -250,7 +258,7 @@ class VoiceRecorder(private val context: Context) {
             (data shr 8 and 0xff).toByte()
         )
     }
-
+    
     /**
      * 计算声音强度百分比
      */

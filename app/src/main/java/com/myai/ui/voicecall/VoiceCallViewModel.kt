@@ -2,6 +2,7 @@ package com.myai.ui.voicecall
 
 import android.content.Context
 import android.util.Log
+import androidx.annotation.RequiresPermission
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.myai.data.model.Message
@@ -9,11 +10,12 @@ import com.myai.data.model.MessageEventType
 import com.myai.data.model.MessageRole
 import com.myai.data.repository.ConversationRepository
 import com.myai.data.repository.SpeechRepository
-import com.myai.ui.conversation.VoiceRecorder
+
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
@@ -28,140 +30,112 @@ class VoiceCallViewModel(
     
     private val TAG = "VoiceCallViewModel"
     
+    // UI状态
+    private val _uiState = MutableStateFlow<VoiceCallUiState>(VoiceCallUiState.Loading)
+    val uiStateFlow: StateFlow<VoiceCallUiState> = _uiState.asStateFlow()
+    
     // 通话状态
     private val _callState = MutableStateFlow<VoiceCallState>(VoiceCallState.UserSpeaking)
     val callState: StateFlow<VoiceCallState> = _callState.asStateFlow()
     
+    
     // 当前会话ID
     private var conversationId: String? = null
     
-    // 语音录制器
-    private var voiceRecorder: VoiceRecorder? = null
-    
-    // 当前动画状态
-    private val _indicatorMode = MutableStateFlow(IndicatorMode.DOTS)
-    val indicatorMode: StateFlow<IndicatorMode> = _indicatorMode.asStateFlow()
+
     
     // 初始化
     init {
         createConversation()
-    }
-    
-    /**
-     * 设置ViewModel的Context
-     */
-    fun setViewModelContext(context: Context) {
-        if (voiceRecorder == null) {
-            voiceRecorder = VoiceRecorder(context)
+        
+        // 监听通话状态变化并更新UI状态
+        viewModelScope.launch {
+            callState.collectLatest { state ->
+                when (state) {
+                    is VoiceCallState.Error -> {
+                        _uiState.value = VoiceCallUiState.Error(state.message)
+                    }
+                    
+                    else -> {
+                        _uiState.value = VoiceCallUiState.Success(state)
+                    }
+                }
+            }
         }
     }
     
+
+    
     /**
-     * 创建新会话
+     * 创建新的会话
      */
     private fun createConversation() {
         viewModelScope.launch {
-            conversationRepository.createConversation("语音通话").fold(
-                onSuccess = { conversation ->
-                    conversationId = conversation.id
-                    Log.d(TAG, "创建会话成功，ID: $conversationId")
-                },
-                onFailure = { e ->
-                    Log.e(TAG, "创建会话失败: ${e.message}", e)
-                    _callState.value = VoiceCallState.Error("创建会话失败，请重试")
-                }
+            _uiState.value = VoiceCallUiState.Loading
+            
+            val result = conversationRepository.createConversation(
+                "Voice Chat ${
+                    UUID.randomUUID().toString().substring(0, 8)
+                }"
             )
+            if (result.isSuccess) {
+                conversationId = result.getOrNull()?.id
+                _callState.value = VoiceCallState.UserSpeaking
+                _uiState.value = VoiceCallUiState.Success(_callState.value)
+            } else {
+                val errorMsg = result.exceptionOrNull()?.message ?: "Failed to create conversation"
+                _callState.value = VoiceCallState.Error(errorMsg)
+                _uiState.value = VoiceCallUiState.Error(errorMsg)
+            }
         }
     }
     
     /**
-     * 开始录音并监听用户语音输入
+     * 设置录音状态
      */
-    fun startListening() {
+    fun onStartRecording() {
         if (_callState.value is VoiceCallState.Muted) {
             return
         }
         
         _callState.value = VoiceCallState.UserSpeaking
-        _indicatorMode.value = IndicatorMode.DOTS
-        
-        viewModelScope.launch {
-            try {
-                voiceRecorder?.startRecording()?.collectLatest { amplitude ->
-                    // 当振幅超过阈值时，显示波浪动画
-                    if (amplitude > 10) {
-                        _indicatorMode.value = IndicatorMode.DOTS_WAVE
-                    } else {
-                        _indicatorMode.value = IndicatorMode.DOTS
-                    }
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "录音异常: ${e.message}", e)
-                _callState.value = VoiceCallState.Error("录音异常: ${e.message}")
-            }
-        }
     }
     
     /**
-     * 停止录音并处理语音输入
+     * 设置加载状态
      */
-    fun stopListening(context: Context) {
-        viewModelScope.launch {
-            _callState.value = VoiceCallState.Loading
-            
-            try {
-                val audioFile = voiceRecorder?.stopRecording()
-                if (audioFile != null && audioFile.exists()) {
-                    // 语音转文字
-                    processAudioFile(audioFile, context)
-                } else {
-                    Log.d(TAG, "录音文件为空")
-                    startListening() // 重新开始监听
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "停止录音异常: ${e.message}", e)
-                _callState.value = VoiceCallState.Error("处理语音输入失败")
-                startListening() // 出错后重新开始监听
-            }
+    fun onLoadingState() {
+        if (_callState.value !is VoiceCallState.UserSpeaking) {
+            return
         }
+        
+        _callState.value = VoiceCallState.Loading
     }
     
     /**
-     * 处理录音文件 - 语音转文字并发送消息
+     * 设置用户说话状态
      */
-    private suspend fun processAudioFile(audioFile: File, context: Context) {
-        // 提取最近对话作为提示词，帮助语音识别
-        val prompt = null // 暂不实现提示词功能
-        
-        speechRepository.transcribeSpeech(audioFile, prompt = prompt)
-            .fold(
-                onSuccess = { text ->
-                    if (text.isNotBlank()) {
-                        Log.d(TAG, "语音转文字成功: $text")
-                        
-                        // 发送用户消息
-                        sendUserMessage(text, context)
-                    } else {
-                        Log.d(TAG, "语音转文字结果为空")
-                        _callState.value = VoiceCallState.UserSpeaking
-                        startListening()
-                    }
-                },
-                onFailure = { error ->
-                    Log.e(TAG, "语音转文字失败: ${error.message}")
-                    _callState.value = VoiceCallState.Error("语音识别失败，请重试")
-                    startListening()
-                }
-            )
-        
-        // 删除临时文件
-        audioFile.delete()
+    fun onUserSpeaking() {
+        _callState.value = VoiceCallState.UserSpeaking
     }
+    
+    /**
+     * 设置录音错误状态
+     */
+    fun onRecordingError(errorMsg: String) {
+        _callState.value = VoiceCallState.Error(errorMsg)
+    }
+    
+    /**
+     * 语音转文字
+     */
+    suspend fun transcribeSpeech(audioFile: File, prompt: String?) =
+        speechRepository.transcribeSpeech(audioFile, prompt)
     
     /**
      * 发送用户消息并获取AI回复
      */
-    private fun sendUserMessage(content: String, context: Context) {
+    fun sendMessage(content: String, context: Context) {
         if (content.isBlank()) return
         val convId = conversationId ?: return
         
@@ -182,6 +156,7 @@ class VoiceCallViewModel(
                                 // 用户消息确认，不需要特殊处理
                                 Log.d(TAG, "用户消息确认: ${event.id}")
                             }
+                            
                             MessageEventType.ASSISTANT_MESSAGE_START -> {
                                 // 助手消息开始
                                 Log.d(TAG, "助手消息开始: ${event.id}")
@@ -190,14 +165,17 @@ class VoiceCallViewModel(
                                     assistantMessageId = event.id
                                 }
                             }
+                            
                             MessageEventType.ASSISTANT_MESSAGE_DELTA -> {
                                 // 收到内容片段
                                 event.content?.let { content ->
                                     assistantContent.append(content)
                                     // 更新UI状态显示正在接收的内容
-                                    _callState.value = VoiceCallState.AIAnswering(assistantContent.toString())
+                                    _callState.value =
+                                        VoiceCallState.AIAnswering(assistantContent.toString())
                                 }
                             }
+                            
                             MessageEventType.ASSISTANT_MESSAGE_COMPLETE -> {
                                 // 助手消息完成
                                 val finalContent = event.content ?: assistantContent.toString()
@@ -214,6 +192,7 @@ class VoiceCallViewModel(
                                 
                                 Log.d(TAG, "消息发送成功并接收到完整响应")
                             }
+                            
                             MessageEventType.DONE -> {
                                 // 响应结束事件
                                 Log.d(TAG, "收到DONE事件，消息流结束")
@@ -223,14 +202,14 @@ class VoiceCallViewModel(
                             //    val errorMessage = event.content ?: "发生错误，请重试"
                             //    Log.e(TAG, "消息事件错误: $errorMessage")
                             //    _callState.value = VoiceCallState.Error(errorMessage)
-                            //    startListening()
+                            //    onUserSpeaking()
                             //}
                         }
                     }
             } catch (e: Exception) {
                 Log.e(TAG, "发送消息异常: ${e.message}", e)
                 _callState.value = VoiceCallState.Error("获取回复失败，请重试")
-                startListening()
+                onUserSpeaking() // 切换到用户说话状态
             }
         }
     }
@@ -241,7 +220,7 @@ class VoiceCallViewModel(
     private suspend fun playAIResponse(text: String, context: Context) {
         speechRepository.textToSpeechAndPlay(
             text = text,
-            context = context,
+            context,
             voice = "alloy", // 默认使用alloy语音
             onStart = {
                 Log.d(TAG, "开始播放AI回复")
@@ -250,12 +229,12 @@ class VoiceCallViewModel(
                 Log.d(TAG, "AI回复播放完成")
                 // 回到用户说话状态
                 _callState.value = VoiceCallState.UserSpeaking
-                startListening()
+                onUserSpeaking()
             },
             onError = { error ->
                 Log.e(TAG, "播放AI回复失败: $error")
                 _callState.value = VoiceCallState.Error("语音播放失败，请重试")
-                startListening()
+                onUserSpeaking()
             }
         )
     }
@@ -271,19 +250,13 @@ class VoiceCallViewModel(
         if (_callState.value is VoiceCallState.Muted) {
             // 取消静音
             _callState.value = VoiceCallState.UserSpeaking
-            startListening()
+            onUserSpeaking()
         } else {
             // 设置静音
             _callState.value = VoiceCallState.Muted
             
-            // 停止录音
-            viewModelScope.launch {
-                try {
-                    voiceRecorder?.stopRecording()
-                } catch (e: Exception) {
-                    Log.e(TAG, "停止录音异常: ${e.message}", e)
-                }
-            }
+            // 已设置为静音状态
+            // 录音在Coordinator中停止
         }
     }
     
@@ -297,23 +270,14 @@ class VoiceCallViewModel(
             
             // 回到用户说话状态
             _callState.value = VoiceCallState.UserSpeaking
-            startListening()
+            onUserSpeaking()
         }
     }
     
     /**
-     * 结束通话
+     * 清理资源
      */
-    fun endCall() {
-        // 停止录音
-        viewModelScope.launch {
-            try {
-                voiceRecorder?.stopRecording()
-            } catch (e: Exception) {
-                Log.e(TAG, "停止录音异常: ${e.message}", e)
-            }
-        }
-        
+    fun cleanup() {
         // 停止语音播放
         speechRepository.stopAudio()
         
@@ -323,6 +287,6 @@ class VoiceCallViewModel(
     
     override fun onCleared() {
         super.onCleared()
-        endCall()
+        cleanup()
     }
 }

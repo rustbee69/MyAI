@@ -1,5 +1,8 @@
 package com.myai.ui.voicecall
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
+
 /**
  * 语音通话状态
  */
@@ -38,3 +41,30 @@ enum class IndicatorMode {
     DOTS_WAVE, // 带波浪动画的三个点
     SQUARE     // 方块（用于打断AI回答）
 }
+
+/**
+ * 预览参数提供者 - 为Preview提供各种UI状态
+ */
+class VoiceCallUiStateProvider : PreviewParameterProvider<VoiceCallUiState> {
+    override val values: Sequence<VoiceCallUiState> = sequenceOf(
+        VoiceCallUiState.Loading,
+        VoiceCallUiState.Success(VoiceCallState.UserSpeaking),
+        VoiceCallUiState.Success(VoiceCallState.AIAnswering("这是AI回答的内容，演示长文本会如何在界面上显示。这些文本会在通话过程中逐渐显示出来，模拟AI说话的过程。")),
+        VoiceCallUiState.Success(VoiceCallState.Loading),
+        VoiceCallUiState.Success(VoiceCallState.Muted),
+        VoiceCallUiState.Error("语音识别失败，请检查网络连接后重试。")
+    )
+}
+
+/**
+ * 提供空操作的VoiceCallActions用于预览
+ */
+@Composable
+fun previewVoiceCallActions() = VoiceCallActions(
+    onStartRecording = {},
+    onStopRecording = {},
+    onMuteToggle = {},
+    onEndCall = {},
+    onInterrupt = {}
+)
+
