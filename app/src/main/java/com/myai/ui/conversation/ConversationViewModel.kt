@@ -13,6 +13,7 @@ import com.myai.data.model.Message
 import com.myai.data.model.MessageEventType
 import com.myai.data.model.MessageRole
 import com.myai.data.repository.ConversationRepository
+import com.myai.data.repository.SpeechRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +25,8 @@ import java.util.UUID
 
 class ConversationViewModel(
     private val conversationId: String? = null,
-    private val conversationRepository: ConversationRepository
+    private val conversationRepository: ConversationRepository,
+    private val speechRepository: SpeechRepository
 ) : ViewModel() {
     
     private val TAG = "ConversationViewModel"
@@ -575,16 +577,70 @@ class ConversationViewModel(
                 // 停止录音
                 val audioFile = voiceRecorder?.stopRecording()
                 
-                // 更新状态
-                _uiStateFlow.value = currentState.copy(isRecording = false, voiceAmplitude = 0f)
+                // 更新状态 - 设置为加载状态，表示正在转写
+                _uiStateFlow.value = currentState.copy(
+                    isRecording = false, 
+                    voiceAmplitude = 0f,
+                    isLoading = true,
+                    error = null
+                )
                 
-                // TODO: 在真实应用中，这里应该将录音文件发送给语音识别服务器进行转写
-                // 目前我们只是模拟这个行为，直接发送一条测试消息
-                if (audioFile != null) {
-                    sendMessage("【语音输入】这里是一条使用语音输入的测试消息")
-                } else {
-                    Log.d(TAG, "录音文件为空")
+                // 如果没有录音文件，直接返回
+                if (audioFile == null || !audioFile.exists()) {
+                    Log.e(TAG, "录音文件不存在")
+                    _uiStateFlow.value = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
+                        isLoading = false,
+                        error = "录音时间过短或文件丢失"
+                    ) ?: return@launch
+                    return@launch
                 }
+                
+                // 将录音文件发送给服务器进行转写
+                Log.d(TAG, "开始转写语音，文件大小: ${audioFile.length()} 字节")
+                
+                // 新增提示词，帮助模型理解上下文
+                val prompt = if (currentState.messages.isNotEmpty()) {
+                    // 拿最近几条消息作为提示词
+                    currentState.messages.takeLast(3).joinToString("\n") { "${if (it.isUserMessage) "User" else "AI"}: ${it.content}" }
+                } else null
+                
+                val result = speechRepository.transcribeSpeech(
+                    audioFile = audioFile,
+                    prompt = prompt
+                )
+                
+                // 删除临时文件
+                audioFile.delete()
+                
+                result.fold(
+                    onSuccess = { transcribedText ->
+                        if (transcribedText.isNotBlank()) {
+                            // 更新UI状态，显示转写结果
+                            val updatedState = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
+                                isLoading = false,
+                                messageInput = transcribedText
+                            ) ?: return@fold
+                            
+                            _uiStateFlow.value = updatedState
+                            
+                            // 自动发送转写的消息
+                            sendMessage(transcribedText)
+                        } else {
+                            // 转写结果为空
+                            _uiStateFlow.value = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
+                                isLoading = false,
+                                error = "未能识别出语音内容，请重新尝试"
+                            ) ?: return@fold
+                        }
+                    },
+                    onFailure = { error ->
+                        Log.e(TAG, "语音转写失败: ${error.message}")
+                        _uiStateFlow.value = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
+                            isLoading = false,
+                            error = "语音转写失败: ${error.message}"
+                        ) ?: return@fold
+                    }
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "停止录音异常: ${e.message}", e)
                 val errorState = _uiStateFlow.value as? ConversationUiState.Success

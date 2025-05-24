@@ -5,6 +5,7 @@ import com.myai.data.api.NetworkClient
 import com.myai.data.repository.AuthRepository
 import com.myai.data.repository.ConversationRepository
 import com.myai.data.repository.DocumentRepository
+import com.myai.data.repository.SpeechRepository
 import com.myai.data.user.IUserManager
 import com.myai.data.user.UserManagerImpl
 import com.myai.ui.auth.AuthViewModel
@@ -27,11 +28,13 @@ val appModule = module {
     single { NetworkClient.authApi }
     single { NetworkClient.documentApi }
     single { NetworkClient.conversationApi }
+    single { NetworkClient.speechApi }
     
     // 仓库
     single { AuthRepository(get()) }
     single { DocumentRepository(get()) }
     single { ConversationRepository(get()) }
+    single { SpeechRepository(get()) }
     
     // 用户管理
     single<IUserManager> { UserManagerImpl(get(), get()) }
@@ -49,7 +52,7 @@ val appModule = module {
     viewModel { AddImageViewModel(get()) } // 注入 DocumentRepository
     
     // 对话相关 ViewModel
-    viewModel { (conversationId: String) -> ConversationViewModel(conversationId, get()) }
+    viewModel { (conversationId: String) -> ConversationViewModel(conversationId, get(), get()) }
     
     // 首页相关 ViewModel
     viewModel { BluetoothViewModel() }

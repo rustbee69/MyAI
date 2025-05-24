@@ -88,6 +88,10 @@ object NetworkClient {
         retrofit.create(ConversationApi::class.java)
     }
     
+    val speechApi: SpeechApi by lazy {
+        retrofit.create(SpeechApi::class.java)
+    }
+    
     /**
      * 获取OkHttpClient用于直接的网络请求
      * 主要用于GCS上传等非Retrofit场景
