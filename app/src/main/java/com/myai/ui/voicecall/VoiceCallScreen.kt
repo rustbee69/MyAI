@@ -201,6 +201,18 @@ fun VoiceCallContent(
                             )
                         }
                         
+                        is VoiceCallState.Recording -> {
+                            StatusIndicator(IndicatorMode.DOTS_WAVE)
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                "Recording your voice...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.Gray,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 32.dp)
+                            )
+                        }
+                        
                         is VoiceCallState.AIAnswering -> {
                             // AI回答时显示文本
                             Spacer(modifier = Modifier.height(16.dp))

@@ -85,31 +85,22 @@ class SpeechRepository(private val speechApi: SpeechApi) {
     }
     
     /**
-     * 文字转语音并播放
-     * @param text 要转换为语音的文本
-     * @param context 用于创建临时文件和播放语音
-     * @param voice 语音类型，默认为"alloy"
-     * @param onStart 开始播放时的回调
-     * @param onComplete 播放完成时的回调
-     * @param onError 错误时的回调
+     * 文字转语音，只负责API请求并返回音频文件
+     * @param text 要转换的文本
+     * @param context 上下文
+     * @param voice 语音类型
+     * @return 结果包含音频文件或错误信息
      */
-    suspend fun textToSpeechAndPlay(
+    suspend fun textToSpeech(
         text: String,
         context: Context,
-        voice: String = "alloy",
-        onStart: () -> Unit = {},
-        onComplete: () -> Unit = {},
-        onError: (String) -> Unit = {}
-    ) {
+        voice: String = "alloy"
+    ): Result<File> {
         if (text.isBlank()) {
-            onError("文本不能为空")
-            return
+            return Result.failure(IllegalArgumentException("文本不能为空"))
         }
         
-        try {
-            // 释放之前的MediaPlayer
-            releaseMediaPlayer()
-            
+        return try {
             // 创建请求
             val request = TextToSpeechRequest(
                 text = text,
@@ -127,19 +118,46 @@ class SpeechRepository(private val speechApi: SpeechApi) {
                 if (responseBody != null) {
                     // 将音频数据保存到临时文件
                     val audioFile = saveTtsResponseToFile(responseBody, context)
-                    
-                    // 播放音频
-                    playAudio(audioFile.absolutePath, onStart, onComplete, onError)
+                    Result.success(audioFile)
                 } else {
-                    onError("获取语音数据失败")
+                    Result.failure(IOException("获取语音数据失败"))
                 }
             } else {
-                when (response.code()) {
-                    400 -> onError("请求参数错误")
-                    401 -> onError("未授权，请重新登录")
-                    else -> onError("服务器错误，请稍后重试")
+                val errorMsg = when (response.code()) {
+                    400 -> "请求参数错误"
+                    401 -> "未授权，请重新登录"
+                    else -> "服务器错误，请稍后重试"
                 }
+                Result.failure(IOException(errorMsg))
             }
+        } catch (e: Exception) {
+            Log.e(TAG, "文字转语音异常: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+    
+    /**
+     * 文字转语音并播放（兼容原有方法）
+     */
+    suspend fun textToSpeechAndPlay(
+        text: String,
+        context: Context,
+        voice: String = "alloy",
+        onStart: () -> Unit = {},
+        onComplete: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        try {
+            // 调用分离后的API方法
+            textToSpeech(text, context, voice).fold(
+                onSuccess = { audioFile ->
+                    // 播放音频 (已在playAudio方法中释放MediaPlayer)
+                    playAudio(audioFile.absolutePath, onStart, onComplete, onError)
+                },
+                onFailure = { error ->
+                    onError(error.message ?: "语音合成失败")
+                }
+            )
         } catch (e: Exception) {
             Log.e(TAG, "文字转语音异常: ${e.message}", e)
             onError("网络连接错误，请检查网络后重试")
@@ -176,12 +194,14 @@ class SpeechRepository(private val speechApi: SpeechApi) {
     /**
      * 播放音频文件
      */
-    private fun playAudio(
+    fun playAudio(
         audioFilePath: String,
-        onStart: () -> Unit,
-        onComplete: () -> Unit,
-        onError: (String) -> Unit
+        onStart: () -> Unit = {},
+        onComplete: () -> Unit = {},
+        onError: (String) -> Unit = {}
     ) {
+        // 释放之前的MediaPlayer
+        releaseMediaPlayer()
         try {
             mediaPlayer = MediaPlayer().apply {
                 setDataSource(audioFilePath)

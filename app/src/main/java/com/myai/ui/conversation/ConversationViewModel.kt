@@ -540,7 +540,8 @@ class ConversationViewModel(
             _uiStateFlow.value = currentState.copy(isRecording = true)
             
             try {
-                voiceRecorder?.startRecording()?.collectLatest { amplitude ->
+                // 使用返回数据流的方法
+                voiceRecorder?.startRecordingWithFlow()?.collectLatest { amplitude ->
                     val recordingState = _uiStateFlow.value as? ConversationUiState.Success
                     recordingState?.let {
                         _uiStateFlow.value = it.copy(voiceAmplitude = amplitude.toFloat())

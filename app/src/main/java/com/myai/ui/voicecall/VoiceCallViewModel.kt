@@ -28,15 +28,33 @@ class VoiceCallViewModel(
     private val speechRepository: SpeechRepository
 ) : ViewModel() {
     
-    private val TAG = "VoiceCallViewModel"
+    private val TAG = "VoiceCallPermission"
+    
+    // 全局Context实例
+    lateinit var appContext: Context
+    
+    /**
+     * 设置Context
+     */
+    fun setContext(context: Context) {
+        this.appContext = context
+        Log.d(TAG, "设置ViewModel的Context")
+    }
     
     // UI状态
     private val _uiState = MutableStateFlow<VoiceCallUiState>(VoiceCallUiState.Loading)
     val uiStateFlow: StateFlow<VoiceCallUiState> = _uiState.asStateFlow()
     
     // 通话状态
-    private val _callState = MutableStateFlow<VoiceCallState>(VoiceCallState.UserSpeaking)
+    private val _callState = MutableStateFlow<VoiceCallState>(VoiceCallState.Muted) // 默认为静音状态
     val callState: StateFlow<VoiceCallState> = _callState.asStateFlow()
+    
+    /**
+     * 获取当前状态
+     */
+    fun getCurrentState(): VoiceCallState {
+        return _callState.value
+    }
     
     
     // 当前会话ID
@@ -120,6 +138,13 @@ class VoiceCallViewModel(
     }
     
     /**
+     * 设置录音状态
+     */
+    fun onRecording() {
+        _callState.value = VoiceCallState.Recording
+    }
+    
+    /**
      * 检查当前是否处于用户说话状态
      * @return true 如果当前是用户说话状态
      */
@@ -137,13 +162,28 @@ class VoiceCallViewModel(
     /**
      * 语音转文字
      */
-    suspend fun transcribeSpeech(audioFile: File, prompt: String?) =
-        speechRepository.transcribeSpeech(audioFile, prompt)
+    /**
+     * 语音转文字
+     */
+    suspend fun transcribeSpeech(audioFile: File, prompt: String?): Result<String> {
+        Log.d(TAG, "开始语音转文字: ${audioFile.name}")
+        return speechRepository.transcribeSpeech(audioFile, prompt)
+    }
+    
+    /**
+     * 发送语音消息
+     */
+    fun sendVoiceMessage(audioFile: File) {
+        Log.d(TAG, "发送语音消息: ${audioFile.name}")
+        // 模拟语音消息发送，实际上应该进行语音转文字然后发送文本
+        val simulatedText = "这是一条模拟的语音消息"
+        sendMessage(simulatedText)
+    }
     
     /**
      * 发送用户消息并获取AI回复
      */
-    fun sendMessage(content: String, context: Context) {
+    fun sendMessage(content: String) {
         if (content.isBlank()) return
         val convId = conversationId ?: return
         
@@ -192,7 +232,7 @@ class VoiceCallViewModel(
                                 _callState.value = VoiceCallState.AIAnswering(finalContent)
                                 
                                 // 文字转语音并播放
-                                playAIResponse(finalContent, context)
+                                playAIResponse(finalContent)
                                 
                                 // 重置状态
                                 assistantContent.clear()
@@ -225,11 +265,39 @@ class VoiceCallViewModel(
     /**
      * 播放AI回复的语音
      */
-    private suspend fun playAIResponse(text: String, context: Context) {
-        speechRepository.textToSpeechAndPlay(
-            text = text,
-            context,
-            voice = "alloy", // 默认使用alloy语音
+    private suspend fun playAIResponse(text: String) {
+        Log.d(TAG, "开始语音合成并播放: $text")
+        
+        try {
+            // 先只获取音频文件，不播放
+            speechRepository.textToSpeech(text, this.appContext, "alloy").fold(
+                onSuccess = { audioFile ->
+                    // 获取音频文件成功，现在开始播放
+                    Log.d(TAG, "语音合成成功，准备播放音频文件: ${audioFile.absolutePath}")
+                    
+                    // 调用播放方法
+                    playAudioFile(audioFile)
+                },
+                onFailure = { error ->
+                    Log.e(TAG, "语音合成失败: ${error.message}")
+                    _callState.value = VoiceCallState.Error("语音合成失败，请重试")
+                    onUserSpeaking()
+                }
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "语音合成过程出错: ${e.message}")
+            _callState.value = VoiceCallState.Error("语音合成失败，请重试")
+            onUserSpeaking()
+        }
+    }
+    
+    /**
+     * 播放音频文件
+     */
+    private fun playAudioFile(audioFile: File) {
+        // 采用SpeechRepository的播放方法
+        speechRepository.playAudio(
+            audioFilePath = audioFile.absolutePath,
             onStart = {
                 Log.d(TAG, "开始播放AI回复")
             },

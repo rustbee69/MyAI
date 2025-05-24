@@ -71,9 +71,11 @@ class VoiceRecorder(private val context: Context) {
     }
     
     /**
-     * 开始录音，返回一个包含声音强度百分比的Flow
+     * 开始录音并返回数据流 - 这个方法目前不再使用
+     * @deprecated 请使用无返回值的startRecording()方法
      */
-    fun startRecording(): Flow<Int> = flow {
+    @Deprecated("Use startRecording() without return value instead", ReplaceWith("startRecording()"))
+    fun startRecordingWithFlow(): Flow<Int> = flow {
         if (!hasRecordPermission()) {
             Log.e(TAG, "没有录音权限")
             return@flow
@@ -140,37 +142,122 @@ class VoiceRecorder(private val context: Context) {
     }
     
     /**
+     * 录音时的最大振幅，用于检测声音活动
+     */
+    private var maxAmplitude: Int = 0
+    
+    /**
+     * 开始录音 - 同步方法，不返回数据流，为了便于非Flow式使用
+     */
+    fun startRecording() {
+        if (!hasRecordPermission()) {
+            Log.e(TAG, "没有录音权限")
+            return
+        }
+        
+        try {
+            // 创建临时PCM文件
+            tempPcmFile = createTempPcmFile()
+            fileOutputStream = FileOutputStream(tempPcmFile)
+            
+            audioRecord = AudioRecord(
+                MediaRecorder.AudioSource.MIC,
+                SAMPLE_RATE,
+                CHANNEL_CONFIG,
+                AUDIO_FORMAT,
+                bufferSize
+            )
+            
+            if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
+                Log.e(TAG, "AudioRecord初始化失败")
+                return
+            }
+            
+            val buffer = ShortArray(bufferSize / 2)
+            isRecording = true
+            maxAmplitude = 0
+            audioRecord?.startRecording()
+            
+            // 启动一个线程来读取数据
+            Thread {
+                while (isRecording) {
+                    val readSize = audioRecord?.read(buffer, 0, buffer.size) ?: 0
+                    if (readSize > 0) {
+                        // 将录音数据写入文件
+                        writeAudioDataToFile(buffer, readSize)
+                        
+                        // 计算音量强度百分比并存储
+                        maxAmplitude = calculateAmplitude(buffer, readSize)
+                    }
+                }
+            }.start()
+        } catch (e: Exception) {
+            Log.e(TAG, "录音错误: ${e.message}", e)
+        }
+    }
+    
+    /**
+     * 获取当前声音振幅，用于静音检测
+     */
+    fun getMaxAmplitude(): Int {
+        return maxAmplitude
+    }
+    
+    /**
+     * 释放资源
+     */
+    fun release() {
+        isRecording = false
+        audioRecord?.stop()
+        audioRecord?.release()
+        audioRecord = null
+        
+        try {
+            fileOutputStream?.close()
+        } catch (e: Exception) {
+            Log.e(TAG, "关闭文件流错误: ${e.message}")
+        }
+        fileOutputStream = null
+        
+        // 删除临时文件
+        tempPcmFile?.delete()
+        tempPcmFile = null
+    }
+    
+    /**
      * 停止录音并返回录制的WAV文件
      */
-    suspend fun stopRecording(): File? {
+    fun stopRecording(): File? {
+        if (!isRecording) {
+            return null
+        }
+        
         isRecording = false
         
-        return withContext(Dispatchers.IO) {
-            try {
-                audioRecord?.stop()
-                audioRecord?.release()
-                audioRecord = null
+        try {
+            audioRecord?.stop()
+            audioRecord?.release()
+            audioRecord = null
+            
+            // 关闭文件输出流
+            fileOutputStream?.close()
+            fileOutputStream = null
+            
+            // 将PCM转换为WAV格式
+            val pcmFile = tempPcmFile
+            if (pcmFile != null && pcmFile.exists()) {
+                val wavFile = convertPcmToWav(pcmFile)
+                // 删除临时PCM文件
+                pcmFile.delete()
+                tempPcmFile = null
                 
-                // 关闭文件输出流
-                fileOutputStream?.close()
-                fileOutputStream = null
-                
-                // 将PCM转换为WAV格式
-                val pcmFile = tempPcmFile
-                if (pcmFile != null && pcmFile.exists()) {
-                    val wavFile = convertPcmToWav(pcmFile)
-                    // 删除临时PCM文件
-                    pcmFile.delete()
-                    tempPcmFile = null
-                    
-                    return@withContext wavFile
-                }
-                
-                null
-            } catch (e: Exception) {
-                Log.e(TAG, "停止录音错误: ${e.message}", e)
-                null
+                return wavFile
             }
+            
+            return null
+        } catch (e: Exception) {
+            Log.e(TAG, "停止录音错误: ${e.message}", e)
+            return null
         }
     }
     

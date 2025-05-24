@@ -3,29 +3,27 @@ package com.myai.ui.voicecall
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.AudioManager
 import android.util.Log
 import android.widget.Toast
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import com.myai.ui.conversation.VoiceRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 import java.io.File
+import com.myai.ui.conversation.VoiceRecorder
+import kotlinx.coroutines.Dispatchers
 
 /**
  * 语音通话界面的协调器，负责协调UI状态和业务逻辑
@@ -33,17 +31,24 @@ import java.io.File
 class VoiceCallCoordinator(
     private val context: Context,
     private val viewModel: VoiceCallViewModel,
-    private val navigator: Navigator?,
+    private val navigator: Navigator,
     private val scope: CoroutineScope
 ) {
     companion object {
-        private const val RECORD_AUDIO_PERMISSION_CODE = 1001
+        private const val TAG = "VoiceCallCoordinator"
+        private const val MAX_SILENCE_DURATION = 3000L // 3秒自动停止录音
+        private const val SILENCE_THRESHOLD = 5 // 静音检测阈值
     }
+    
     // 暴露给UI的状态流
-    val uiStateFlow = viewModel.uiStateFlow
+    val uiStateFlow: StateFlow<VoiceCallUiState> = viewModel.uiStateFlow
     
     // 静音记录是否由于权限原因
     private var isMutedDueToPermission = false
+    
+    // 记录是否已经请求过权限，用于判断是否是首次请求
+    private var _hasAskedForPermission = false
+    val hasAskedForPermission: Boolean get() = _hasAskedForPermission
     
     // 录音任务
     private var recordingJob: Job? = null
@@ -51,205 +56,178 @@ class VoiceCallCoordinator(
     // 录音自动停止定时器
     private var silenceDetectionJob: Job? = null
     
-    // 静音检测阈值（指止分贝）
-    private val SILENCE_THRESHOLD = 5 // 需要根据实际测试调整
-    
-    // 自动停止录音的最大静音持续时间（毫秒）
-    private val MAX_SILENCE_DURATION = 3000L
-    
     // 语音录制器
     private var voiceRecorder: VoiceRecorder? = null
     
     init {
+        // 初始化ViewModel并录音组件
+        viewModel.setContext(context)
+        
+        // 初始化录音组件
+        voiceRecorder = VoiceRecorder(context)
+        
+        // 设置默认为静音状态
+        Log.d(TAG, "初始化时设置默认静音状态")
+        viewModel.toggleMute(true)
+        isMutedDueToPermission = true
+        
         // 监听错误状态并显示Toast
         scope.launch {
-            uiStateFlow.collectLatest { state ->
-                if (state is VoiceCallUiState.Error) {
-                    showToast(state.message)
+            viewModel.callState.collectLatest { state ->
+                if (state is VoiceCallState.Error) {
+                    Log.d(TAG, "收到错误状态: ${state.message}")
+                    Toast.makeText(context, state.message, Toast.LENGTH_SHORT).show()
                 }
             }
         }
-        
-        if (voiceRecorder == null) {
-            voiceRecorder = VoiceRecorder(context)
-        }
-        
-        // 检查录音权限并开始录音
-        checkRecordPermissionAndStart()
     }
     
-    private val TAG = "VoiceCallCoordinator"
-    
+    /**
+     * 获取当前状态用于显示
+     */
+    fun getCurrentState(): VoiceCallState {
+        return viewModel.getCurrentState()
+    }
     
     /**
-     * 检查录音权限并自动开始录音
+     * 设置是否已经请求过权限
      */
-    private fun checkRecordPermissionAndStart() {
-        val hasPermission = ContextCompat.checkSelfPermission(
-            context, 
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-        
-        if (hasPermission) {
-            // 如果有权限，自动开始录音
-            startRecordingWithPermission()
-            isMutedDueToPermission = false
-        } else {
-            // 没有权限，请求权限
-            ActivityCompat.requestPermissions(
-                context as androidx.activity.ComponentActivity,
-                arrayOf(Manifest.permission.RECORD_AUDIO),
-                RECORD_AUDIO_PERMISSION_CODE
-            )
-            
-            // 暂时设置为静音状态，并记录这是由于权限原因
-            viewModel.onRecordingError("需要录音权限才能继续")
-            viewModel.toggleMute(true) // 缺少权限时强制静音
-            isMutedDueToPermission = true
-        }
+    fun setAskedForPermission(asked: Boolean) {
+        _hasAskedForPermission = asked
+        Log.d(TAG, "设置权限请求状态: $asked")
     }
     
     /**
      * 处理权限结果
      */
     fun onPermissionResult(granted: Boolean) {
+        Log.d(TAG, "处理权限结果: $granted")
         if (granted) {
             // 权限授予，开始录音
-            startRecordingWithPermission()
+            Log.d(TAG, "权限已授予，开始录音")
             isMutedDueToPermission = false
             viewModel.toggleMute(false) // 恢复非静音状态
+            startRecording()
         } else {
             // 权限被拒绝，保持静音状态
+            Log.d(TAG, "权限被拒绝，保持静音状态")
+            // 先设置错误状态，提示用户权限被拒绝
             viewModel.onRecordingError("无法获取录音权限")
-            viewModel.toggleMute(true) // 权限被拒绝时强制静音
-            isMutedDueToPermission = true
+            
+            // 确保在主线程上设置静音状态，确保 UI 更新
+            scope.launch(Dispatchers.Main) {
+                // 延迟一下以确保 UI 能正确响应
+                delay(100)
+                viewModel.toggleMute(true) // 权限被拒绝时强制静音
+                isMutedDueToPermission = true
+                Log.d(TAG, "已设置静音状态，当前状态: ${viewModel.getCurrentState()}")
+            }
         }
     }
     
     /**
-     * 清理资源
+     * 检查录音权限
      */
-    fun cleanup() {
-        // 停止录音
-        scope.launch {
-            try {
-                voiceRecorder?.stopRecording()
-            } catch (e: Exception) {
-                Log.e(TAG, "停止录音异常: ${e.message}", e)
-            }
-        }
-        
-        // 清理ViewModel资源
-        viewModel.cleanup()
-    }
-    
-    // 显示Toast消息
-    private fun showToast(message: String) {
-        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-    }
-    
-    // 开始录音（有权限的情况下）
-    private fun startRecordingWithPermission() {
-        // 取消之前的录音任务
-        recordingJob?.cancel()
-        silenceDetectionJob?.cancel()
-        
-        recordingJob = scope.launch {
-            try {
-                viewModel.onStartRecording() // 通知ViewModel切换到录音状态
-                
-                var silenceCounter = 0
-                var lastAmplitude = 0
-                
-                voiceRecorder?.startRecording()?.collectLatest { amplitude ->
-                    // 录音振幅信息可以在这里处理
-                    lastAmplitude = amplitude
-                    
-                    // 重置静音计数器，因为收到了音频数据
-                    silenceCounter = 0
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "录音异常: ${e.message}", e)
-                viewModel.onRecordingError(e.message ?: "录音异常")
-            }
-        }
-        
-        // 启动静音检测定时器
-        startSilenceDetection()
+    private fun hasRecordPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
     }
     
     /**
-     * 启动静音检测定时器，自动停止录音
+     * 开始录音
+     */
+    private fun startRecording() {
+        if (!hasRecordPermission()) {
+            Log.d(TAG, "没有录音权限，无法开始录音")
+            viewModel.onRecordingError("无法获取录音权限")
+            return
+        }
+        
+        try {
+            Log.d(TAG, "开始录音")
+            voiceRecorder?.startRecording()
+            // 切换到录音状态
+            viewModel.onUserSpeaking() // 改为使用用户说话状态替代录音状态
+            
+            // 启动自动停止测量
+            startSilenceDetection()
+        } catch (e: Exception) {
+            Log.e(TAG, "录音开始失败: ${e.message}", e)
+            viewModel.onRecordingError("录音失败: ${e.message}")
+        }
+    }
+    
+    /**
+     * 停止录音
+     */
+    private fun stopRecording() {
+        try {
+            Log.d(TAG, "停止录音")
+            // 停止静音检测
+            stopSilenceDetection()
+            
+            // 语音文件处理
+            val audioFile = voiceRecorder?.stopRecording()
+            if (audioFile != null && audioFile.exists() && audioFile.length() > 0) {
+                scope.launch {
+                    processAudioFile(audioFile)
+                }
+            } else {
+                Log.d(TAG, "音频文件为空或不存在，跳过处理")
+                viewModel.onUserSpeaking()
+                onStartRecording()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "停止录音失败: ${e.message}")
+            viewModel.onRecordingError("录音失败，请重试")
+            onStartRecording()
+        }
+    }
+    
+    /**
+     * 开始静音检测
      */
     private fun startSilenceDetection() {
+        // 取消先前的定时器
         silenceDetectionJob?.cancel()
         
-        // 记录开始时间
-        val startTime = System.currentTimeMillis()
-        var silenceDuration = 0L
-        
+        // 启动新的定时器
         silenceDetectionJob = scope.launch {
-            delay(1000) // 等待初始化
+            // 当前时间
+            var lastSoundTime = System.currentTimeMillis()
+            // 检测间隔
+            val checkInterval = 500L // 毫秒
             
-            // 当用户说话时，自动检测静音时间
             while (true) {
-                delay(500) // 每半秒检测一次
+                delay(checkInterval)
                 
-                // 当前状态是用户说话时才进行检测
-                if (viewModel.isUserSpeaking()) {
-                    silenceDuration += 500
-                    
-                    // 如果静音时间超过阈值，自动停止录音
-                    if (silenceDuration >= MAX_SILENCE_DURATION) {
-                        Log.d(TAG, "检测到静音时间超过${MAX_SILENCE_DURATION}ms，自动停止录音")
+                // 获取当前音量
+                val amplitude = voiceRecorder?.getMaxAmplitude() ?: 0
+                
+                // 如果有有效声音，则更新最后声音时间
+                if (amplitude > SILENCE_THRESHOLD) {
+                    lastSoundTime = System.currentTimeMillis()
+                } else {
+                    // 如果超过静音阈值时间，则自动停止录音
+                    val silenceDuration = System.currentTimeMillis() - lastSoundTime
+                    if (silenceDuration > MAX_SILENCE_DURATION) {
+                        Log.d(TAG, "检测到静音时间超过 $MAX_SILENCE_DURATION 毫秒，自动停止录音")
                         onStopRecording()
                         break
                     }
-                } else {
-                    // 在非用户说话状态下，重置静音计时
-                    silenceDuration = 0
-                }
-                
-                // 如果总时间超过10秒，也自动停止录音
-                if (System.currentTimeMillis() - startTime > 10000) {
-                    Log.d(TAG, "录音超过10秒，自动停止")
-                    onStopRecording()
-                    break
                 }
             }
         }
     }
     
-    // 对外暂时保留这个方法接口，但不会被使用（因为已经自动开始录音）
-    fun onStartRecording() {
-        // 等权限被授予后自动调用startRecordingWithPermission()
-        if (!isMutedDueToPermission) {
-            startRecordingWithPermission()
-        } else {
-            // 如果因权限原因静音，再次请求权限
-            checkRecordPermissionAndStart()
-        }
-    }
-    
-    // 停止录音并发送
-    fun onStopRecording() {
-        scope.launch {
-            try {
-                viewModel.onLoadingState() // 切换到加载状态
-                
-                val audioFile = voiceRecorder?.stopRecording()
-                if (audioFile != null && audioFile.exists()) {
-                    processAudioFile(audioFile)
-                } else {
-                    Log.d(TAG, "录音文件为空")
-                    onStartRecording() // 重新开始录音
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "停止录音异常: ${e.message}", e)
-                viewModel.onRecordingError("处理语音输入失败")
-                onStartRecording() // 出错后重新开始录音
-            }
-        }
+    /**
+     * 停止静音检测
+     */
+    private fun stopSilenceDetection() {
+        silenceDetectionJob?.cancel()
+        silenceDetectionJob = null
     }
     
     /**
@@ -266,7 +244,7 @@ class VoiceCallCoordinator(
                         Log.d(TAG, "语音转文字成功: $text")
                         
                         // 发送用户消息
-                        viewModel.sendMessage(text, context)
+                        viewModel.sendMessage(text)
                     } else {
                         Log.d(TAG, "语音转文字结果为空")
                         viewModel.onUserSpeaking()
@@ -284,50 +262,108 @@ class VoiceCallCoordinator(
         audioFile.delete()
     }
     
-    // 切换静音状态
-    fun onMuteToggle() {
-        viewModel.toggleMute()
+    /**
+     * 检查录音权限并自动开始录音
+     */
+    private fun checkRecordPermissionAndStart() {
+        Log.d(TAG, "检查录音权限并尝试开始录音")
+        
+        if (hasRecordPermission()) {
+            // 如果有权限，自动开始录音
+            Log.d(TAG, "权限检查通过，开始录音")
+            startRecordingWithPermission()
+            isMutedDueToPermission = false
+            viewModel.toggleMute(false) // 有权限时取消静音
+        } else {
+            // 没有权限，设置错误状态
+            Log.d(TAG, "没有录音权限，设置错误状态")
+            viewModel.onRecordingError("需要录音权限才能继续")
+            viewModel.toggleMute(true) // 缺少权限时强制静音
+            isMutedDueToPermission = true
+        }
     }
     
-    // 中断AI回复
-    fun onInterrupt() {
+    /**
+     * 开始录音（有权限的情况下）
+     */
+    private fun startRecordingWithPermission() {
+        if (hasRecordPermission()) {
+            isMutedDueToPermission = false
+            viewModel.toggleMute(false)
+            startRecording()
+        } else {
+            viewModel.onRecordingError("需要录音权限才能进行语音通话")
+        }
+    }
+    
+    /**
+     * 切换静音状态
+     */
+    fun toggleMute() {
+        if (isMutedDueToPermission) {
+            startRecordingWithPermission()
+        } else {
+            checkRecordPermissionAndStart()
+        }
+    }
+    
+    /**
+     * UI交互 - 开始录音
+     */
+    fun onStartRecording() {
+        if (!isMutedDueToPermission) {
+            startRecording()
+        }
+    }
+    
+    /**
+     * UI交互 - 停止录音
+     */
+    fun onStopRecording() {
+        stopRecording()
+    }
+    
+    /**
+     * UI交互 - 中断AI回复
+     */
+    fun interruptAIResponse() {
         viewModel.interruptAIResponse()
     }
     
-    // 结束通话
-    fun onEndCall() {
-        // 结束语音播放和录音
+    /**
+     * UI交互 - 结束通话
+     */
+    fun endCall() {
         cleanup()
-        navigator?.pop()
+        navigator.pop()
     }
     
-    // 生成语音通话相关的动作
-    fun provideVoiceCallActions(): VoiceCallActions {
-        return VoiceCallActions(
-            onStartRecording = { onStartRecording() },
-            onStopRecording = { onStopRecording() },
-            onMuteToggle = { onMuteToggle() },
-            onEndCall = { onEndCall() },
-            onInterrupt = { onInterrupt() }
-        )
+    /**
+     * 清理资源
+     */
+    fun cleanup() {
+        // 取消录音相关任务
+        silenceDetectionJob?.cancel()
+        recordingJob?.cancel()
+        
+        // 关闭录音组件
+        voiceRecorder?.release()
     }
-    
-
 }
 
 /**
- * 创建并记住VoiceCallCoordinator实例
+ * 加载通话界面的协调器
  */
 @Composable
 fun rememberVoiceCallCoordinator(
     conversationId: String? = null,
     viewModel: VoiceCallViewModel = koinViewModel { parametersOf(conversationId) }
 ): VoiceCallCoordinator {
-    val context = LocalContext.current
     val navigator = LocalNavigator.currentOrThrow
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     
-    return remember(viewModel, navigator) {
+    return remember(conversationId) {
         VoiceCallCoordinator(
             context = context,
             viewModel = viewModel,
