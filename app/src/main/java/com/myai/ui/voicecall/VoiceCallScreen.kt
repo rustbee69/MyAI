@@ -1,6 +1,5 @@
 package com.myai.ui.voicecall
 
-import android.util.Log
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -10,6 +9,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,19 +19,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -46,15 +45,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.myai.R
+import com.myai.ui.theme.MyAITheme
 
 /**
  * 语音通话界面
@@ -92,20 +94,6 @@ fun VoiceCallScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // 顶部区域：返回按钮
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                CallControlButton(
-                    icon = Icons.Filled.Close,
-                    tint = Color.Gray,
-                    size = 36.dp,
-                    onClick = onBackClick
-                )
-            }
             
             // 中间区域：AI头像和状态
             Box(
@@ -118,13 +106,24 @@ fun VoiceCallScreen(
                     // AI头像动画
                     AiAvatar(callState)
                     
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
                     
-                    // 状态指示器
+                    // 状态指示器或文本
                     when (callState) {
                         is VoiceCallState.UserSpeaking -> {
+                            // 当用户说话状态时显示状态指示器
                             StatusIndicator(indicatorMode)
+                            
+                            // 下方显示提示文本
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                "Is there anything you want to know?",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Color.Gray,
+                                modifier = Modifier.padding(top = 12.dp)
+                            )
                         }
+                        
                         is VoiceCallState.AIAnswering -> {
                             // 显示AI回复文本
                             Text(
@@ -134,9 +133,13 @@ fun VoiceCallScreen(
                                 modifier = Modifier.padding(horizontal = 32.dp)
                             )
                         }
+                        
                         is VoiceCallState.Loading -> {
+                            StatusIndicator(IndicatorMode.DOTS)
+                            Spacer(modifier = Modifier.height(8.dp))
                             Text("处理中...", color = Color.Gray)
                         }
+                        
                         is VoiceCallState.Error -> {
                             Text(
                                 text = (callState as VoiceCallState.Error).message,
@@ -144,6 +147,7 @@ fun VoiceCallScreen(
                                 textAlign = TextAlign.Center
                             )
                         }
+                        
                         is VoiceCallState.Muted -> {
                             Text("已静音", color = Color.Gray)
                         }
@@ -156,7 +160,7 @@ fun VoiceCallScreen(
                 callState = callState,
                 onMuteToggle = { viewModel.toggleMute() },
                 onEndCall = onBackClick,
-                onInterrupt = { 
+                onInterrupt = {
                     if (callState is VoiceCallState.AIAnswering) {
                         viewModel.interruptAIResponse()
                     }
@@ -177,8 +181,15 @@ fun VoiceCallScreen(
  */
 @Composable
 fun AiAvatar(callState: VoiceCallState) {
+    // 根据状态选择对应动画
+    val assetName = when (callState) {
+        is VoiceCallState.AIAnswering -> "response.json"
+        is VoiceCallState.UserSpeaking -> "think.json"
+        else -> "appear.json"
+    }
+    
     val composition by rememberLottieComposition(
-        LottieCompositionSpec.RawRes(R.raw.ai_avatar_animation)
+        LottieCompositionSpec.Asset(assetName)
     )
     
     // 动画缩放效果
@@ -199,14 +210,14 @@ fun AiAvatar(callState: VoiceCallState) {
         LottieAnimation(
             composition = composition,
             iterations = LottieConstants.IterateForever,
-            isPlaying = callState is VoiceCallState.AIAnswering,
+            isPlaying = true,  // 始终播放动画
             modifier = Modifier.fillMaxSize(0.8f)
         )
     }
 }
 
 /**
- * 状态指示器组件
+ * 状态指示器组件 - 支持波浪动画
  */
 @Composable
 fun StatusIndicator(mode: IndicatorMode) {
@@ -227,50 +238,117 @@ fun StatusIndicator(mode: IndicatorMode) {
                     )
                 }
             }
+            
             IndicatorMode.DOTS_WAVE -> {
-                // 带动画效果的三点
-                val infiniteTransition = rememberInfiniteTransition(label = "DotWaveTransition")
-                val dots = listOf(
+                // 增强版波浪动画的三点
+                val infiniteTransition = rememberInfiniteTransition(label = "WaveTransition")
+                
+                // 每个点有两个动画：缩放和上下移动
+                val dotsScale = listOf(
                     infiniteTransition.animateFloat(
-                        initialValue = 1f,
+                        initialValue = 0.8f,
                         targetValue = 1.5f,
                         animationSpec = infiniteRepeatable(
-                            animation = tween(500),
+                            animation = tween(
+                                600,
+                                easing = androidx.compose.animation.core.FastOutSlowInEasing
+                            ),
                             repeatMode = RepeatMode.Reverse
                         ),
-                        label = "Dot1Animation"
+                        label = "Dot1Scale"
                     ),
                     infiniteTransition.animateFloat(
-                        initialValue = 1f,
+                        initialValue = 0.8f,
                         targetValue = 1.5f,
                         animationSpec = infiniteRepeatable(
-                            animation = tween(500, delayMillis = 150),
+                            animation = tween(
+                                600,
+                                delayMillis = 200,
+                                easing = androidx.compose.animation.core.FastOutSlowInEasing
+                            ),
                             repeatMode = RepeatMode.Reverse
                         ),
-                        label = "Dot2Animation"
+                        label = "Dot2Scale"
                     ),
                     infiniteTransition.animateFloat(
-                        initialValue = 1f,
+                        initialValue = 0.8f,
                         targetValue = 1.5f,
                         animationSpec = infiniteRepeatable(
-                            animation = tween(500, delayMillis = 300),
+                            animation = tween(
+                                600,
+                                delayMillis = 400,
+                                easing = androidx.compose.animation.core.FastOutSlowInEasing
+                            ),
                             repeatMode = RepeatMode.Reverse
                         ),
-                        label = "Dot3Animation"
+                        label = "Dot3Scale"
                     )
                 )
                 
-                dots.forEachIndexed { index, animation ->
-                    val scale = animation.value
+                // 上下移动的动画
+                val dotsOffset = listOf(
+                    infiniteTransition.animateFloat(
+                        initialValue = 0f,
+                        targetValue = -6f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(
+                                600,
+                                easing = androidx.compose.animation.core.FastOutSlowInEasing
+                            ),
+                            repeatMode = RepeatMode.Reverse
+                        ),
+                        label = "Dot1Offset"
+                    ),
+                    infiniteTransition.animateFloat(
+                        initialValue = 0f,
+                        targetValue = -6f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(
+                                600,
+                                delayMillis = 200,
+                                easing = androidx.compose.animation.core.FastOutSlowInEasing
+                            ),
+                            repeatMode = RepeatMode.Reverse
+                        ),
+                        label = "Dot2Offset"
+                    ),
+                    infiniteTransition.animateFloat(
+                        initialValue = 0f,
+                        targetValue = -6f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(
+                                600,
+                                delayMillis = 400,
+                                easing = androidx.compose.animation.core.FastOutSlowInEasing
+                            ),
+                            repeatMode = RepeatMode.Reverse
+                        ),
+                        label = "Dot3Offset"
+                    )
+                )
+                
+                dotsScale.forEachIndexed { index, scaleAnim ->
+                    val scale = scaleAnim.value
+                    val offset = dotsOffset[index].value
+                    
                     Box(
                         modifier = Modifier
                             .padding(horizontal = 4.dp)
+                            .offset(y = offset.dp)
                             .size(8.dp * scale)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
+                            .background(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primary,
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                                    )
+                                )
+                            )
                     )
                 }
             }
+            
             IndicatorMode.SQUARE -> {
                 // 方块（中断AI回答）
                 Box(
@@ -318,6 +396,7 @@ fun CallControls(
                 // 中断按钮
                 InterruptButton(onClick = onInterrupt)
             }
+            
             callState is VoiceCallState.UserSpeaking -> {
                 // 按住说话按钮
                 RecordButton(
@@ -325,6 +404,7 @@ fun CallControls(
                     onStopRecording = onStopRecording
                 )
             }
+            
             callState is VoiceCallState.Muted -> {
                 // 静音状态下禁用录音按钮
                 Box(
@@ -334,6 +414,7 @@ fun CallControls(
                         .background(Color.Gray.copy(alpha = 0.3f))
                 )
             }
+            
             else -> {
                 // 其他状态（加载或错误）下的占位
                 Box(
@@ -361,79 +442,108 @@ fun MuteButton(
 ) {
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .size(60.dp)
             .clip(CircleShape)
-            .background(if (isMuted) MaterialTheme.colorScheme.primary else Color.Gray.copy(alpha = 0.2f))
+            .then(
+                if (isMuted) {
+                    // 静音状态：完整的灰色背景
+                    Modifier.background(Color(0xFFC0C3C7))
+                } else {
+                    // 正常状态：浅色背景+白色边框
+                    Modifier
+                        .background(Color(0xFFF1F4F9))
+                        .border(width = 1.dp, color = Color.White, shape = CircleShape)
+                }
+            )
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = if (isMuted) Icons.Filled.MicOff else Icons.Filled.Mic,
-            contentDescription = if (isMuted) "取消静音" else "静音",
-            tint = if (isMuted) Color.White else Color.Gray,
-            modifier = Modifier.size(24.dp)
+            painter = painterResource(id = R.drawable.ic_call_to_mute),
+            contentDescription = if (isMuted) "cancel mute" else "mute",
+            tint = Color.Unspecified,
+            modifier = Modifier.size(28.dp)
         )
     }
 }
 
-/**
- * 录音按钮
- */
 @Composable
 fun RecordButton(
     onStartRecording: () -> Unit,
     onStopRecording: () -> Unit
 ) {
+    // 默认已在录音状态，所以初始值设为true
+    var isRecording by remember { mutableStateOf(true) }
     var isPressed by remember { mutableStateOf(false) }
     
+    // 默认自动开始录音
+    LaunchedEffect(Unit) {
+        if (isRecording) {
+            onStartRecording()
+        }
+    }
+    
+    // 麦克风图标的动画效果（呼吸效果）
+    val infiniteTransition = rememberInfiniteTransition(label = "MicPulse")
+    val scale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                700,
+                easing = androidx.compose.animation.core.FastOutSlowInEasing
+            ),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "MicScale"
+    )
+    
+    // 录音按钮使用更大的尺寸
     Box(
         modifier = Modifier
-            .size(64.dp)
+            .size(96.dp)
             .clip(CircleShape)
-            .background(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-                    )
+            .then(
+                if (isPressed || isRecording) {
+                    // 录音中或按下状态：完整的灰色背景
+                    Modifier.background(Color(0xFFC0C3C7))
+                } else {
+                    // 正常状态：浅色背景+白色边框
+                    Modifier
+                        .background(Color(0xFFF1F4F9))
+                        .border(width = 1.dp, color = Color.White, shape = CircleShape)
+                }
+            )
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        isPressed = true
+                        // 等待手指松开
+                        tryAwaitRelease()
+                        
+                        // 手指松开后切换录音状态
+                        isPressed = false
+                        isRecording = !isRecording
+                        
+                        if (isRecording) {
+                            onStartRecording()
+                        } else {
+                            onStopRecording()
+                        }
+                    }
                 )
-            )
-            .clickable(
-                onClick = { /* 点击不触发任何操作 */ },
-                enabled = false
-            )
-            .border(2.dp, Color.White, CircleShape),
+            },
         contentAlignment = Alignment.Center
     ) {
-        // 注意：为了在代码中展示，这里使用了简化的触摸处理
-        // 在实际应用中，应使用pointerInput和detectTapGestures进行处理
-        
-        // 临时模拟：使用普通点击触发开始/停止录音
-        if (isPressed) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable {
-                        isPressed = false
-                        onStopRecording()
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("松开结束", color = Color.White, fontSize = 12.sp)
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable {
-                        isPressed = true
-                        onStartRecording()
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("按住说话", color = Color.White, fontSize = 12.sp)
-            }
-        }
+        // 录音图标
+        Icon(
+            painter = painterResource(id = R.drawable.ic_call_to_mute),
+            contentDescription = if (isRecording) "停止录音" else "开始录音",
+            tint = Color.Unspecified,
+            modifier = Modifier
+                .size(48.dp)
+                .scale(if (isRecording) scale else 1f) // 录音时使用缩放动画
+        )
     }
 }
 
@@ -442,20 +552,41 @@ fun RecordButton(
  */
 @Composable
 fun InterruptButton(onClick: () -> Unit) {
+    var isPressed by remember { mutableStateOf(false) }
+    
     Box(
         modifier = Modifier
-            .size(64.dp)
+            .size(60.dp)
             .clip(CircleShape)
-            .background(Color.Red)
-            .clickable { onClick() }
-            .border(2.dp, Color.White, CircleShape),
+            .then(
+                if (isPressed) {
+                    // 点击状态：完整的灰色背景
+                    Modifier.background(Color(0xFFC0C3C7))
+                } else {
+                    // 正常状态：浅色背景+白色边框
+                    Modifier
+                        .background(Color(0xFFF1F4F9))
+                        .border(width = 1.dp, color = Color.White, shape = CircleShape)
+                }
+            )
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        isPressed = true
+                        // 点击时立即触发中断
+                        onClick()
+                        tryAwaitRelease()
+                        isPressed = false
+                    }
+                )
+            },
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = Icons.Rounded.Stop,
             contentDescription = "中断",
-            tint = Color.White,
-            modifier = Modifier.size(32.dp)
+            tint = Color.Unspecified,
+            modifier = Modifier.size(28.dp)
         )
     }
 }
@@ -465,39 +596,110 @@ fun InterruptButton(onClick: () -> Unit) {
  */
 @Composable
 fun EndCallButton(onClick: () -> Unit) {
-    CallControlButton(
-        icon = Icons.Filled.Close,
-        backgroundColor = Color.Red,
-        tint = Color.White,
-        size = 48.dp,
-        onClick = onClick
-    )
-}
-
-/**
- * 通用控制按钮
- */
-@Composable
-fun CallControlButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    backgroundColor: Color = Color.Gray.copy(alpha = 0.2f),
-    tint: Color = Color.Gray,
-    size: androidx.compose.ui.unit.Dp = 48.dp,
-    onClick: () -> Unit
-) {
+    var isPressed by remember { mutableStateOf(false) }
+    
     Box(
         modifier = Modifier
-            .size(size)
+            .size(60.dp)
             .clip(CircleShape)
-            .background(backgroundColor)
-            .clickable { onClick() },
+            .then(
+                if (isPressed) {
+                    // 点击状态：完整的灰色背景
+                    Modifier.background(Color(0xFFC0C3C7))
+                } else {
+                    // 正常状态：浅色背景+白色边框
+                    Modifier
+                        .background(Color(0xFFF1F4F9))
+                        .border(width = 1.dp, color = Color.White, shape = CircleShape)
+                }
+            )
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = {
+                        isPressed = true
+                        tryAwaitRelease()
+                        isPressed = false
+                    }
+                )
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(size / 2)
+            painter = painterResource(id = R.drawable.ic_call_to_end),
+            contentDescription = "结束通话",
+            tint = Color.Unspecified,
+            modifier = Modifier.size(28.dp)
         )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun VoiceCallPreview() {
+    MyAITheme {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                // 中间区域：AI头像和状态
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        // 预览时使用静态头像
+                        Box(
+                            modifier = Modifier
+                                .size(240.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            // 预览中显示简单头像
+                        }
+                        
+                        Spacer(modifier = Modifier.height(24.dp))
+                        
+                        // 状态指示器
+                        StatusIndicator(IndicatorMode.DOTS_WAVE)
+                        
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "Is there anything you want to know?",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.Gray,
+                            modifier = Modifier.padding(top = 12.dp)
+                        )
+                    }
+                }
+                
+                // 底部控制按钮
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 32.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MuteButton(isMuted = false, onClick = {}, enabled = true)
+                    RecordButton(onStartRecording = {}, onStopRecording = {})
+                    EndCallButton(onClick = {})
+                }
+            }
+        }
     }
 }

@@ -66,6 +66,7 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
+    implementation(libs.androidx.ui.tooling)
     
     // Voyager Navigation
     implementation(libs.voyager.navigator)
@@ -100,14 +101,6 @@ dependencies {
     
     // Lottie Animation
     implementation(libs.lottie.compose)
-    
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.ui.test.junit4)
-    debugImplementation(libs.androidx.ui.tooling)
-    debugImplementation(libs.androidx.ui.test.manifest)
     
     // Coil for Jetpack Compose
     implementation(libs.coil.compose) // 替换为最新的 Coil 版本
