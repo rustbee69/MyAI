@@ -86,14 +86,6 @@ class HomeScreenDestination : Screen {
                     navigator.push(MainScreenDestination())
                 }
             },
-            onLogoutClick = { homeViewModel.logout(context) },
-            onEditProfile = {
-                coroutineScope.launch {
-                    drawerState.close()
-                }
-                homeViewModel.hideProfileSheet()
-                navigator.push(EditProfileDestination())
-            },
             onShowProfileSheet = { homeViewModel.showProfileSheet() },
             onHideProfileSheet = { homeViewModel.hideProfileSheet() },
             onOpenDrawer = { coroutineScope.launch { drawerState.open() } },

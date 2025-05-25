@@ -1,5 +1,6 @@
 package com.myai.ui.profile
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -76,24 +77,38 @@ fun SettingBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color.White
+        containerColor = Color.White,
+        dragHandle = null
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(Color(0xFFF7F7FA))
                 .padding(bottom = 24.dp)
         ) {
             // 根据当前页面显示不同内容
             when (currentPage) {
                 SettingBottomSheetPage.SETTINGS -> {
-                    // 设置页面
-                    SimpleSettingsScreen(
-                        onDismiss = hideSheet,
-                        onEditProfileClick = navigateToEditProfile,
-                        forceRefresh = userDataUpdated,
-                        onScreenDisplayed = { userDataUpdated = false }
+                    SettingsScreen(
+                        onDismiss = onDismiss,
+                        onEditProfileClick = { currentPage = SettingBottomSheetPage.EDIT_PROFILE },
+                        onLogoutClick = { },
+                        onLanguageClick = { currentPage = SettingBottomSheetPage.EDIT_PROFILE },
+                        onVoiceSelectionClick = {
+                            currentPage = SettingBottomSheetPage.EDIT_PROFILE
+                        },
+                        onUserAgreementClick = {
+                            currentPage = SettingBottomSheetPage.EDIT_PROFILE
+                        },
+                        onPrivacyAgreementClick = {
+                            currentPage = SettingBottomSheetPage.EDIT_PROFILE
+                        },
+                        onContactUsClick = { currentPage = SettingBottomSheetPage.EDIT_PROFILE },
+                        onBillingClick = { currentPage = SettingBottomSheetPage.EDIT_PROFILE },
+                        forceRefresh = userDataUpdated
                     )
                 }
+                
                 SettingBottomSheetPage.EDIT_PROFILE -> {
                     // 编辑个人资料页面
                     EditProfileContent(
@@ -104,62 +119,4 @@ fun SettingBottomSheet(
             }
         }
     }
-}
-
-/**
- * 简化版设置页面
- * 直接使用SettingsScreen而不依赖SettingsViewModel
- */
-@Composable
-private fun SimpleSettingsScreen(
-    onDismiss: () -> Unit,
-    onEditProfileClick: () -> Unit,
-    forceRefresh: Boolean = false,
-    onScreenDisplayed: () -> Unit = {},
-    onLogoutClick: () -> Unit = {}
-) {
-    // 创建各种项目的回调函数
-    val onLanguageClick = {
-        // 跳转到语言选择页面
-    }
-    
-    val onVoiceSelectionClick = {
-        // 跳转到语音选择页面
-    }
-    
-    val onUserAgreementClick = {
-        // 打开用户协议页面
-    }
-    
-    val onPrivacyAgreementClick = {
-        // 打开隐私协议页面
-    }
-    
-    val onContactUsClick = {
-        // 打开联系我们页面
-    }
-    
-    val onBillingClick = {
-        // 打开计费页面
-    }
-    
-    // 如果需要强制刷新，通知已显示
-    if (forceRefresh) {
-        onScreenDisplayed()
-    }
-    
-    // 使用SettingsScreen组件
-    SettingsScreen(
-        viewModel = null,  // 不依赖ViewModel
-        onDismiss = onDismiss,
-        onEditProfileClick = onEditProfileClick,
-        onLogoutClick = onLogoutClick,
-        onLanguageClick = onLanguageClick,
-        onVoiceSelectionClick = onVoiceSelectionClick,
-        onUserAgreementClick = onUserAgreementClick,
-        onPrivacyAgreementClick = onPrivacyAgreementClick,
-        onContactUsClick = onContactUsClick,
-        onBillingClick = onBillingClick,
-        forceRefresh = forceRefresh
-    )
 }

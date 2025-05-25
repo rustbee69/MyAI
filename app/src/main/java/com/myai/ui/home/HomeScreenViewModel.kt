@@ -133,29 +133,6 @@ class HomeScreenViewModel(
     }
     
     /**
-     * 执行登出操作
-     */
-    fun logout(context: Context) {
-        viewModelScope.launch {
-            try {
-                _uiState.update { it.copy(isProfileLoading = true) }
-                
-                userManager.logout()
-                    .onSuccess { response ->
-                        Log.d(TAG, "登出成功: ${response.message}")
-                        // userManager会在logout方法中设置userData为null
-                        // 我们已经在监听中处理了这种情况
-                    }
-                    .onFailure { error ->
-                        Log.e(TAG, "登出失败", error)
-                    }
-            } finally {
-                _uiState.update { it.copy(isProfileLoading = false) }
-            }
-        }
-    }
-    
-    /**
      * 重置页面状态
      */
     fun resetState() {

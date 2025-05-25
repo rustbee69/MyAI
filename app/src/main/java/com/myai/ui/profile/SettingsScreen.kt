@@ -1,15 +1,16 @@
 package com.myai.ui.profile
 
 import android.util.Log
-
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,21 +19,26 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,25 +52,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-
-import androidx.compose.foundation.shape.RoundedCornerShape
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.myai.R
 import com.myai.data.model.User
 import com.myai.data.user.IUserManager
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.CoroutineScope
-import androidx.compose.runtime.rememberCoroutineScope
 
 /**
  * 设置页面
@@ -72,7 +65,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    viewModel: SettingsViewModel? = null,
     onDismiss: () -> Unit,
     onEditProfileClick: () -> Unit,
     onLogoutClick: () -> Unit = {},
@@ -93,8 +85,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     
-    // 获取UserManager和应用版本号
-    val userManager = org.koin.java.KoinJavaComponent.getKoin().get<IUserManager>()
+    // 获取应用版本号
     val packageInfo = remember {
         try {
             context.packageManager.getPackageInfo(context.packageName, 0)
@@ -104,247 +95,245 @@ fun SettingsScreen(
     }
     val version = remember { "V${packageInfo?.versionName ?: "1.0"}" }
     
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { 
-                    Text(
-                        text = "Settings",
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_close),
-                            contentDescription = "Close",
-                            tint = Color.Black
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.White
+    // 使用koinViewModel获取UserManager
+    val userManager = org.koin.java.KoinJavaComponent.getKoin().get<IUserManager>()
+    // 获取用户数据流
+    val userDataFlow = userManager.getUserFlow()
+    // 将数据流转换为状态
+    val userData = userDataFlow.collectAsState(initial = User("", "", "")).value
+    
+    Column(
+        modifier = Modifier
+            .padding(all = 16.dp)
+            .verticalScroll(scrollState)
+    ) {
+        Row(modifier = Modifier.height(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Settings",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
                 )
+            }
+            
+            IconButton(
+                modifier = Modifier.size(24.dp),
+                onClick = onDismiss,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = "close bottom sheet",
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+        
+        // 用户信息卡片
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onEditProfileClick)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // 用户头像
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFEEEEEE)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (userData?.avatar != null) {
+                    // 显示用户头像
+                    Image(
+                        painter = rememberAsyncImagePainter(
+                            ImageRequest.Builder(LocalContext.current)
+                                .data(userData.avatar)
+                                .crossfade(true)
+                                .build()
+                        ),
+                        contentDescription = "User Avatar",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    // 默认头像
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_avatar_default),
+                        contentDescription = "User Avatar",
+                        tint = Color.Unspecified
+                    )
+                }
+            }
+            
+            Spacer(modifier = Modifier.width(12.dp))
+            
+            // 用户名
+            Text(
+                text = userData?.name.orEmpty(),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFF333333),
+                modifier = Modifier.weight(1f)
+            )
+            
+            // 右箭头
+            Icon(
+                painter = painterResource(id = R.drawable.ic_chevron_right),
+                contentDescription = "Edit Profile",
+                tint = Color(0xFFCCCCCC)
             )
         }
-    ) { paddingValues ->
-        // 使用koinViewModel获取UserManager
-        val userManager = org.koin.java.KoinJavaComponent.getKoin().get<IUserManager>()
-        // 获取用户数据流
-        val userDataFlow = userManager.getUserFlow()
-        // 将数据流转换为状态
-        val userData = userDataFlow.collectAsState(initial = User("", "", "")).value
         
-        Column(
+        // 硬件类别名
+        SectionTitle(text = "Hardware class name")
+        
+        // 知识库开关
+        SwitchItem(
+            text = "Start the knowledge base",
+            checked = startKnowledgeBase,
+            onCheckedChange = { startKnowledgeBase = it }
+        )
+        
+        // 历史对话作为知识库
+        SwitchItem(
+            text = "Enable historical conversations as the knowledge base",
+            checked = enableHistoricalConversations,
+            onCheckedChange = { enableHistoricalConversations = it }
+        )
+        
+        // 语言选择
+        NavigationItem(
+            text = "Language",
+            value = "English",
+            onClick = onLanguageClick
+        )
+        
+        // 语音选择
+        NavigationItem(
+            text = "Voice selection",
+            value = "amiable",
+            onClick = onVoiceSelectionClick
+        )
+        
+        // 服务协议
+        SectionTitle(text = "Service agreement")
+        
+        // 用户协议
+        NavigationItem(
+            text = "User agreement",
+            onClick = onUserAgreementClick
+        )
+        
+        // 隐私协议
+        NavigationItem(
+            text = "Privacy agreement",
+            onClick = onPrivacyAgreementClick
+        )
+        
+        // 关于部分
+        SectionTitle(text = "About")
+        
+        // 联系我们
+        NavigationItem(
+            text = "Contact us",
+            onClick = onContactUsClick
+        )
+        
+        // 计费
+        NavigationItem(
+            text = "Billing",
+            onClick = onBillingClick
+        )
+        
+        // 版本更新
+        Row(
             modifier = Modifier
-                .padding(paddingValues)
-                .background(Color(0xFFF7F7FA))
-                .verticalScroll(scrollState)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // 用户信息卡片
-            Row(
+            Text(
+                text = "Version update",
+                fontSize = 16.sp,
+                color = Color(0xFF333333)
+            )
+            
+            Text(
+                text = version,
+                fontSize = 16.sp,
+                color = Color(0xFF999999)
+            )
+        }
+        
+        // 退出登录按钮
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "Log out",
+                color = Color.Red,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Normal,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onEditProfileClick)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // 用户头像
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFEEEEEE)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (userData?.avatar != null) {
-                        // 显示用户头像
-                        Image(
-                            painter = rememberAsyncImagePainter(
-                                ImageRequest.Builder(LocalContext.current)
-                                    .data(userData.avatar)
-                                    .crossfade(true)
-                                    .build()
-                            ),
-                            contentDescription = "User Avatar",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        // 默认头像
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_avatar_default),
-                            contentDescription = "User Avatar",
-                            tint = Color.Unspecified
-                        )
-                    }
-                }
-                
-                Spacer(modifier = Modifier.width(12.dp))
-                
-                // 用户名
-                Text(
-                    text = userData?.name.orEmpty(),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFF333333),
-                    modifier = Modifier.weight(1f)
-                )
-                
-                // 右箭头
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_chevron_right),
-                    contentDescription = "Edit Profile",
-                    tint = Color(0xFFCCCCCC)
-                )
-            }
-            
-            // 硬件类别名
-            SectionTitle(text = "Hardware class name")
-            
-            // 知识库开关
-            SwitchItem(
-                text = "Start the knowledge base",
-                checked = startKnowledgeBase,
-                onCheckedChange = { startKnowledgeBase = it }
+                    .clickable { showLogoutConfirmation = true }
+                    .padding(vertical = 8.dp, horizontal = 16.dp)
             )
-            
-            // 历史对话作为知识库
-            SwitchItem(
-                text = "Enable historical conversations as the knowledge base",
-                checked = enableHistoricalConversations,
-                onCheckedChange = { enableHistoricalConversations = it }
-            )
-            
-            // 语言选择
-            NavigationItem(
-                text = "Language",
-                value = "English",
-                onClick = onLanguageClick
-            )
-            
-            // 语音选择
-            NavigationItem(
-                text = "Voice selection",
-                value = "amiable",
-                onClick = onVoiceSelectionClick
-            )
-            
-            // 服务协议
-            SectionTitle(text = "Service agreement")
-            
-            // 用户协议
-            NavigationItem(
-                text = "User agreement",
-                onClick = onUserAgreementClick
-            )
-            
-            // 隐私协议
-            NavigationItem(
-                text = "Privacy agreement",
-                onClick = onPrivacyAgreementClick
-            )
-            
-            // 关于部分
-            SectionTitle(text = "About")
-            
-            // 联系我们
-            NavigationItem(
-                text = "Contact us",
-                onClick = onContactUsClick
-            )
-            
-            // 计费
-            NavigationItem(
-                text = "Billing",
-                onClick = onBillingClick
-            )
-            
-            // 版本更新
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Version update",
-                    fontSize = 16.sp,
-                    color = Color(0xFF333333)
-                )
-                
-                Text(
-                    text = version,
-                    fontSize = 16.sp,
-                    color = Color(0xFF999999)
-                )
-            }
-            
-            // 退出登录按钮
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Log out",
-                    color = Color.Red,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Normal,
-                    modifier = Modifier
-                        .clickable { showLogoutConfirmation = true }
-                        .padding(vertical = 8.dp, horizontal = 16.dp)
-                )
-            }
-            
-            // 退出登录确认对话框
-            if (showLogoutConfirmation) {
-                LogoutConfirmationDialog(
-                    onDismiss = { showLogoutConfirmation = false },
-                    onConfirm = {
-                        // 开始登出过程
-                        isLoggingOut = true
-                        coroutineScope.launch {
-                            try {
-                                // 调用UserManager执行登出
-                                userManager.logout()
-                                    .onSuccess { 
-                                        // 登出成功后才关闭对话框
-                                        showLogoutConfirmation = false
-                                        // 调用外部提供的logout回调
-                                        onLogoutClick()
-                                    }
-                                    .onFailure { error ->
-                                        // 处理登出失败
-                                        Log.e("SettingsScreen", "退出登录失败", error)
-                                    }
-                            } finally {
-                                isLoggingOut = false
-                            }
+        }
+        
+        // 退出登录确认对话框
+        if (showLogoutConfirmation) {
+            LogoutConfirmationDialog(
+                onDismiss = { showLogoutConfirmation = false },
+                onConfirm = {
+                    // 开始登出过程
+                    isLoggingOut = true
+                    coroutineScope.launch {
+                        try {
+                            // 调用UserManager执行登出
+                            userManager.logout()
+                                .onSuccess {
+                                    // 登出成功后才关闭对话框
+                                    showLogoutConfirmation = false
+                                    // 调用外部提供的logout回调
+                                    onLogoutClick()
+                                }
+                                .onFailure { error ->
+                                    // 处理登出失败
+                                    Log.e("SettingsScreen", "退出登录失败", error)
+                                }
+                        } finally {
+                            isLoggingOut = false
                         }
-                    },
-                    isLoading = isLoggingOut
-                )
-            }
-            
-            // 底部指示器
+                    }
+                },
+                isLoading = isLoggingOut
+            )
+        }
+        
+        // 底部指示器
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(40.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Color(0xFFDDDDDD))
-                )
-            }
+                    .width(40.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(Color(0xFFDDDDDD))
+            )
         }
     }
 }
