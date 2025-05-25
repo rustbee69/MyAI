@@ -75,7 +75,7 @@ class AuthViewModel(
         
         if (account.idToken == null) {
             Log.e(TAG, "ID Token is null, cannot authenticate with Firebase")
-            _uiState.value = AuthUiState.Error("无法获取Google身份令牌")
+            _uiState.value = AuthUiState.Error("Unable to obtain Google identity token")
             return
         }
         
@@ -107,15 +107,15 @@ class AuthViewModel(
                         sendTokenToBackend(idToken)
                     } else {
                         Log.e(TAG, "Firebase ID token is null")
-                        _uiState.value = AuthUiState.Error("无法获取Firebase身份令牌")
+                        _uiState.value = AuthUiState.Error("Unable to obtain Firebase identity token")
                     }
                 } else {
                     Log.e(TAG, "Firebase user is null after authentication")
-                    _uiState.value = AuthUiState.Error("Firebase认证失败")
+                    _uiState.value = AuthUiState.Error("Firebase authentication failed")
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error during Firebase authentication: ${e.message}", e)
-                _uiState.value = AuthUiState.Error(e.message ?: "Google登录失败")
+                _uiState.value = AuthUiState.Error(e.message ?: "Google login failed")
             }
         }
     }
@@ -161,7 +161,7 @@ class AuthViewModel(
             )
         } catch (e: Exception) {
             Log.e(TAG, "Unexpected error during backend authentication: ${e.message}", e)
-            _uiState.value = AuthUiState.Error(e.message ?: "后端认证失败")
+            _uiState.value = AuthUiState.Error(e.message ?: "Backend authentication failed")
         }
     }
     

@@ -37,7 +37,7 @@ class UserProfileViewModel(
         viewModelScope.launch {
             val token = userManager.getTokenFlow().firstOrNull()
             if (token.isNullOrEmpty()) {
-                _error.value = "未登录状态"
+                _error.value = "Not logged in"
                 return@launch
             }
 
@@ -54,11 +54,11 @@ class UserProfileViewModel(
                     userManager.persistUserData(user)
                     Log.d("UserProfileViewModel", "用户信息获取成功: ${user.name}, 头像: ${user.avatar}")
                 }.onFailure { exception ->
-                    _error.value = exception.message ?: "获取用户信息失败"
+                    _error.value = exception.message ?: "Failed to get user information"
                     Log.e("UserProfileViewModel", "获取用户信息失败", exception)
                 }
             } catch (e: Exception) {
-                _error.value = e.message ?: "获取用户信息出现异常"
+                _error.value = e.message ?: "Exception when getting user information"
                 Log.e("UserProfileViewModel", "获取用户信息异常", e)
             } finally {
                 _isLoading.value = false
@@ -85,13 +85,13 @@ class UserProfileViewModel(
                 }.onFailure { exception ->
                     // 即使登出API调用失败，也认为基本成功，因为本地数据已清除
                     _logoutSuccess.value = true
-                    _error.value = "登出接口调用失败，但本地数据已清除"
+                    _error.value = "Logout API call failed, but local data has been cleared"
                     Log.e("UserProfileViewModel", "登出接口调用失败", exception)
                 }
             } catch (e: Exception) {
                 // 即使发生异常，也认为基本成功，因为本地数据已清除
                 _logoutSuccess.value = true
-                _error.value = e.message ?: "登出过程发生异常，但本地数据已清除"
+                _error.value = e.message ?: "Exception during logout process, but local data has been cleared"
                 Log.e("UserProfileViewModel", "登出过程发生异常", e)
             } finally {
                 _isLoading.value = false

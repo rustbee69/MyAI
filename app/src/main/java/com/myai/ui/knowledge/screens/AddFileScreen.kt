@@ -430,10 +430,10 @@ fun PermissionExplanationDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("需要文件访问权限") },
+        title = { Text("File Access Permission Required") },
         text = {
             Text(
-                "为了让您能够选择并上传文件，应用需要访问您设备上的文件。请在接下来的对话框中点击“允许”以授予权限。"
+                "To allow you to select and upload files, the app needs access to files on your device. Please click 'Allow' in the following dialog to grant permission."
             )
         },
         dismissButton = {
@@ -444,7 +444,7 @@ fun PermissionExplanationDialog(
                     contentColor = Color.Black
                 )
             ) {
-                Text("取消")
+                Text("Cancel")
             }
         },
         confirmButton = {
@@ -454,7 +454,7 @@ fun PermissionExplanationDialog(
                     containerColor = Color(0xFF5B67CA)
                 )
             ) {
-                Text("申请权限")
+                Text("Request Permission")
             }
         }
     )
@@ -470,10 +470,10 @@ fun PermissionRationaleDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("文件访问权限已被拒绝") },
+        title = { Text("File Access Permission Denied") },
         text = {
             Text(
-                "您拒绝了文件访问权限，这会导致无法选择文件进行上传。如果您想使用此功能，请再次授予该权限。"
+                "You have denied file access permission, which prevents you from selecting files for upload. If you want to use this feature, please grant this permission again."
             )
         },
         dismissButton = {
@@ -484,7 +484,7 @@ fun PermissionRationaleDialog(
                     contentColor = Color.Black
                 )
             ) {
-                Text("继续拒绝")
+                Text("Continue Without Permission")
             }
         },
         confirmButton = {
@@ -494,7 +494,7 @@ fun PermissionRationaleDialog(
                     containerColor = Color(0xFF5B67CA)
                 )
             ) {
-                Text("再次申请")
+                Text("Request Again")
             }
         }
     )
@@ -510,10 +510,10 @@ fun PermissionSettingsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("需要手动授予权限") },
+        title = { Text("Manual Permission Required") },
         text = {
             Text(
-                "您需要在设置中手动开启文件访问权限才能使用此功能。点击“前往设置”并在权限页面中启用文件访问权限。"
+                "You need to manually enable file access permission in Settings to use this feature. Click 'Go to Settings' and enable file access permission in the permissions page."
             )
         },
         dismissButton = {
@@ -524,7 +524,7 @@ fun PermissionSettingsDialog(
                     contentColor = Color.Black
                 )
             ) {
-                Text("暂不设置")
+                Text("Not Now")
             }
         },
         confirmButton = {
@@ -534,7 +534,7 @@ fun PermissionSettingsDialog(
                     containerColor = Color(0xFF5B67CA)
                 )
             ) {
-                Text("前往设置")
+                Text("Go to Settings")
             }
         }
     )

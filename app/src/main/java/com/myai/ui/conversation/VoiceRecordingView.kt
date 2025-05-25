@@ -67,7 +67,7 @@ fun VoiceRecordingView(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "录音中...",
+                        text = "Recording...",
                         color = Color.White,
                         fontSize = 16.sp
                     )
@@ -87,7 +87,7 @@ fun VoiceRecordingView(
                     contentColor = Color(0xFF5E5FD6)
                 )
             ) {
-                Text("停止录音")
+                Text("Stop Recording")
             }
         }
     }

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -138,8 +139,8 @@ fun EditProfileContent(
                 val resizedBitmap = Bitmap.createScaledBitmap(bitmap, 256, 256, true)
                 viewModel.onAvatarChange(resizedBitmap)
             } catch (e: Exception) {
-                Log.e("EditProfileScreen", "图片加载失败", e)
-                Toast.makeText(context, "图片加载失败: ${e.message}", Toast.LENGTH_SHORT).show()
+                Log.e("EditProfileScreen", "Failed to load image", e)
+                Toast.makeText(context, "Failed to load image: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -155,8 +156,8 @@ fun EditProfileContent(
             // 权限获批，打开图片选择器
             imagePickerLauncher.launch("image/*")
         } else {
-            // 权限被拒绝，显示提示
-            Toast.makeText(context, "无法访问相册，请在设置中授予权限", Toast.LENGTH_SHORT).show()
+            // Show permission denied message
+            Toast.makeText(context, "Cannot access gallery. Please grant permission in Settings.", Toast.LENGTH_SHORT).show()
         }
     }
     
@@ -193,7 +194,7 @@ fun EditProfileContent(
     if (uiState.showDeleteConfirmation) {
         ConfirmationDialog(
             title = "Are you sure you want to delete the account?",
-            message = "After cancellation, you will no longer be able to access all services of MYAI. If there is still a recharge balance in your open platform account, cancellation will be regarded as giving up the balance.",
+            message = "After deletion, you will no longer be able to access all services of MYAI. If there is still a recharge balance in your account, deletion will be regarded as forfeiting that balance.",
             confirmText = "Delete",
             confirmColor = Color(0xFFFF4D72),
             dismissText = "Cancel",
@@ -203,10 +204,7 @@ fun EditProfileContent(
         )
     }
     
-    Box(modifier = Modifier
-        .fillMaxSize()
-        .windowInsetsPadding(WindowInsets.systemBars)
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()

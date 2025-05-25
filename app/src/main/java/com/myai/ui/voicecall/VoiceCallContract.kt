@@ -56,10 +56,10 @@ class VoiceCallUiStateProvider : PreviewParameterProvider<VoiceCallUiState> {
     override val values: Sequence<VoiceCallUiState> = sequenceOf(
         VoiceCallUiState.Loading,
         VoiceCallUiState.Success(VoiceCallState.UserSpeaking),
-        VoiceCallUiState.Success(VoiceCallState.AIAnswering("这是AI回答的内容，演示长文本会如何在界面上显示。这些文本会在通话过程中逐渐显示出来，模拟AI说话的过程。")),
+        VoiceCallUiState.Success(VoiceCallState.AIAnswering("This is the AI's response, demonstrating how long text will be displayed on the interface. These texts will gradually appear during the call, simulating the process of AI speaking.")),
         VoiceCallUiState.Success(VoiceCallState.Loading),
         VoiceCallUiState.Success(VoiceCallState.Muted),
-        VoiceCallUiState.Success(VoiceCallState.Error("语音识别失败，请检查网络连接后重试。"))
+        VoiceCallUiState.Success(VoiceCallState.Error("Voice recognition failed, please check your network connection and try again."))
     )
 }
 

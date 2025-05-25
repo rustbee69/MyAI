@@ -105,11 +105,11 @@ class ConversationViewModel(
                     loadMessages(conversation.id)
                 }.onFailure { exception ->
                     Log.e(TAG, "创建会话失败", exception)
-                    _uiStateFlow.value = ConversationUiState.Error("创建会话失败: ${exception.message}")
+                    _uiStateFlow.value = ConversationUiState.Error("Failed to create conversation: ${exception.message}")
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "创建会话异常", e)
-                _uiStateFlow.value = ConversationUiState.Error("创建会话异常: ${e.message}")
+                _uiStateFlow.value = ConversationUiState.Error("Exception creating conversation: ${e.message}")
             }
         }
     }
@@ -129,7 +129,7 @@ class ConversationViewModel(
                 loadMessages(conversationId)
             } catch (e: Exception) {
                 Log.e(TAG, "加载会话异常", e)
-                _uiStateFlow.value = ConversationUiState.Error("加载会话异常: ${e.message}")
+                _uiStateFlow.value = ConversationUiState.Error("Exception loading conversation: ${e.message}")
             }
         }
     }
@@ -169,11 +169,11 @@ class ConversationViewModel(
                     Log.d(TAG, "加载消息成功: ${messages.size} 条, 是否有更多: $hasMore")
                 }.onFailure { exception ->
                     Log.e(TAG, "加载消息失败", exception)
-                    _uiStateFlow.value = ConversationUiState.Error("加载消息失败: ${exception.message}")
+                    _uiStateFlow.value = ConversationUiState.Error("Failed to load messages: ${exception.message}")
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "加载消息异常", e)
-                _uiStateFlow.value = ConversationUiState.Error("加载消息异常: ${e.message}")
+                _uiStateFlow.value = ConversationUiState.Error("Exception loading messages: ${e.message}")
             }
         }
     }
@@ -215,11 +215,11 @@ class ConversationViewModel(
                     }
                 }.onFailure { exception ->
                     Log.e(TAG, "加载更多历史消息失败", exception)
-                    _uiStateFlow.value = ConversationUiState.Error("加载更多历史消息失败: ${exception.message}")
+                    _uiStateFlow.value = ConversationUiState.Error("Failed to load more history messages: ${exception.message}")
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "加载更多历史消息异常", e)
-                _uiStateFlow.value = ConversationUiState.Error("加载更多历史消息异常: ${e.message}")
+                _uiStateFlow.value = ConversationUiState.Error("Exception loading more history messages: ${e.message}")
             } finally {
                 _isLoadingMore.value = false
             }
@@ -366,7 +366,7 @@ class ConversationViewModel(
                     errorState?.let {
                         _uiStateFlow.value = it.copy(
                             isReceivingResponse = false,
-                            error = "发送消息失败: ${e.message}"
+                            error = "Failed to send message: ${e.message}"
                         )
                     }
                     
@@ -378,7 +378,7 @@ class ConversationViewModel(
                 errorState?.let {
                     _uiStateFlow.value = it.copy(
                         isReceivingResponse = false,
-                        error = "发送消息异常: ${e.message}"
+                        error = "Exception sending message: ${e.message}"
                     )
                 }
                 
@@ -527,7 +527,7 @@ class ConversationViewModel(
             startRecordingWithPermission(currentState)
         } else {
             // 没有权限，设置error状态触发权限请求对话框
-            _uiStateFlow.value = currentState.copy(error = "需要录音权限")
+            _uiStateFlow.value = currentState.copy(error = "Microphone permission required")
         }
     }
     
@@ -554,7 +554,7 @@ class ConversationViewModel(
                     _uiStateFlow.value = it.copy(
                         isRecording = false, 
                         voiceAmplitude = 0f,
-                        error = "语音录制异常: ${e.message}"
+                        error = "Voice recording exception: ${e.message}"
                     )
                 }
             } finally {
@@ -591,7 +591,7 @@ class ConversationViewModel(
                     Log.e(TAG, "录音文件不存在")
                     _uiStateFlow.value = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
                         isLoading = false,
-                        error = "录音时间过短或文件丢失"
+                        error = "Recording time too short or file lost"
                     ) ?: return@launch
                     return@launch
                 }
@@ -630,15 +630,15 @@ class ConversationViewModel(
                             // 转写结果为空
                             _uiStateFlow.value = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
                                 isLoading = false,
-                                error = "未能识别出语音内容，请重新尝试"
+                                error = "Could not recognize voice content, please try again"
                             ) ?: return@fold
                         }
                     },
                     onFailure = { error ->
-                        Log.e(TAG, "语音转写失败: ${error.message}")
+                        Log.e(TAG, "Voice transcription failed: ${error.message}")
                         _uiStateFlow.value = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
                             isLoading = false,
-                            error = "语音转写失败: ${error.message}"
+                            error = "Voice transcription failed: ${error.message}"
                         ) ?: return@fold
                     }
                 )
@@ -649,7 +649,7 @@ class ConversationViewModel(
                     _uiStateFlow.value = it.copy(
                         isRecording = false, 
                         voiceAmplitude = 0f,
-                        error = "停止录音异常: ${e.message}"
+                        error = "Exception stopping recording: ${e.message}"
                     )
                 }
             }

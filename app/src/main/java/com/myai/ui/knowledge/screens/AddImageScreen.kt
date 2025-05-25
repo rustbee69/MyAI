@@ -274,7 +274,7 @@ fun AddImageScreen(
                 )
             } ?: run {
                 // 未选择图片时显示提示
-                viewModel.setError("请先选择一张图片")
+                viewModel.setError("Please select an image first")
             }
         },
         snackbarHostState = snackbarHostState,
@@ -365,7 +365,7 @@ fun AddImageScreen(
                                 Log.e("AddImageScreen", "启动相机异常: ${e.message}")
                                 e.printStackTrace()
                                 // 显示错误提示
-                                permissionDeniedMessage = "无法启动相机: ${e.message}"
+                                permissionDeniedMessage = "Unable to launch camera: ${e.message}"
                                 showPermissionDeniedDialog = true
                             }
                         } else {

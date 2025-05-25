@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 
 /**
- * 编辑个人资料的UI状态
+ * UI state for profile editing
  */
 data class EditProfileUiState(
     val isLoading: Boolean = false,
@@ -33,7 +33,7 @@ data class EditProfileUiState(
 )
 
 /**
- * 编辑个人资料页面的ViewModel
+ * ViewModel for the profile editing screen
  */
 class EditProfileViewModel(
     private val userManager: IUserManager
@@ -57,7 +57,7 @@ class EditProfileViewModel(
                             isLoading = false
                         )
                     }
-                    Log.d(TAG, "从UserManager更新用户数据: 用户名=${userData.name}, 头像=${userData.avatar}")
+                    Log.d(TAG, "Updated user data from UserManager: username=${userData.name}, avatar=${userData.avatar}")
                 }
             }
         }
@@ -66,7 +66,7 @@ class EditProfileViewModel(
 
 
     /**
-     * 更新昵称输入
+     * Update nickname input
      */
     fun onNicknameChange(newNickname: String) {
         val currentState = _uiState.value
@@ -96,13 +96,13 @@ class EditProfileViewModel(
     }
 
     /**
-     * 保存个人资料更新
+     * Save profile updates
      */
     fun saveProfile() {
         val currentState = _uiState.value
         
         if (!currentState.hasNicknameChanged && !currentState.hasAvatarChanged) {
-            // 如果没有任何更改，直接返回成功
+            // If no changes, return success directly
             _uiState.update { it.copy(isProfileUpdated = true) }
             return
         }
@@ -111,7 +111,7 @@ class EditProfileViewModel(
         
         viewModelScope.launch {
             try {
-                // 分别处理昵称和头像更新
+                // Handle nickname and avatar updates separately
                 if (currentState.hasNicknameChanged) {
                     updateNickname(currentState.nickname)
                 }
@@ -120,10 +120,10 @@ class EditProfileViewModel(
                     updateAvatar(currentState.avatarBase64)
                 }
                 
-                // 获取最新的用户资料
+                // Get the latest user profile
                 refreshUserProfile()
                 
-                // 重置编辑状态并标记为已更新
+                // Reset edit state and mark as updated
                 _uiState.update { 
                     it.copy(
                         isLoading = false,
@@ -131,7 +131,7 @@ class EditProfileViewModel(
                         hasNicknameChanged = false,
                         hasAvatarChanged = false,
                         avatarBase64 = null,
-                        successMessage = "保存成功"
+                        successMessage = "Saved successfully"
                     ) 
                 }
                 
@@ -139,7 +139,7 @@ class EditProfileViewModel(
                 _uiState.update { 
                     it.copy(
                         isLoading = false,
-                        errorMessage = "保存失败: ${e.message}"
+                        errorMessage = "Save failed: ${e.message}"
                     ) 
                 }
             }
@@ -147,14 +147,14 @@ class EditProfileViewModel(
     }
     
     /**
-     * 更新昵称
+     * Update nickname
      */
     private suspend fun updateNickname(nickname: String) {
         if (nickname.isBlank()) {
             _uiState.update { 
                 it.copy(
                     isLoading = false,
-                    errorMessage = "昵称不能为空"
+                    errorMessage = "Nickname cannot be empty"
                 ) 
             }
             return
@@ -167,26 +167,26 @@ class EditProfileViewModel(
                 _uiState.update { 
                     it.copy(
                         user = user,
-                        successMessage = "昵称已更新"
+                        successMessage = "Nickname updated"
                     ) 
                 }
-                Log.d(TAG, "昵称更新成功: $nickname")
+                Log.d(TAG, "Nickname updated successfully: $nickname")
             }.onFailure { error ->
                 _uiState.update { 
                     it.copy(
                         isLoading = false,
-                        errorMessage = "更新昵称失败: ${error.message}"
+                        errorMessage = "Failed to update nickname: ${error.message}"
                     ) 
                 }
-                Log.e(TAG, "更新昵称失败", error)
+                Log.e(TAG, "Failed to update nickname", error)
                 throw error  // 向上传递异常，阻止后续操作
             }
         } catch (e: Exception) {
-            Log.e(TAG, "更新昵称失败", e)
+            Log.e(TAG, "Failed to update nickname", e)
             _uiState.update { 
                 it.copy(
                     isLoading = false,
-                    errorMessage = "更新昵称失败: ${e.message}"
+                    errorMessage = "Failed to update nickname: ${e.message}"
                 ) 
             }
             throw e
@@ -198,32 +198,32 @@ class EditProfileViewModel(
      */
     private suspend fun updateAvatar(avatarBase64: String) {
         try {
-            // 直接使用UserManager更新头像
+            // Use UserManager directly to update avatar
             val result = userManager.updateAvatar(avatarBase64)
             result.onSuccess { user ->
                 _uiState.update { 
                     it.copy(
                         user = user,
-                        successMessage = "头像已更新"
+                        successMessage = "Avatar updated"
                     ) 
                 }
-                Log.d(TAG, "头像更新成功")
+                Log.d(TAG, "Avatar updated successfully")
             }.onFailure { error ->
                 _uiState.update { 
                     it.copy(
                         isLoading = false,
-                        errorMessage = "更新头像失败: ${error.message}"
+                        errorMessage = "Failed to update avatar: ${error.message}"
                     ) 
                 }
-                Log.e(TAG, "更新头像失败", error)
+                Log.e(TAG, "Failed to update avatar", error)
                 throw error  // 向上传递异常，阻止后续操作
             }
         } catch (e: Exception) {
-            Log.e(TAG, "更新头像失败", e)
+            Log.e(TAG, "Failed to update avatar", e)
             _uiState.update { 
                 it.copy(
                     isLoading = false,
-                    errorMessage = "更新头像失败: ${e.message}"
+                    errorMessage = "Failed to update avatar: ${e.message}"
                 ) 
             }
             throw e
@@ -231,50 +231,50 @@ class EditProfileViewModel(
     }
     
     /**
-     * 获取最新的用户资料并完成更新流程
+     * Get the latest user profile and complete the update process
      */
     private suspend fun refreshUserProfile() {
         try {
-            // 使用UserManager从服务器获取最新的用户数据
+            // Use UserManager to get the latest user data from the server
             userManager.fetchUserProfile()
                 .onSuccess { user ->
-                    // 用户数据已自动更新到UserManager的数据流
-                    // 我们仅需更新当前UI状态
+                    // User data is automatically updated to UserManager's data flow
+                    // We only need to update the current UI state
                     _uiState.update { 
                         it.copy(
                             isLoading = false,
-                            // user字段会通过UserManager数据流的监听自动更新
+                            // user field will be automatically updated through listening to UserManager data flow
                             avatarBase64 = null,
                             hasNicknameChanged = false,
                             hasAvatarChanged = false,
-                            successMessage = "个人资料已更新",
+                            successMessage = "Profile updated",
                             isProfileUpdated = true
                         ) 
                     }
-                    Log.d(TAG, "获取最新用户资料成功: 用户名=${user.name}, 头像=${user.avatar}")
+                    Log.d(TAG, "Successfully retrieved latest user profile: username=${user.name}, avatar=${user.avatar}")
                 }
                 .onFailure { error ->
                     _uiState.update { 
                         it.copy(
                             isLoading = false,
-                            errorMessage = "获取最新用户资料失败: ${error.message}"
+                            errorMessage = "Failed to get latest user profile: ${error.message}"
                         ) 
                     }
-                    Log.e(TAG, "获取最新用户资料失败", error)
+                    Log.e(TAG, "Failed to get latest user profile", error)
                 }
         } catch (e: Exception) {
             _uiState.update { 
                 it.copy(
                     isLoading = false,
-                    errorMessage = "获取最新用户资料异常: ${e.message}"
+                    errorMessage = "Exception getting latest user profile: ${e.message}"
                 ) 
             }
-            Log.e(TAG, "获取最新用户资料异常", e)
+            Log.e(TAG, "Exception getting latest user profile", e)
         }
     }
     
     /**
-     * 重置所有更新状态
+     * Reset all update states
      */
     fun resetUpdateState() {
         _uiState.update { 
@@ -288,12 +288,12 @@ class EditProfileViewModel(
     }
 
     /**
-     * 重新加载用户信息
-     * 当进入编辑页面时应调用此方法加载最新用户数据
+     * Reload user information
+     * This method should be called when entering the edit page to load the latest user data
      */
     fun reloadUserInfo() {
         viewModelScope.launch {
-            // 重置所有编辑状态
+            // Reset all edit states
             _uiState.update { 
                 it.copy(
                     hasNicknameChanged = false,
@@ -305,7 +305,7 @@ class EditProfileViewModel(
                 ) 
             }
             
-            // 从用户管理器获取最新数据
+            // Get the latest data from user manager
             try {
                 val result = userManager.fetchUserProfile()
                 result.onSuccess { user ->
@@ -315,16 +315,16 @@ class EditProfileViewModel(
                             nickname = user.nickname ?: user.name ?: ""
                         ) 
                     }
-                    Log.d(TAG, "成功加载最新用户数据")
+                    Log.d(TAG, "Successfully loaded latest user data")
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "加载用户数据失败", e)
+                Log.e(TAG, "Failed to load user data", e)
             }
         }
     }
     
     /**
-     * 显示删除账号确认对话框
+     * Show delete account confirmation dialog
      */
     fun showDeleteAccountConfirmation() {
         _uiState.update {
@@ -333,7 +333,7 @@ class EditProfileViewModel(
     }
     
     /**
-     * 隐藏删除账号确认对话框
+     * Hide delete account confirmation dialog
      */
     fun hideDeleteAccountConfirmation() {
         _uiState.update {
@@ -342,7 +342,7 @@ class EditProfileViewModel(
     }
     
     /**
-     * 删除账号
+     * Delete account
      */
     fun deleteAccount() {
         _uiState.update { 
@@ -362,38 +362,38 @@ class EditProfileViewModel(
                             isAccountDeleted = true
                         ) 
                     }
-                    Log.d(TAG, "账号删除成功")
+                    Log.d(TAG, "Account deleted successfully")
                 }.onFailure { error ->
                     _uiState.update { 
                         it.copy(
                             isDeleting = false,
-                            errorMessage = "删除账号失败: ${error.message}"
+                            errorMessage = "Failed to delete account: ${error.message}"
                         ) 
                     }
-                    Log.e(TAG, "删除账号失败", error)
+                    Log.e(TAG, "Failed to delete account", error)
                 }
             } catch (e: Exception) {
                 _uiState.update { 
                     it.copy(
                         isDeleting = false,
-                        errorMessage = "删除账号失败: ${e.message}"
+                        errorMessage = "Failed to delete account: ${e.message}"
                     ) 
                 }
-                Log.e(TAG, "删除账号过程中发生异常", e)
+                Log.e(TAG, "Exception occurred during account deletion", e)
             }
         }
     }
     
     /**
-     * 将Bitmap转换为Base64字符串
-     * 按照服务器要求加上base64前缀
+     * Convert Bitmap to Base64 string
+     * Add base64 prefix as required by the server
      */
     private fun convertBitmapToBase64(bitmap: Bitmap): String {
         val outputStream = ByteArrayOutputStream()
-        // 使用JPEG格式，85%质量以减少数据量
+        // Use JPEG format, 85% quality to reduce data size
         bitmap.compress(Bitmap.CompressFormat.JPEG, 85, outputStream)
         val byteArray = outputStream.toByteArray()
-        // 返回data URI格式的Base64字符串，符合服务器要求
+        // Return Base64 string in data URI format, as required by the server
         return "data:image/jpeg;base64," + Base64.encodeToString(byteArray, Base64.NO_WRAP)
     }
 }

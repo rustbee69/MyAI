@@ -158,7 +158,7 @@ class VoiceCallCoordinator(
             // 只在用户确定拒绝权限时显示错误消息
             if (shouldShowError) {
                 // 设置错误状态，提示用户权限被拒绝
-                viewModel.onRecordingError("无法获取录音权限")
+                viewModel.onRecordingError("Cannot obtain recording permission")
             }
         }
     }
@@ -193,7 +193,7 @@ class VoiceCallCoordinator(
             startSilenceDetection()
         } catch (e: Exception) {
             Log.e(TAG, "录音开始失败: ${e.message}", e)
-            viewModel.onRecordingError("录音失败: ${e.message}")
+            viewModel.onRecordingError("Recording failed: ${e.message}")
         }
     }
     
@@ -227,7 +227,7 @@ class VoiceCallCoordinator(
             }
         } catch (e: Exception) {
             Log.e(TAG, "停止录音失败: ${e.message}")
-            viewModel.onRecordingError("录音失败，请重试")
+            viewModel.onRecordingError("Recording failed, please try again")
             
             // 只有在用户没有主动静音时才自动开始新的录音
             if (!_isUserInitiatedMute) {
@@ -307,8 +307,8 @@ class VoiceCallCoordinator(
                     }
                 },
                 onFailure = { error ->
-                    Log.e(TAG, "语音转文字失败: ${error.message}")
-                    viewModel.onRecordingError("语音识别失败，请重试")
+                    Log.e(TAG, "Speech-to-text failed: ${error.message}")
+                    viewModel.onRecordingError("Voice recognition failed, please try again")
                     onStartRecording()
                 }
             )
@@ -362,7 +362,7 @@ class VoiceCallCoordinator(
             viewModel.toggleMute(false)
             startRecording()
         } else {
-            viewModel.onRecordingError("需要录音权限才能进行语音通话")
+            viewModel.onRecordingError("Recording permission is required for voice calls")
         }
     }
     

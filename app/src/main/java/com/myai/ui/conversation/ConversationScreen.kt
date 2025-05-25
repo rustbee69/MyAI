@@ -85,7 +85,7 @@ fun ConversationScreen(
                 
                 ConversationUiEvent.RECORDING_ERROR -> {
                     // 在这里处理录音错误
-                    Toast.makeText(context, uiState.error ?: "录音错误", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, uiState.error ?: "Recording error", Toast.LENGTH_SHORT).show()
                     actions.onEventHandled()
                 }
                 
@@ -106,10 +106,10 @@ fun ConversationScreen(
             actions.onMicPermissionGranted()
             
             // 显示成功提示
-            Toast.makeText(context, "麦克风权限已授予", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Microphone permission granted", Toast.LENGTH_SHORT).show()
         } else {
             // 权限被拒绝，显示提示
-            Toast.makeText(context, "需要麦克风权限才能使用语音输入", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Microphone permission is required for voice input", Toast.LENGTH_SHORT).show()
         }
     }
     
@@ -117,22 +117,22 @@ fun ConversationScreen(
     if (showPermissionDialog) {
         AlertDialog(
             onDismissRequest = { showPermissionDialog = false },
-            title = { Text("需要麦克风权限") },
-            text = { Text("为了使用语音输入功能，我们需要访问您的麦克风。请授予麦克风权限以继续。") },
+            title = { Text("Microphone Permission Required") },
+            text = { Text("To use voice input features, we need access to your microphone. Please grant microphone permission to continue.") },
             confirmButton = {
                 TextButton(
                     onClick = {
                         permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                     }
                 ) {
-                    Text("授予权限")
+                    Text("Grant Permission")
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { showPermissionDialog = false }
                 ) {
-                    Text("取消")
+                    Text("Cancel")
                 }
             }
         )
@@ -231,13 +231,13 @@ fun ErrorScreen(message: String, modifier: Modifier = Modifier, onRetry: (() -> 
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Error,
-                    contentDescription = "错误",
+                    contentDescription = "Error",
                     tint = Color(0xFFE53935),
                     modifier = Modifier.size(48.dp)
                 )
                 
                 Text(
-                    text = "出错了",
+                    text = "Something went wrong",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF333333)
@@ -261,7 +261,7 @@ fun ErrorScreen(message: String, modifier: Modifier = Modifier, onRetry: (() -> 
                         ),
                         shape = RoundedCornerShape(24.dp)
                     ) {
-                        Text("重试", color = Color.White, fontSize = 16.sp)
+                        Text("Retry", color = Color.White, fontSize = 16.sp)
                     }
                 }
             }

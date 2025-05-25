@@ -349,7 +349,7 @@ fun SettingsScreen(
                                 }
                                 .onFailure { error ->
                                     // 处理登出失败
-                                    Log.e("SettingsScreen", "退出登录失败", error)
+                                    Log.e("SettingsScreen", "Logout failed", error)
                                 }
                         } finally {
                             isLoggingOut = false
