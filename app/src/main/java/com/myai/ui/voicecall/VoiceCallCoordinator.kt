@@ -46,6 +46,9 @@ class VoiceCallCoordinator(
     // 静音记录是否由于权限原因
     private var isMutedDueToPermission = false
     
+    // 记录用户是否主动点击静音
+    private var _isUserInitiatedMute = false
+    
     // 记录是否已经请求过权限，用于判断是否是首次请求
     private var _hasAskedForPermission = false
     val hasAskedForPermission: Boolean get() = _hasAskedForPermission
@@ -80,11 +83,32 @@ class VoiceCallCoordinator(
                         Log.d(TAG, "收到错误状态: ${state.message}")
                         Toast.makeText(context, state.message, Toast.LENGTH_SHORT).show()
                     }
+                    is VoiceCallState.AIAnswering -> {
+                        // 检查用户是否主动静音，如果是，确保AIAnswering中的isUserMuted也设置为true
+                        if (_isUserInitiatedMute && !state.isUserMuted) {
+                            Log.d(TAG, "收到AIAnswering状态，但isUserMuted不正确，用户已主动静音，更新状态")
+                            // 更新状态以反映用户的静音选择
+                            viewModel.toggleMute(true, isUserInitiated = true)
+                        }
+                    }
+                    is VoiceCallState.Loading -> {
+                        // 检查用户是否主动静音，如果是，切换回静音状态
+                        if (_isUserInitiatedMute) {
+                            Log.d(TAG, "收到Loading状态，但用户已主动静音，保持静音状态")
+                            // 切换回静音状态
+                            viewModel.toggleMute(true, isUserInitiated = true)
+                        }
+                    }
                     is VoiceCallState.UserSpeaking -> {
                         // 当状态变为UserSpeaking时自动开始录音
-                        Log.d(TAG, "状态变为UserSpeaking，准备开始录音")
-                        if (!isMutedDueToPermission && hasRecordPermission(context)) {
-                            // 如果有权限且不是因为权限问题静音，则自动开始录音
+                        Log.d(TAG, "状态变为UserSpeaking，判断是否开始录音: isUserInitiatedMute=$_isUserInitiatedMute, isMutedDueToPermission=$isMutedDueToPermission")
+                        
+                        if (_isUserInitiatedMute) {
+                            // 用户主动静音，保持静音状态
+                            Log.d(TAG, "用户主动静音，保持静音状态")
+                            viewModel.toggleMute(true)
+                        } else if (!isMutedDueToPermission && hasRecordPermission(context)) {
+                            // 如果有权限且不是因为权限问题静音，且不是用户主动静音，则自动开始录音
                             startRecording()
                         }
                     }
@@ -329,7 +353,7 @@ class VoiceCallCoordinator(
      * 切换静音状态
      */
     fun toggleMute() {
-        Log.d(TAG, "切换静音状态，当前状态isMutedDueToPermission = $isMutedDueToPermission")
+        Log.d(TAG, "切换静音状态，当前状态isMutedDueToPermission = $isMutedDueToPermission, isUserInitiatedMute = $_isUserInitiatedMute")
         if (isMutedDueToPermission) {
             // 如果当前是因为权限导致的静音，需要显示权限对话框
             checkRecordPermissionAndTriggerDialog()
@@ -338,10 +362,13 @@ class VoiceCallCoordinator(
             val currentState = viewModel.getCurrentState()
             if (currentState is VoiceCallState.Muted) {
                 // 当前是静音，需要取消静音，检查权限
+                _isUserInitiatedMute = false  // 用户点击取消静音
                 checkRecordPermissionAndStart()
             } else {
-                // 当前非静音，切换为静音
-                viewModel.toggleMute(true) 
+                // 当前非静音，用户主动切换为静音
+                Log.d(TAG, "用户主动点击静音")
+                _isUserInitiatedMute = true  // 记录用户主动静音
+                viewModel.toggleMute(true, isUserInitiated = true) 
                 stopRecording()
             }
         }
@@ -381,11 +408,13 @@ class VoiceCallCoordinator(
     /**
      * 安全设置静音状态
      * 只设置静音状态，不做其他可能导致导航的操作
+     * 主要用于用户点击权限对话框的"取消"按钮时
      */
     fun setMutedState() {
         Log.d(TAG, "安全设置静音状态")
         viewModel.toggleMute(true) // 强制设置为静音状态
         isMutedDueToPermission = true
+        _isUserInitiatedMute = true  // 这里也设置为用户主动静音，因为用户点击了取消按钮
         // 不进行其他可能触发导航的操作
     }
     

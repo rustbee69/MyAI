@@ -19,8 +19,10 @@ sealed class VoiceCallState {
     
     /**
      * AI回答状态 - AI正在说话
+     * @param text AI回答的文本
+     * @param isUserMuted 用户是否主动静音（保存用户的意图）
      */
-    data class AIAnswering(val text: String) : VoiceCallState()
+    data class AIAnswering(val text: String, val isUserMuted: Boolean = false) : VoiceCallState()
     
     /**
      * 加载状态 - 处理语音转文字或文字转语音过程中

@@ -226,8 +226,12 @@ class VoiceCallViewModel(
                                 event.content?.let { content ->
                                     assistantContent.append(content)
                                     // 更新UI状态显示正在接收的内容
-                                    _callState.value =
-                                        VoiceCallState.AIAnswering(assistantContent.toString())
+                                    // 保留用户的静音状态
+                                    val userMuted = _callState.value is VoiceCallState.Muted
+                                    _callState.value = VoiceCallState.AIAnswering(
+                                        text = assistantContent.toString(),
+                                        isUserMuted = userMuted
+                                    )
                                 }
                             }
                             
@@ -236,7 +240,16 @@ class VoiceCallViewModel(
                                 val finalContent = event.content ?: assistantContent.toString()
                                 
                                 // 更新最终消息内容
-                                _callState.value = VoiceCallState.AIAnswering(finalContent)
+                                // 保留用户的静音状态
+                                val userMuted = if (_callState.value is VoiceCallState.AIAnswering) {
+                                    (_callState.value as VoiceCallState.AIAnswering).isUserMuted
+                                } else {
+                                    _callState.value is VoiceCallState.Muted
+                                }
+                                _callState.value = VoiceCallState.AIAnswering(
+                                    text = finalContent,
+                                    isUserMuted = userMuted
+                                )
                                 
                                 // 文字转语音并播放
                                 playAIResponse(finalContent)
@@ -310,9 +323,23 @@ class VoiceCallViewModel(
             },
             onComplete = {
                 Log.d(TAG, "AI回复播放完成")
-                // 回到用户说话状态
-                _callState.value = VoiceCallState.UserSpeaking
-                onUserSpeaking()
+                
+                // 检查当前状态是否是AIAnswering且用户主动静音
+                val isUserMuted = if (_callState.value is VoiceCallState.AIAnswering) {
+                    (_callState.value as VoiceCallState.AIAnswering).isUserMuted
+                } else {
+                    false
+                }
+                
+                if (isUserMuted) {
+                    // 如果用户主动静音，保持静音状态
+                    Log.d(TAG, "用户主动静音，AI回答后保持静音状态")
+                    _callState.value = VoiceCallState.Muted
+                } else {
+                    // 用户未静音，回到用户说话状态
+                    _callState.value = VoiceCallState.UserSpeaking
+                    onUserSpeaking()
+                }
             },
             onError = { error ->
                 Log.e(TAG, "播放AI回复失败: $error")
@@ -325,11 +352,19 @@ class VoiceCallViewModel(
     /**
      * 切换静音状态
      * @param forceMute 可选参数，如果提供，则强制设置为指定的静音状态：true=静音，false=非静音
+     * @param isUserInitiated 是否是用户主动静音，默认为false
      */
-    fun toggleMute(forceMute: Boolean? = null) {
-        // 如果在AI回答中且不是强制设置，则忽略
-        if (_callState.value is VoiceCallState.AIAnswering && forceMute == null) {
-            return // AI回答时不允许手动切换静音
+    fun toggleMute(forceMute: Boolean? = null, isUserInitiated: Boolean = false) {
+        // 如果在AI回答中且不是强制设置，则特殊处理
+        if (_callState.value is VoiceCallState.AIAnswering) {
+            if (forceMute == null && !isUserInitiated) {
+                return // AI回答时不允许非用户主动切换静音
+            }
+            // 用户在AI回答时点击静音按钮，更新isUserMuted状态
+            val aiState = _callState.value as VoiceCallState.AIAnswering
+            val newMuteState = forceMute ?: !aiState.isUserMuted
+            _callState.value = VoiceCallState.AIAnswering(aiState.text, isUserMuted = newMuteState)
+            return
         }
         
         when {

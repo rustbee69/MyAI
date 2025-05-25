@@ -441,13 +441,41 @@ fun CallControls(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 静音按钮
-        val isMuted = callState is VoiceCallState.Muted
+        // 记录前一个状态的静音状态以便在转换时保持一致性
+        // 使用remember保存用户的静音选择
+        val userMuteChoice = remember { mutableStateOf(false) }
         
-        // 检查是否有权限错误 - 注意这里的逻辑应该是检查是否有权限相关的错误
+        // 静音按钮状态
+        val isMuted = when (callState) {
+            // 明确的静音状态
+            is VoiceCallState.Muted -> {
+                // 在转到静音状态时记录用户选择
+                userMuteChoice.value = true
+                true
+            }
+            // AI回答时，使用状态中保存的用户静音意图
+            is VoiceCallState.AIAnswering -> {
+                // 在AIAnswering状态中已经有isUserMuted字段
+                userMuteChoice.value = callState.isUserMuted
+                callState.isUserMuted
+            }
+            // 加载状态时保持与前一个状态相同的静音样式
+            is VoiceCallState.Loading -> {
+                // 保持用户先前的静音选择
+                userMuteChoice.value
+            }
+            // 其他状态下重置用户选择
+            else -> {
+                userMuteChoice.value = false
+                false
+            }
+        }
+        
+        // 检查是否有权限错误
         val permissionError = when {
-            callState is VoiceCallState.Error && 
-            callState.message.contains("permission", ignoreCase = true) -> true
+            callState is VoiceCallState.Error &&
+                    callState.message.contains("permission", ignoreCase = true) -> true
+            
             else -> false
         }
         
@@ -455,9 +483,10 @@ fun CallControls(
         MuteButton(
             isMuted = isMuted,
             onClick = onMuteToggle,
-            enabled = callState !is VoiceCallState.AIAnswering && 
-                     callState !is VoiceCallState.Loading && 
-                     !permissionError, // 权限被拒绝时禁用按钮
+            // 当AI回答或加载时按钮仍然禁用，但保留用户选择的视觉样式
+            enabled = callState !is VoiceCallState.AIAnswering &&
+                    callState !is VoiceCallState.Loading &&
+                    !permissionError, // 权限被拒绝时禁用按钮
             isRecording = callState is VoiceCallState.UserSpeaking
         )
         
@@ -481,11 +510,14 @@ fun MuteButton(
             .size(64.dp)
             .clip(CircleShape)
             .background(
-                if (enabled) {
-                    if (isMuted) MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
-                    else MaterialTheme.colorScheme.primaryContainer
+                color = if (isMuted) {
+                    MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
                 } else {
-                    Color.Gray.copy(alpha = 0.3f)
+                    if (enabled) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        Color.Gray.copy(alpha = 0.3f)
+                    }
                 }
             )
             .clickable(enabled = enabled) { onClick() },
