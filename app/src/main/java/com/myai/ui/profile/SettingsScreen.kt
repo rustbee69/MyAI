@@ -104,7 +104,9 @@ fun SettingsScreen(
     
     Column(
         modifier = Modifier
-            .padding(all = 16.dp)
+            .fillMaxSize()
+            .background(Color(0xFFF7F7FA))
+            .padding(horizontal = 16.dp)
             .verticalScroll(scrollState)
     ) {
         // 标题栏
@@ -112,7 +114,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 12.dp)
-                .height(40.dp), 
+                .height(40.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -144,10 +146,11 @@ fun SettingsScreen(
         // 用户信息卡片
         Row(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxWidth().height(44.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .background(Color.White)
                 .clickable(onClick = onEditProfileClick)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 用户头像
@@ -208,6 +211,7 @@ fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
                 .background(Color.White)
         ) {
             // 知识库开关
@@ -248,6 +252,7 @@ fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
                 .background(Color.White)
         ) {
             // 用户协议
@@ -272,6 +277,7 @@ fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
                 .background(Color.White)
         ) {
             // 联系我们
@@ -313,19 +319,17 @@ fun SettingsScreen(
         // 退出登录按钮
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(Color.White)
-                .padding(vertical = 16.dp),
+                .fillMaxWidth().height(44.dp)
+                .clickable { showLogoutConfirmation = true }
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = "Log out",
                 color = Color.Red,
-                fontSize = 16.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Normal,
-                modifier = Modifier
-                    .clickable { showLogoutConfirmation = true }
-                    .padding(vertical = 8.dp, horizontal = 16.dp)
             )
         }
         
