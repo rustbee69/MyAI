@@ -11,11 +11,14 @@ import com.myai.data.model.LogoutResponse
 import com.myai.data.model.User
 import com.myai.data.repository.AuthRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -41,24 +44,39 @@ class UserManagerImpl(
     
     init {
         // 在初始化时尝试从本地读取用户数据
-        buildUserFromPreferences()
+        initUserFromPreferences()
     }
     
     /**
-     * 从本地偏好设置构建用户数据对象
-     * 在初始化时调用，将本地缓存的用户数据加载到内存中
+     * 启动时从本地偏好设置初始化用户数据对象
+     * 在初始化时调用，启动协程从 DataStore 读取数据
      */
-    private fun buildUserFromPreferences() {
+    private fun initUserFromPreferences() {
+        GlobalScope.launch {
+            try {
+                buildUserFromPreferences()
+            } catch (e: Exception) {
+                Log.e(TAG, "从本地偏好设置加载用户数据失败", e)
+            }
+        }
+    }
+    
+    /**
+     * 从本地DataStore中读取用户数据并构建用户对象
+     */
+    private suspend fun buildUserFromPreferences() {
         try {
-            val username = UserPreferences.getUsername(context)
-            val isVip = UserPreferences.getVipStatus(context)
-            val avatarUrl = UserPreferences.getAvatarUrl(context)
+            // 使用流式数据从 DataStore 读取值
+            val username = UserPreferences.getUsernameFlow(context).first()
+            val isVip = UserPreferences.getVipStatusFlow(context).first()
+            val avatarUrl = UserPreferences.getAvatarUrlFlow(context).first()
+            val email = UserPreferences.getEmailFlow(context).first() ?: ""
             
-            // 使用适当的默认值创建用户对象
+            // 使用从 DataStore 获取的值创建用户对象
             val user = User(
                 id = "",  // 我们无法从本地存储中获取ID，但这通常不是问题
                 name = username,
-                email = "",  // 类似地，我们没有存储邮箱
+                email = email,  // 从 DataStore 获取邮箱
                 nickname = null, // 没有存储昵称，使用默认值
                 avatar = avatarUrl,
                 isVip = isVip,
@@ -67,9 +85,9 @@ class UserManagerImpl(
             
             // 更新用户数据流
             _userData.value = user
-            Log.d(TAG, "从本地偏好设置加载用户数据成功: 用户名=$username, 头像=$avatarUrl")
+            Log.d(TAG, "从 DataStore 加载用户数据成功: 用户名=$username, 头像=$avatarUrl, VIP=$isVip, 邮箱=$email")
         } catch (e: Exception) {
-            Log.e(TAG, "从本地偏好设置加载用户数据失败", e)
+            Log.e(TAG, "从 DataStore 加载用户数据失败", e)
         }
     }
     
@@ -94,6 +112,10 @@ class UserManagerImpl(
                 UserPreferences.saveAvatarUrl(context, avatarUrl)
                 Log.d(TAG, "保存头像URL: $avatarUrl")
             }
+            
+            // 保存邮箱
+                UserPreferences.saveEmail(context, it.email)
+                Log.d(TAG, "保存邮箱: $it.email")
             
             // 更新内存中的用户数据流
             _userData.value = it

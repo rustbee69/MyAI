@@ -15,12 +15,18 @@ object UserPreferences {
     private val KEY_USERNAME = stringPreferencesKey("username")
     private val KEY_IS_VIP = booleanPreferencesKey("is_vip")
     private val KEY_AVATAR_URL = stringPreferencesKey("avatar_url")
+    private val KEY_EMAIL = stringPreferencesKey("email")
     
     // Save username
     suspend fun saveUsername(context: Context, username: String) {
+        // 保存到DataStore
         context.dataStore.edit { prefs ->
             prefs[KEY_USERNAME] = username
         }
+        
+        // 同时保存到SharedPreferences
+        val sharedPrefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
+        sharedPrefs.edit().putString(KEY_USERNAME.name, username).apply()
     }
     
     // Get username flow
@@ -29,16 +35,22 @@ object UserPreferences {
             prefs[KEY_USERNAME] ?: "User"
         }
         
-    // 获取名称(同步方法，使用默认值)
+    // 获取名称(同步方法)
     fun getUsername(context: Context): String {
-        return "User"  // 因为我们不能同步读取DataStore，所以返回默认值
+        val prefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_USERNAME.name, "User") ?: "User"
     }
     
     // Save VIP status
     suspend fun saveVipStatus(context: Context, isVip: Boolean) {
+        // 保存到DataStore
         context.dataStore.edit { prefs ->
             prefs[KEY_IS_VIP] = isVip
         }
+        
+        // 同时保存到SharedPreferences
+        val sharedPrefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
+        sharedPrefs.edit().putBoolean(KEY_IS_VIP.name, isVip).apply()
     }
     
     // Get VIP status flow
@@ -47,16 +59,22 @@ object UserPreferences {
             prefs[KEY_IS_VIP] ?: false
         }
     
-    // 获取VIP状态(同步方法，使用默认值)
+    // 获取VIP状态(同步方法)
     fun getVipStatus(context: Context): Boolean {
-        return false  // 默认非贵宾状态
+        val prefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_IS_VIP.name, false)
     }
         
     // Save avatar URL
     suspend fun saveAvatarUrl(context: Context, avatarUrl: String) {
+        // 保存到DataStore
         context.dataStore.edit { prefs ->
             prefs[KEY_AVATAR_URL] = avatarUrl
         }
+        
+        // 同时保存到SharedPreferences
+        val sharedPrefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
+        sharedPrefs.edit().putString(KEY_AVATAR_URL.name, avatarUrl).apply()
     }
     
     // Get avatar URL flow
@@ -65,17 +83,32 @@ object UserPreferences {
             prefs[KEY_AVATAR_URL]
         }
     
-    // 获取头像URL(同步方法，使用默认值)
+    // 获取头像URL(同步方法)
     fun getAvatarUrl(context: Context): String? {
-        return null  // 默认无头像
+        val prefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_AVATAR_URL.name, null)
     }
     
+    // 保存邮箱
+    suspend fun saveEmail(context: Context, email: String) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_EMAIL] = email
+        }
+    }
+    
+    // 获取邮箱Flow
+    fun getEmailFlow(context: Context): Flow<String?> =
+        context.dataStore.data.map { prefs ->
+            prefs[KEY_EMAIL]
+        }
+        
     // 清除所有用户数据
     suspend fun clearUserData(context: Context) {
         context.dataStore.edit { prefs ->
             prefs.remove(KEY_USERNAME)
             prefs.remove(KEY_IS_VIP)
             prefs.remove(KEY_AVATAR_URL)
+            prefs.remove(KEY_EMAIL)
         }
     }
         

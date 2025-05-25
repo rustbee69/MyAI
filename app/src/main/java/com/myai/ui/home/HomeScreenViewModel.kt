@@ -10,7 +10,6 @@ import com.myai.data.user.IUserManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -26,7 +25,7 @@ data class HomeUiState(
     val vipExpiryDate: Long? = null,
     val isLogoutSuccess: Boolean = false,
     val isProfileLoading: Boolean = false,
-    val showProfileSheet: Boolean = false,
+    val showBottomSheet: Boolean = false,
     val isBluetoothConnected: Boolean = false,
     val showAlternateMessage: Boolean = false,
     val bluetoothBatteryLevel: Int? = null,
@@ -189,14 +188,14 @@ class HomeScreenViewModel(
      * 显示用户资料底部表单
      */
     fun showProfileSheet() {
-        _uiState.update { it.copy(showProfileSheet = true) }
+        _uiState.update { it.copy(showBottomSheet = true) }
     }
     
     /**
      * 隐藏用户资料底部表单
      */
     fun hideProfileSheet() {
-        _uiState.update { it.copy(showProfileSheet = false) }
+        _uiState.update { it.copy(showBottomSheet = false) }
     }
     
     /**

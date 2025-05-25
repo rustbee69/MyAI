@@ -58,6 +58,7 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.myai.R
 import com.myai.data.model.Conversation
 import com.myai.ui.components.GreetingMessage
+import com.myai.ui.profile.SettingBottomSheet
 import com.myaiapp.ui.components.ConversationTopBar
 import kotlinx.coroutines.delay
 
@@ -87,15 +88,10 @@ fun HomeScreen(
     }
     
     // 用户资料底部表单
-    if (uiState.showProfileSheet) {
-        UserProfileBottomSheet(
-            username = uiState.username,
-            isVip = uiState.isVip,
-            avatarUrl = uiState.avatarUrl,
-            isLoading = uiState.isProfileLoading,
-            onDismiss = onHideProfileSheet,
-            onLogout = onLogoutClick,
-            onEditProfile = onEditProfile,
+    if (uiState.showBottomSheet) {
+        SettingBottomSheet(
+            isVisible = true,
+            onDismiss = onHideProfileSheet
         )
     }
     

@@ -20,6 +20,7 @@ import com.myai.ui.knowledge.screens.AddTextViewModel
 import com.myai.ui.user.UserProfileViewModel
 import com.myai.ui.voicecall.VoiceCallViewModel
 import com.myai.ui.profile.EditProfileViewModel
+import com.myai.ui.profile.SettingsViewModel
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
@@ -63,4 +64,5 @@ val appModule = module {
     
     // 个人资料相关 ViewModel
     viewModel { EditProfileViewModel(get()) } // 注入 IUserManager
+    viewModel { SettingsViewModel(get()) } // 注入 IUserManager
 }
