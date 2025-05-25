@@ -1,5 +1,6 @@
 package com.myai.ui.home
 
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -30,6 +31,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,11 +49,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
-import android.util.Log
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import com.airbnb.lottie.RenderMode
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
@@ -75,6 +75,7 @@ fun HomeScreen(
     onNewConversationClick: () -> Unit,
     onHardwareSettingsClick: () -> Unit,
     onLogoutClick: () -> Unit,
+    onEditProfile: () -> Unit,
     onShowProfileSheet: () -> Unit,
     onHideProfileSheet: () -> Unit,
     onOpenDrawer: () -> Unit,
@@ -93,7 +94,8 @@ fun HomeScreen(
             avatarUrl = uiState.avatarUrl,
             isLoading = uiState.isProfileLoading,
             onDismiss = onHideProfileSheet,
-            onLogout = onLogoutClick
+            onLogout = onLogoutClick,
+            onEditProfile = onEditProfile,
         )
     }
     
@@ -148,7 +150,9 @@ fun HomeScreen(
             LaunchedEffect(Unit) {
                 while (true) {
                     delay(5000) // 等待5秒
-                    if ( latestGreetings.value.isNotEmpty()) {  displayGreetingsCount++ }
+                    if (latestGreetings.value.isNotEmpty()) {
+                        displayGreetingsCount++
+                    }
                 }
             }
             
@@ -204,12 +208,13 @@ fun HomeScreen(
                         )
                         
                         
-                        Box(modifier = Modifier
-                            .size(240.dp)
-                            .constrainAs(background) {
-                                top.linkTo(title.bottom, margin = 32.dp)
-                                centerHorizontallyTo(parent)
-                            }
+                        Box(
+                            modifier = Modifier
+                                .size(240.dp)
+                                .constrainAs(background) {
+                                    top.linkTo(title.bottom, margin = 32.dp)
+                                    centerHorizontallyTo(parent)
+                                }
                         ) {
                             // AI动画
                             LottieAnimation(
@@ -227,7 +232,10 @@ fun HomeScreen(
                                 val safeIndex = positionIndex.coerceIn(0, greetings.size - 1)
                                 val textToShow = greetings[safeIndex]
                                 
-                                Log.d("HomeScreen", "Displaying greeting: $textToShow and angle = $angle (index=$safeIndex, total=${greetings.size})")
+                                Log.d(
+                                    "HomeScreen",
+                                    "Displaying greeting: $textToShow and angle = $angle (index=$safeIndex, total=${greetings.size})"
+                                )
                                 GreetingMessage(
                                     text = textToShow,
                                     angle = angle,
@@ -413,6 +421,7 @@ fun HomeScreenPreview() {
             onNewConversationClick = {},
             onHardwareSettingsClick = {},
             onLogoutClick = {},
+            onEditProfile = {},
             onShowProfileSheet = {},
             onHideProfileSheet = {},
             onOpenDrawer = {},

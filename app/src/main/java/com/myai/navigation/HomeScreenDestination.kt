@@ -29,7 +29,7 @@ class HomeScreenDestination : Screen {
         
         // 页面初始化时加载数据
         LaunchedEffect(Unit) {
-            homeViewModel.refreshUserProfile(context)
+            homeViewModel.refreshUserProfile()
             homeViewModel.getConversations()
         }
         
@@ -50,7 +50,7 @@ class HomeScreenDestination : Screen {
         
         // 监听抽屉状态变化
         LaunchedEffect(drawerState.isOpen) {
-            homeViewModel.onDrawerStateChanged(drawerState.isOpen)
+            homeViewModel.onDrawerStateChanged(drawerState.isOpen, context)
         }
         
         HomeScreen(
@@ -87,6 +87,13 @@ class HomeScreenDestination : Screen {
                 }
             },
             onLogoutClick = { homeViewModel.logout(context) },
+            onEditProfile = {
+                coroutineScope.launch {
+                    drawerState.close()
+                }
+                homeViewModel.hideProfileSheet()
+                navigator.push(EditProfileDestination())
+            },
             onShowProfileSheet = { homeViewModel.showProfileSheet() },
             onHideProfileSheet = { homeViewModel.hideProfileSheet() },
             onOpenDrawer = { coroutineScope.launch { drawerState.open() } },

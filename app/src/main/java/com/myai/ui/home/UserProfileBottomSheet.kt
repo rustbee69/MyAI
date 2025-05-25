@@ -75,6 +75,7 @@ fun UserProfileBottomSheet(
     avatarUrl: String? = null,
     onDismiss: () -> Unit,
     onLogout: () -> Unit,
+    onEditProfile: () -> Unit, // 添加编辑个人资料的回调
     isLoading: Boolean = false,
     sheetState: SheetState = rememberModalBottomSheetState()
 ) {
@@ -163,7 +164,11 @@ fun UserProfileBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .clickable { /* 编辑个人资料 */ },
+                    .clickable { 
+                        // 关闭当前底部表单并跳转到编辑个人资料页面
+                        onDismiss()
+                        onEditProfile() 
+                    },
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = Color(0xFFF9F9F9)
@@ -662,6 +667,7 @@ fun UserProfileBottomSheetPreview() {
         avatarUrl = "https://randomuser.me/api/portraits/men/32.jpg", // Example avatar URL for preview
         onDismiss = {},
         onLogout = {},
+        onEditProfile = {}, // 新增编辑个人资料回调
         isLoading = false
     )
 }
@@ -674,6 +680,7 @@ fun UserProfileBottomSheetNonVipPreview() {
         username = "kenui",
         isVip = false,
         avatarUrl = null, // No avatar for non-VIP preview
+        onEditProfile = {}, // 新增编辑个人资料回调
         onDismiss = {},
         onLogout = {},
         isLoading = false

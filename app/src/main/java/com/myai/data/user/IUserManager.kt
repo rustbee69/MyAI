@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * 用户管理接口，定义用户数据与令牌的操作
+ * 采用观察者模式，作为用户数据的单一数据源
  */
 interface IUserManager {
     /**
@@ -27,6 +28,12 @@ interface IUserManager {
     fun getTokenFlow(): Flow<String?>
     
     /**
+     * 获取用户数据流
+     * @return Flow<User?> 用户数据流
+     */
+    fun getUserFlow(): Flow<User?>
+    
+    /**
      * 保存令牌和用户数据
      * @param token JWT令牌
      * @param user 用户对象
@@ -40,6 +47,20 @@ interface IUserManager {
     suspend fun fetchUserProfile(): Result<User>
     
     /**
+     * 更新用户昵称
+     * @param nickname 新的昵称
+     * @return Result<User> 更新后的用户信息
+     */
+    suspend fun updateNickname(nickname: String): Result<User>
+    
+    /**
+     * 更新用户头像
+     * @param avatarBase64 Base64编码的头像图片数据
+     * @return Result<User> 更新后的用户信息
+     */
+    suspend fun updateAvatar(avatarBase64: String): Result<User>
+    
+    /**
      * 退出登录
      * 调用退出登录接口并清除本地用户数据
      * @return Result<LogoutResponse> 退出登录结果
@@ -50,4 +71,10 @@ interface IUserManager {
      * 清除本地用户数据和令牌
      */
     suspend fun clearLocalUserData()
+    
+    /**
+     * 删除账号
+     * @return Result<Unit> 删除结果
+     */
+    suspend fun deleteAccount(): Result<Unit>
 }

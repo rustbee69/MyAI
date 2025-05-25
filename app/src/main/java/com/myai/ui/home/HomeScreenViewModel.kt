@@ -4,10 +4,9 @@ import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.myai.data.datastore.UserPreferences
 import com.myai.data.model.Conversation
 import com.myai.data.repository.ConversationRepository
-import com.myai.ui.user.UserProfileViewModel
+import com.myai.data.user.IUserManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,7 +41,7 @@ data class HomeUiState(
  */
 class HomeScreenViewModel(
     private val conversationRepository: ConversationRepository,
-    private val userProfileViewModel: UserProfileViewModel
+    private val userManager: IUserManager
 ) : ViewModel() {
     
     private val TAG = "HomeScreenViewModel"
@@ -56,84 +55,33 @@ class HomeScreenViewModel(
     private val _bluetoothBatteryLevel = MutableStateFlow<Int?>(null)
     private val _showAlternateMessage = MutableStateFlow(false)
     
-    // 其他ViewModel的状态观察
+    // 初始化
     init {
-        // 监听用户资料加载状态
+        // 监听用户数据变化，直接从UserManager获取
         viewModelScope.launch {
-            userProfileViewModel.isLoading.collect { isLoading ->
-                _uiState.update { it.copy(isProfileLoading = isLoading) }
-            }
-        }
-        
-        // 监听登出状态
-        viewModelScope.launch {
-            userProfileViewModel.logoutSuccess.collect { success ->
-                _uiState.update { it.copy(isLogoutSuccess = success) }
+            userManager.getUserFlow().collect { user ->
+                user?.let { userData ->
+                    _uiState.update { 
+                        it.copy(
+                            username = userData.name ?: it.username,
+                            isVip = userData.isVip,
+                            avatarUrl = userData.avatar ?: it.avatarUrl,
+                            vipExpiryDate = userData.vipExpiryDate,
+                            // 当用户信息更新时，我们不视为登出成功
+                            isLogoutSuccess = false
+                        )
+                    }
+                    Log.d(TAG, "从UserManager更新了用户数据: 用户名=${userData.name}, 头像=${userData.avatar}")
+                } ?: run {
+                    // 如果user为null，可能是已经登出
+                    _uiState.update { it.copy(isLogoutSuccess = true) }
+                    Log.d(TAG, "用户数据为空，可能已登出")
+                }
             }
         }
         
         // 加载问候语
         loadGreetings()
-    }
-    
-    // ViewModel 初始化时尝试从 Android 上下文获取数据
-    init {
-        // 如果使用 Koin 初始化时没有上下文，这将在第一次调用 refreshUserProfile 时加载
-        // 留空不做初始化，避免在无上下文时引发异常
-    }
-    
-    /**
-     * 从 UserPreferences 获取用户数据并更新到状态流
-     * 使用 first() 只获取每个 Flow 的第一个值
-     */
-    private fun updateUserDataFromPreferences(context: Context) {
-        viewModelScope.launch {
-            try {
-                // 获取当前状态的副本
-                val currentState = _uiState.value
-                var updatedState = currentState
-                
-                // 使用 try-catch 分别处理每个属性，确保一个属性的失败不影响其他属性
-                try {
-                    val username = UserPreferences.getUsernameFlow(context).first()
-                    updatedState = updatedState.copy(username = username)
-                    Log.d(TAG, "更新用户名成功: $username")
-                } catch (e: Exception) {
-                    Log.e(TAG, "获取用户名失败", e)
-                }
-                
-                try {
-                    val isVip = UserPreferences.getVipStatusFlow(context).first()
-                    updatedState = updatedState.copy(isVip = isVip)
-                    Log.d(TAG, "更新VIP状态成功: $isVip")
-                } catch (e: Exception) {
-                    Log.e(TAG, "获取VIP状态失败", e)
-                }
-                
-                try {
-                    val avatarUrl = UserPreferences.getAvatarUrlFlow(context).first()
-                    updatedState = updatedState.copy(avatarUrl = avatarUrl)
-                    Log.d(TAG, "更新头像成功: $avatarUrl")
-                } catch (e: Exception) {
-                    Log.e(TAG, "获取头像失败", e)
-                }
-                
-                //try {
-                //    val vipExpiryDate = UserPreferences.getVipExpiryDateFlow(context).first()
-                //    updatedState = updatedState.copy(vipExpiryDate = vipExpiryDate)
-                //    Log.d(TAG, "更新VIP过期时间成功: $vipExpiryDate")
-                //} catch (e: Exception) {
-                //    Log.e(TAG, "获取VIP过期时间失败", e)
-                //}
-                
-                // 更新状态
-                _uiState.value = updatedState
-                
-                Log.d(TAG, "从 UserPreferences 更新用户数据完成")
-            } catch (e: Exception) {
-                Log.e(TAG, "更新用户数据过程中发生异常", e)
-            }
-        }
     }
     
     /**
@@ -166,19 +114,46 @@ class HomeScreenViewModel(
     /**
      * 刷新用户资料
      */
-    fun refreshUserProfile(context: Context) {
-        // 调用 UserProfileViewModel 从服务器获取最新的用户信息
-        userProfileViewModel.fetchUserProfile(context)
-        
-        // 然后从 UserPreferences 更新到本地状态
-        updateUserDataFromPreferences(context)
+    fun refreshUserProfile() {
+        viewModelScope.launch {
+            try {
+                Log.d(TAG, "开始从服务器获取用户信息")
+                _uiState.update { it.copy(isProfileLoading = true) }
+                
+                userManager.fetchUserProfile()
+                    .onSuccess { user ->
+                        Log.d(TAG, "用户信息获取成功: 用户名=${user.name}, 头像=${user.avatar}")
+                    }
+                    .onFailure { error ->
+                        Log.e(TAG, "用户信息获取失败", error)
+                    }
+            } finally {
+                _uiState.update { it.copy(isProfileLoading = false) }
+            }
+        }
     }
     
     /**
      * 执行登出操作
      */
     fun logout(context: Context) {
-        userProfileViewModel.logout(context)
+        viewModelScope.launch {
+            try {
+                _uiState.update { it.copy(isProfileLoading = true) }
+                
+                userManager.logout()
+                    .onSuccess { response ->
+                        Log.d(TAG, "登出成功: ${response.message}")
+                        // userManager会在logout方法中设置userData为null
+                        // 我们已经在监听中处理了这种情况
+                    }
+                    .onFailure { error ->
+                        Log.e(TAG, "登出失败", error)
+                    }
+            } finally {
+                _uiState.update { it.copy(isProfileLoading = false) }
+            }
+        }
     }
     
     /**
@@ -227,11 +202,12 @@ class HomeScreenViewModel(
     /**
      * 切换抽屉状态
      */
-    fun onDrawerStateChanged(isOpen: Boolean) {
+    fun onDrawerStateChanged(isOpen: Boolean, context: Context? = null) {
         if (isOpen) {
             // 当抽屉打开时刷新会话列表和用户资料
             viewModelScope.launch {
                 getConversations()
+                refreshUserProfile()
             }
         }
     }

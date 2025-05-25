@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.myai.data.model.User
 import com.myai.data.user.IUserManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,12 +23,16 @@ class UserProfileViewModel(
     
     private val _logoutSuccess = MutableStateFlow(false)
     val logoutSuccess: StateFlow<Boolean> = _logoutSuccess.asStateFlow()
+    
+    // 用户数据流，可被其他ViewModel观察
+    private val _userData = MutableStateFlow<User?>(null)
+    val userData: StateFlow<User?> = _userData.asStateFlow()
 
     /**
      * 获取用户信息并更新本地存储
      * 在打开侧边抽屉时调用
      */
-    fun fetchUserProfile(context: Context) {
+    fun fetchUserProfile() {
         // 检查令牌是否存在
         viewModelScope.launch {
             val token = userManager.getTokenFlow().firstOrNull()
@@ -42,8 +47,12 @@ class UserProfileViewModel(
             try {
                 val result = userManager.fetchUserProfile()
                 result.onSuccess { user ->
-                    // 用户信息已在 UserManager 中保存
-                    Log.d("UserProfileViewModel", "用户信息获取成功: ${user.name}")
+                    // 更新用户数据流
+                    _userData.value = user
+                    
+                    // 持久化存储用户数据
+                    userManager.persistUserData(user)
+                    Log.d("UserProfileViewModel", "用户信息获取成功: ${user.name}, 头像: ${user.avatar}")
                 }.onFailure { exception ->
                     _error.value = exception.message ?: "获取用户信息失败"
                     Log.e("UserProfileViewModel", "获取用户信息失败", exception)

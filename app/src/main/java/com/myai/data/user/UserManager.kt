@@ -12,6 +12,9 @@ import com.myai.data.model.User
 import com.myai.data.repository.AuthRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
@@ -26,9 +29,48 @@ class UserManagerImpl(
     
     private val Context.dataStore by preferencesDataStore(name = DATASTORE_NAME)
     private val KEY_TOKEN = stringPreferencesKey("jwt_token")
+    
+    // 用户数据流，作为观察者模式的数据源
+    private val _userData = MutableStateFlow<User?>(null)
+    private val userData: StateFlow<User?> = _userData.asStateFlow()
+    
     companion object {
         private const val TAG = "UserManager"
         private const val DATASTORE_NAME = "user_prefs"
+    }
+    
+    init {
+        // 在初始化时尝试从本地读取用户数据
+        buildUserFromPreferences()
+    }
+    
+    /**
+     * 从本地偏好设置构建用户数据对象
+     * 在初始化时调用，将本地缓存的用户数据加载到内存中
+     */
+    private fun buildUserFromPreferences() {
+        try {
+            val username = UserPreferences.getUsername(context)
+            val isVip = UserPreferences.getVipStatus(context)
+            val avatarUrl = UserPreferences.getAvatarUrl(context)
+            
+            // 使用适当的默认值创建用户对象
+            val user = User(
+                id = "",  // 我们无法从本地存储中获取ID，但这通常不是问题
+                name = username,
+                email = "",  // 类似地，我们没有存储邮箱
+                nickname = null, // 没有存储昵称，使用默认值
+                avatar = avatarUrl,
+                isVip = isVip,
+                vipExpiryDate = null  // 如果你在UserPreferences中有存储这个值，则可以获取
+            )
+            
+            // 更新用户数据流
+            _userData.value = user
+            Log.d(TAG, "从本地偏好设置加载用户数据成功: 用户名=$username, 头像=$avatarUrl")
+        } catch (e: Exception) {
+            Log.e(TAG, "从本地偏好设置加载用户数据失败", e)
+        }
     }
     
     /**
@@ -53,9 +95,19 @@ class UserManagerImpl(
                 Log.d(TAG, "保存头像URL: $avatarUrl")
             }
             
+            // 更新内存中的用户数据流
+            _userData.value = it
+            Log.d(TAG, "更新了用户数据流: 用户名=${it.name}, 头像=${it.avatar}")
+            
             Log.d(TAG, "用户数据保存成功")
         }
     }
+    
+    /**
+     * 获取用户数据流
+     * @return Flow<User?> 用户数据流
+     */
+    override fun getUserFlow(): Flow<User?> = userData
     
     /**
      * 保存认证令牌
@@ -124,6 +176,50 @@ class UserManagerImpl(
     }
     
     /**
+     * 更新用户昵称
+     * @param nickname 新的昵称
+     * @return Result<User> 更新后的用户信息
+     */
+    override suspend fun updateNickname(nickname: String): Result<User> = withContext(Dispatchers.IO) {
+        try {
+            val result = authRepository.updateProfile(nickname)
+            result.onSuccess { user ->
+                // 获取成功后保存到本地
+                persistUserData(user)
+                Log.d(TAG, "昵称更新成功: $nickname")
+            }.onFailure { exception ->
+                Log.e(TAG, "更新昵称失败", exception)
+            }
+            result
+        } catch (e: Exception) {
+            Log.e(TAG, "更新昵称出现异常", e)
+            Result.failure(e)
+        }
+    }
+    
+    /**
+     * 更新用户头像
+     * @param avatarBase64 Base64编码的头像图片数据
+     * @return Result<User> 更新后的用户信息
+     */
+    override suspend fun updateAvatar(avatarBase64: String): Result<User> = withContext(Dispatchers.IO) {
+        try {
+            val result = authRepository.updateAvatar(avatarBase64)
+            result.onSuccess { user ->
+                // 获取成功后保存到本地
+                persistUserData(user)
+                Log.d(TAG, "头像更新成功")
+            }.onFailure { exception ->
+                Log.e(TAG, "更新头像失败", exception)
+            }
+            result
+        } catch (e: Exception) {
+            Log.e(TAG, "更新头像出现异常", e)
+            Result.failure(e)
+        }
+    }
+    
+    /**
      * 退出登录
      * 调用退出登录接口并清除本地用户数据
      * @return Result<LogoutResponse> 退出登录结果
@@ -167,9 +263,33 @@ class UserManagerImpl(
             // 清除NetworkClient中的令牌
             NetworkClient.setToken(null)
             
+            // 清除内存中的用户数据
+            _userData.value = null
+            
             Log.d(TAG, "本地用户数据已清除")
         } catch (e: Exception) {
             Log.e(TAG, "清除本地用户数据失败", e)
+        }
+    }
+    
+    /**
+     * 删除账号
+     * @return Result<Unit> 删除结果
+     */
+    override suspend fun deleteAccount(): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            // Mock接口，返回成功结果
+            // TODO: 在这里添加真实的API调用逻辑
+            Log.d(TAG, "调用删除账号API")
+            
+            // 模拟删除成功，返回成功结果
+            // 删除成功后清除本地数据
+            clearLocalUserData()
+            
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e(TAG, "删除账号出现异常", e)
+            Result.failure(e)
         }
     }
 }

@@ -28,6 +28,11 @@ object UserPreferences {
         context.dataStore.data.map { prefs ->
             prefs[KEY_USERNAME] ?: "User"
         }
+        
+    // 获取名称(同步方法，使用默认值)
+    fun getUsername(context: Context): String {
+        return "User"  // 因为我们不能同步读取DataStore，所以返回默认值
+    }
     
     // Save VIP status
     suspend fun saveVipStatus(context: Context, isVip: Boolean) {
@@ -41,6 +46,11 @@ object UserPreferences {
         context.dataStore.data.map { prefs ->
             prefs[KEY_IS_VIP] ?: false
         }
+    
+    // 获取VIP状态(同步方法，使用默认值)
+    fun getVipStatus(context: Context): Boolean {
+        return false  // 默认非贵宾状态
+    }
         
     // Save avatar URL
     suspend fun saveAvatarUrl(context: Context, avatarUrl: String) {
@@ -54,6 +64,20 @@ object UserPreferences {
         context.dataStore.data.map { prefs ->
             prefs[KEY_AVATAR_URL]
         }
+    
+    // 获取头像URL(同步方法，使用默认值)
+    fun getAvatarUrl(context: Context): String? {
+        return null  // 默认无头像
+    }
+    
+    // 清除所有用户数据
+    suspend fun clearUserData(context: Context) {
+        context.dataStore.edit { prefs ->
+            prefs.remove(KEY_USERNAME)
+            prefs.remove(KEY_IS_VIP)
+            prefs.remove(KEY_AVATAR_URL)
+        }
+    }
         
     // Get VIP remaining days 
     fun getVipRemainingDays(expiryDateStr: String?): Int {
@@ -80,12 +104,5 @@ object UserPreferences {
             username.isNotEmpty()
         }
     
-    // Clear user data
-    suspend fun clearUserData(context: Context) {
-        context.dataStore.edit { prefs ->
-            prefs.remove(KEY_USERNAME)
-            prefs.remove(KEY_IS_VIP)
-            prefs.remove(KEY_AVATAR_URL)
-        }
-    }
+
 }

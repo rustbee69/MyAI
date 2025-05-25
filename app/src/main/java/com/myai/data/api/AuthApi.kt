@@ -27,4 +27,20 @@ interface AuthApi {
     
     @POST("auth/logout")
     suspend fun logout(): Response<LogoutResponse>
+    
+    /**
+     * 更新用户昵称
+     */
+    @POST("protected/user/update-profile")
+    suspend fun updateProfile(
+        @Body request: UpdateProfileRequest
+    ): Response<UpdateProfileResponse>
+    
+    /**
+     * 更新用户头像
+     */
+    @POST("protected/user/update-avatar")
+    suspend fun updateAvatar(
+        @Body request: UpdateAvatarRequest
+    ): Response<UpdateAvatarResponse>
 }

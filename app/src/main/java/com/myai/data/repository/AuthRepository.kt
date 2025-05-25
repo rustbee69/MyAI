@@ -5,6 +5,8 @@ import com.myai.data.model.GoogleAuthRequest
 import com.myai.data.model.LogoutResponse
 import com.myai.data.model.RequestCodeRequest
 import com.myai.data.model.RequestCodeResponse
+import com.myai.data.model.UpdateAvatarRequest
+import com.myai.data.model.UpdateProfileRequest
 import com.myai.data.model.User
 import com.myai.data.model.VerifyLoginRequest
 import com.myai.data.model.VerifyLoginResponse
@@ -79,6 +81,42 @@ class AuthRepository(private val authApi: AuthApi) {
             val response = authApi.logout()
             if (response.isSuccessful && response.body() != null) {
                 Result.success(response.body()!!)
+            } else {
+                Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    
+    /**
+     * 更新用户昵称
+     * @param nickname 新的昵称
+     * @return Result<User> 更新后的用户信息
+     */
+    suspend fun updateProfile(nickname: String): Result<User> = withContext(Dispatchers.IO) {
+        try {
+            val response = authApi.updateProfile(UpdateProfileRequest(nickname))
+            if (response.isSuccessful && response.body() != null) {
+                Result.success(response.body()!!.user)
+            } else {
+                Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    
+    /**
+     * 更新用户头像
+     * @param avatarBase64 Base64编码的头像图片数据
+     * @return Result<User> 更新后的用户信息
+     */
+    suspend fun updateAvatar(avatarBase64: String): Result<User> = withContext(Dispatchers.IO) {
+        try {
+            val response = authApi.updateAvatar(UpdateAvatarRequest(avatarBase64))
+            if (response.isSuccessful && response.body() != null) {
+                Result.success(response.body()!!.user)
             } else {
                 Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
             }

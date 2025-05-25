@@ -19,8 +19,10 @@ data class User(
     val id: String,
     val email: String,
     val name: String? = null,
+    val nickname: String? = null, // 添加nickname字段
     val isVip: Boolean = false,
     val avatar: String? = null,
+    val vipExpiryDate: Long? = null, // 添加VIP过期时间字段
 )
 
 data class VerifyLoginResponse(
@@ -32,5 +34,25 @@ data class VerifyLoginResponse(
 
 data class UserProfileResponse(
     val success: Boolean,
+    val user: User
+)
+
+data class UpdateProfileRequest(
+    val nickname: String
+)
+
+data class UpdateProfileResponse(
+    val success: Boolean,
+    val message: String,
+    val user: User
+)
+
+data class UpdateAvatarRequest(
+    val avatar: String // Base64 encoded image data
+)
+
+data class UpdateAvatarResponse(
+    val success: Boolean,
+    val message: String,
     val user: User
 )
