@@ -107,7 +107,14 @@ fun SettingsScreen(
             .padding(all = 16.dp)
             .verticalScroll(scrollState)
     ) {
-        Row(modifier = Modifier.height(24.dp), verticalAlignment = Alignment.CenterVertically) {
+        // 标题栏
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp)
+                .height(40.dp), 
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Box(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.Center
@@ -132,10 +139,13 @@ fun SettingsScreen(
             }
         }
         
+        Spacer(modifier = Modifier.height(8.dp))
+        
         // 用户信息卡片
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(Color.White)
                 .clickable(onClick = onEditProfileClick)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -190,93 +200,122 @@ fun SettingsScreen(
             )
         }
         
-        // 硬件类别名
+        Spacer(modifier = Modifier.height(8.dp))
+        
+        // 硬件类别名分组
         SectionTitle(text = "Hardware class name")
         
-        // 知识库开关
-        SwitchItem(
-            text = "Start the knowledge base",
-            checked = startKnowledgeBase,
-            onCheckedChange = { startKnowledgeBase = it }
-        )
-        
-        // 历史对话作为知识库
-        SwitchItem(
-            text = "Enable historical conversations as the knowledge base",
-            checked = enableHistoricalConversations,
-            onCheckedChange = { enableHistoricalConversations = it }
-        )
-        
-        // 语言选择
-        NavigationItem(
-            text = "Language",
-            value = "English",
-            onClick = onLanguageClick
-        )
-        
-        // 语音选择
-        NavigationItem(
-            text = "Voice selection",
-            value = "amiable",
-            onClick = onVoiceSelectionClick
-        )
-        
-        // 服务协议
-        SectionTitle(text = "Service agreement")
-        
-        // 用户协议
-        NavigationItem(
-            text = "User agreement",
-            onClick = onUserAgreementClick
-        )
-        
-        // 隐私协议
-        NavigationItem(
-            text = "Privacy agreement",
-            onClick = onPrivacyAgreementClick
-        )
-        
-        // 关于部分
-        SectionTitle(text = "About")
-        
-        // 联系我们
-        NavigationItem(
-            text = "Contact us",
-            onClick = onContactUsClick
-        )
-        
-        // 计费
-        NavigationItem(
-            text = "Billing",
-            onClick = onBillingClick
-        )
-        
-        // 版本更新
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .background(Color.White)
         ) {
-            Text(
-                text = "Version update",
-                fontSize = 16.sp,
-                color = Color(0xFF333333)
+            // 知识库开关
+            SwitchItem(
+                text = "Start the knowledge base",
+                checked = startKnowledgeBase,
+                onCheckedChange = { startKnowledgeBase = it }
             )
             
-            Text(
-                text = version,
-                fontSize = 16.sp,
-                color = Color(0xFF999999)
+            // 历史对话作为知识库
+            SwitchItem(
+                text = "Enable historical conversations as the knowledge base",
+                checked = enableHistoricalConversations,
+                onCheckedChange = { enableHistoricalConversations = it }
+            )
+            
+            // 语言选择
+            NavigationItem(
+                text = "Language",
+                value = "English",
+                onClick = onLanguageClick
+            )
+            
+            // 语音选择
+            NavigationItem(
+                text = "Voice selection",
+                value = "amiable",
+                onClick = onVoiceSelectionClick,
+                showBottomDivider = false
             )
         }
+        
+        Spacer(modifier = Modifier.height(8.dp))
+        
+        // 服务协议分组
+        SectionTitle(text = "Service agreement")
+        
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.White)
+        ) {
+            // 用户协议
+            NavigationItem(
+                text = "User agreement",
+                onClick = onUserAgreementClick
+            )
+            
+            // 隐私协议
+            NavigationItem(
+                text = "Privacy agreement",
+                onClick = onPrivacyAgreementClick,
+                showBottomDivider = false
+            )
+        }
+        
+        Spacer(modifier = Modifier.height(8.dp))
+        
+        // 关于部分分组
+        SectionTitle(text = "About")
+        
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.White)
+        ) {
+            // 联系我们
+            NavigationItem(
+                text = "Contact us",
+                onClick = onContactUsClick
+            )
+            
+            // 计费
+            NavigationItem(
+                text = "Billing",
+                onClick = onBillingClick
+            )
+            
+            // 版本更新
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Version update",
+                    fontSize = 16.sp,
+                    color = Color(0xFF333333)
+                )
+                
+                Text(
+                    text = version,
+                    fontSize = 16.sp,
+                    color = Color(0xFF999999)
+                )
+            }
+        }
+        
+        Spacer(modifier = Modifier.height(16.dp))
         
         // 退出登录按钮
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 24.dp),
+                .background(Color.White)
+                .padding(vertical = 16.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -455,7 +494,7 @@ private fun SectionTitle(text: String) {
         text = text,
         fontSize = 14.sp,
         color = Color(0xFF999999),
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
     )
 }
 
@@ -468,29 +507,40 @@ private fun SwitchItem(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text = text,
-            fontSize = 16.sp,
-            color = Color(0xFF333333),
-            modifier = Modifier.weight(1f)
-        )
-        
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = Color(0xFF4A4A89),
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFFDDDDDD)
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = text,
+                fontSize = 16.sp,
+                color = Color(0xFF333333),
+                modifier = Modifier.weight(1f)
             )
+            
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = Color(0xFF3D4A8E),
+                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = Color(0xFFCCCCCC)
+                )
+            )
+        }
+        
+        // 添加分隔线
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .padding(horizontal = 16.dp)
+                .background(Color(0xFFEEEEEE))
         )
     }
 }
@@ -502,38 +552,50 @@ private fun SwitchItem(
 private fun NavigationItem(
     text: String,
     value: String? = null,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    showBottomDivider: Boolean = true
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text = text,
-            fontSize = 16.sp,
-            color = Color(0xFF333333),
-            modifier = Modifier.weight(1f)
-        )
-        
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (value != null) {
-                Text(
-                    text = value,
-                    fontSize = 16.sp,
-                    color = Color(0xFF999999)
-                )
-                
-                Spacer(modifier = Modifier.width(4.dp))
-            }
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = text,
+                fontSize = 16.sp,
+                color = Color(0xFF333333)
+            )
             
-            Icon(
-                painter = painterResource(id = R.drawable.ic_chevron_right),
-                contentDescription = "Navigate",
-                tint = Color(0xFFCCCCCC)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (value != null) {
+                    Text(
+                        text = value,
+                        fontSize = 16.sp,
+                        color = Color(0xFF999999),
+                        modifier = Modifier.padding(end = 4.dp)
+                    )
+                }
+                
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = Color(0xFFCCCCCC)
+                )
+            }
+        }
+        
+        // 只有在需要时才显示分隔线
+        if (showBottomDivider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .padding(horizontal = 16.dp)
+                    .background(Color(0xFFEEEEEE))
             )
         }
     }

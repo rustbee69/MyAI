@@ -92,7 +92,7 @@ fun SettingBottomSheet(
                     SettingsScreen(
                         onDismiss = onDismiss,
                         onEditProfileClick = { currentPage = SettingBottomSheetPage.EDIT_PROFILE },
-                        onLogoutClick = { },
+                        onLogoutClick = { /* do nothing*/ },
                         onLanguageClick = { currentPage = SettingBottomSheetPage.EDIT_PROFILE },
                         onVoiceSelectionClick = {
                             currentPage = SettingBottomSheetPage.EDIT_PROFILE
