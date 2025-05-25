@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -20,9 +22,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.myai.data.user.IUserManager
 import com.myai.navigation.WebViewDestination
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
+import org.koin.java.KoinJavaComponent
 
 /**
  * 个人资料底部表单页面类型
@@ -51,10 +55,13 @@ fun SettingBottomSheet(
     // 用户数据更新标记
     var userDataUpdated by rememberSaveable { mutableStateOf(false) }
     
-    // 底部表单状态 - 禁用滑动
+    // 底部表单状态 - 禁用滑动和滑动关闭
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
-        confirmValueChange = { false } // 阻止用户拖动更改状态
+        confirmValueChange = { newValue ->
+            // 只允许完全展开状态，禁止其他状态转换
+            newValue == SheetValue.Expanded
+        }
     )
     val coroutineScope = rememberCoroutineScope()
     
@@ -87,6 +94,9 @@ fun SettingBottomSheet(
         userDataUpdated = true
     }
     
+    // 使用koinViewModel获取UserManager
+    val userManager = KoinJavaComponent.getKoin().get<IUserManager>()
+    
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -104,6 +114,7 @@ fun SettingBottomSheet(
             when (currentPage) {
                 SettingBottomSheetPage.SETTINGS -> {
                     SettingsScreen(
+                        userManager = userManager,
                         onDismiss = onDismiss,
                         onEditProfileClick = { currentPage = SettingBottomSheetPage.EDIT_PROFILE },
                         onLogoutClick = { /* do nothing*/ },
@@ -138,4 +149,16 @@ fun SettingBottomSheet(
             }
         }
     }
+}
+
+/**
+ * SettingBottomSheet的预览函数
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview(showBackground = true)
+@Composable
+fun SettingBottomSheetPreview() {
+    SettingBottomSheet(
+        onDismiss = {}
+    )
 }

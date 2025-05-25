@@ -49,15 +49,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.myai.R
+import com.myai.data.model.LogoutResponse
 import com.myai.data.model.User
 import com.myai.data.user.IUserManager
+import com.myai.data.user.UserManagerImpl
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import org.koin.java.KoinJavaComponent
 
 /**
  * 设置页面
@@ -65,6 +71,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    userManager: IUserManager,
     onDismiss: () -> Unit,
     onEditProfileClick: () -> Unit,
     onLogoutClick: () -> Unit = {},
@@ -95,8 +102,6 @@ fun SettingsScreen(
     }
     val version = remember { "V${packageInfo?.versionName ?: "1.0"}" }
     
-    // 使用koinViewModel获取UserManager
-    val userManager = org.koin.java.KoinJavaComponent.getKoin().get<IUserManager>()
     // 获取用户数据流
     val userDataFlow = userManager.getUserFlow()
     // 将数据流转换为状态
@@ -146,7 +151,8 @@ fun SettingsScreen(
         // 用户信息卡片
         Row(
             modifier = Modifier
-                .fillMaxWidth().height(44.dp)
+                .fillMaxWidth()
+                .height(44.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color.White)
                 .clickable(onClick = onEditProfileClick)
@@ -324,7 +330,8 @@ fun SettingsScreen(
         // 退出登录按钮
         Box(
             modifier = Modifier
-                .fillMaxWidth().height(44.dp)
+                .fillMaxWidth()
+                .height(44.dp)
                 .clickable { showLogoutConfirmation = true }
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color.White),
@@ -502,8 +509,9 @@ private fun SwitchItem(
     Column {
         Row(
             modifier = Modifier
-                .fillMaxWidth().height(44.dp)
-                .padding(horizontal = 16.dp),
+                .fillMaxWidth()
+                .height(44.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -515,7 +523,9 @@ private fun SwitchItem(
             )
             
             Switch(
-                modifier = Modifier.width(32.dp).height(20.dp),
+                modifier = Modifier
+                    .width(32.dp)
+                    .height(20.dp),
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 colors = SwitchDefaults.colors(
@@ -592,4 +602,74 @@ private fun NavigationItem(
             )
         }
     }
+}
+
+
+/**
+ * SettingBottomSheet的预览函数
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Preview(showBackground = true)
+@Composable
+fun SettingScreenPreview() {
+    SettingsScreen(
+        userManager = object : IUserManager{
+            override suspend fun persistUserData(user: User?) {
+            
+            }
+            
+            override suspend fun saveToken(token: String) {
+                TODO("Not yet implemented")
+            }
+            
+            override fun getTokenFlow(): Flow<String?> {
+                return  flowOf("")
+            }
+            
+            override fun getUserFlow(): Flow<User?> {
+                TODO("Not yet implemented")
+            }
+            
+            override suspend fun saveAuthData(
+                token: String,
+                user: User?
+            ) {
+                TODO("Not yet implemented")
+            }
+            
+            override suspend fun fetchUserProfile(): Result<User> {
+                TODO("Not yet implemented")
+            }
+            
+            override suspend fun updateNickname(nickname: String): Result<User> {
+                TODO("Not yet implemented")
+            }
+            
+            override suspend fun updateAvatar(avatarBase64: String): Result<User> {
+                TODO("Not yet implemented")
+            }
+            
+            override suspend fun logout(): Result<LogoutResponse> {
+                TODO("Not yet implemented")
+            }
+            
+            override suspend fun clearLocalUserData() {
+                TODO("Not yet implemented")
+            }
+            
+            override suspend fun deleteAccount(): Result<Unit> {
+                TODO("Not yet implemented")
+            }
+            
+        },
+        onDismiss = {},
+        onEditProfileClick = { },
+        onLogoutClick = { },
+        onLanguageClick = { },
+        onVoiceSelectionClick = { },
+        onUserAgreementClick = { },
+        onPrivacyAgreementClick = { },
+        onContactUsClick = { },
+        onBillingClick = { },
+    )
 }
