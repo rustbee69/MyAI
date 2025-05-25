@@ -71,12 +71,24 @@ class VoiceCallCoordinator(
         viewModel.toggleMute(true)
         isMutedDueToPermission = true
         
-        // 监听错误状态并显示Toast
+        // 监听状态变化
         scope.launch {
             viewModel.callState.collectLatest { state ->
-                if (state is VoiceCallState.Error) {
-                    Log.d(TAG, "收到错误状态: ${state.message}")
-                    Toast.makeText(context, state.message, Toast.LENGTH_SHORT).show()
+                Log.d(TAG, "收到状态变化: $state")
+                when (state) {
+                    is VoiceCallState.Error -> {
+                        Log.d(TAG, "收到错误状态: ${state.message}")
+                        Toast.makeText(context, state.message, Toast.LENGTH_SHORT).show()
+                    }
+                    is VoiceCallState.UserSpeaking -> {
+                        // 当状态变为UserSpeaking时自动开始录音
+                        Log.d(TAG, "状态变为UserSpeaking，准备开始录音")
+                        if (!isMutedDueToPermission && hasRecordPermission(context)) {
+                            // 如果有权限且不是因为权限问题静音，则自动开始录音
+                            startRecording()
+                        }
+                    }
+                    else -> {}
                 }
             }
         }
@@ -375,6 +387,16 @@ class VoiceCallCoordinator(
         viewModel.toggleMute(true) // 强制设置为静音状态
         isMutedDueToPermission = true
         // 不进行其他可能触发导航的操作
+    }
+    
+    /**
+     * 检查录音权限
+     */
+    private fun hasRecordPermission(context: Context): Boolean {
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
     }
     
     /**
