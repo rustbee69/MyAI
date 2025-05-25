@@ -214,13 +214,30 @@ class VoiceCallCoordinator(
                 }
             } else {
                 Log.d(TAG, "音频文件为空或不存在，跳过处理")
-                viewModel.onUserSpeaking()
-                onStartRecording()
+                // 只有在用户没有主动静音时才自动开始新的录音
+                if (!_isUserInitiatedMute) {
+                    Log.d(TAG, "用户没有主动静音，自动开始新的录音")
+                    viewModel.onUserSpeaking()
+                    onStartRecording()
+                } else {
+                    Log.d(TAG, "用户已主动静音，不自动开始新的录音")
+                    // 用户已主动静音，保持静音状态
+                    viewModel.toggleMute(true, isUserInitiated = true)
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "停止录音失败: ${e.message}")
             viewModel.onRecordingError("录音失败，请重试")
-            onStartRecording()
+            
+            // 只有在用户没有主动静音时才自动开始新的录音
+            if (!_isUserInitiatedMute) {
+                Log.d(TAG, "出错后重新开始录音，因为用户没有主动静音")
+                onStartRecording()
+            } else {
+                Log.d(TAG, "出错后不重新录音，因为用户已主动静音")
+                // 用户已主动静音，保持静音状态
+                viewModel.toggleMute(true, isUserInitiated = true)
+            }
         }
     }
     

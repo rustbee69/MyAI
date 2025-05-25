@@ -1,6 +1,5 @@
 package com.myai.ui.voicecall
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -12,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,12 +44,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
@@ -246,7 +247,7 @@ fun AiAvatar(callState: VoiceCallState) {
     // 根据状态选择对应动画
     val assetName = when (callState) {
         is VoiceCallState.AIAnswering -> "response.json"
-        is VoiceCallState.UserSpeaking -> "think.json"
+        is VoiceCallState.UserSpeaking, VoiceCallState.Recording -> "think.json"
         else -> "appear.json"
     }
     
@@ -498,6 +499,80 @@ fun CallControls(
 /**
  * 静音按钮
  */
+/**
+ * 通用圆形图标按钮组件，用于语音通话各种控制按钮
+ */
+@Composable
+fun CircleIconButton(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    size: Dp = 60.dp,
+    iconSize: Dp = 28.dp,
+    iconPainter: Painter,
+    contentDescription: String? = null,
+    tint: Color = Color.Unspecified,
+    backgroundColor: Color = Color(0xFFF1F4F9),
+    pressedColor: Color = Color(0xFFC0C3C7),
+    showBorder: Boolean = true,
+    borderColor: Color = Color.White,
+    borderWidth: Dp = 1.dp
+) {
+    // 使用一个InteractionSource来协调所有交互
+    val interactionSource = remember { MutableInteractionSource() }
+    var isPressed by remember { mutableStateOf(false) }
+    
+    // 监听点击状态变化
+    LaunchedEffect(interactionSource) {
+        interactionSource.interactions.collect { interaction ->
+            when (interaction) {
+                is PressInteraction.Press -> isPressed = true
+                is PressInteraction.Release, is PressInteraction.Cancel -> isPressed = false
+            }
+        }
+    }
+    
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .then(
+                if (isPressed || !enabled) {
+                    // 点击状态或禁用状态：灰色背景
+                    Modifier.background(pressedColor)
+                } else {
+                    // 正常状态：背景色+可选边框
+                    Modifier
+                        .background(backgroundColor)
+                        .then(
+                            if (showBorder) {
+                                Modifier.border(
+                                    width = borderWidth,
+                                    color = borderColor,
+                                    shape = CircleShape
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                }
+            )
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null, // 我们自己处理点击反馈，所以不需要系统的indication
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = iconPainter,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
 @Composable
 fun MuteButton(
     isMuted: Boolean,
@@ -505,31 +580,12 @@ fun MuteButton(
     enabled: Boolean,
     isRecording: Boolean = false
 ) {
-    Box(
-        modifier = Modifier
-            .size(64.dp)
-            .clip(CircleShape)
-            .background(
-                color = if (isMuted) {
-                    MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
-                } else {
-                    if (enabled) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        Color.Gray.copy(alpha = 0.3f)
-                    }
-                }
-            )
-            .clickable(enabled = enabled) { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(id = R.drawable.ic_call_to_mute),
-            contentDescription = if (isMuted) "Unmute" else "Mute",
-            tint = Color.Unspecified,
-            modifier = Modifier.size(28.dp)
-        )
-    }
+    CircleIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        iconPainter = painterResource(id = if (isMuted) R.drawable.ic_call_muted else R.drawable.ic_call_to_mute),
+        contentDescription = if (isMuted) "Unmute" else "Mute"
+    )
 }
 
 @Composable
@@ -651,46 +707,11 @@ fun InterruptButton(onClick: () -> Unit) {
  */
 @Composable
 fun EndCallButton(onClick: () -> Unit) {
-    var isPressed by remember { mutableStateOf(false) }
-    
-    Box(
-        modifier = Modifier
-            .size(60.dp)
-            .clip(CircleShape)
-            .then(
-                if (isPressed) {
-                    // 点击状态：完整的灰色背景
-                    Modifier.background(Color(0xFFC0C3C7))
-                } else {
-                    // 正常状态：浅色背景+白色边框
-                    Modifier
-                        .background(Color(0xFFF1F4F9))
-                        .border(width = 1.dp, color = Color.White, shape = CircleShape)
-                }
-            )
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onPress = {
-                        isPressed = true
-                        tryAwaitRelease()
-                        isPressed = false
-                    }
-                )
-            }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(id = R.drawable.ic_call_to_end),
-            contentDescription = "结束通话",
-            tint = Color.Unspecified,
-            modifier = Modifier.size(28.dp)
-        )
-    }
+    CircleIconButton(
+        onClick = onClick,
+        iconPainter = painterResource(id = R.drawable.ic_call_to_end),
+        contentDescription = "结束通话"
+    )
 }
 
 /**
