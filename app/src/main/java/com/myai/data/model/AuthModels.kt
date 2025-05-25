@@ -23,6 +23,7 @@ data class User(
     val isVip: Boolean = false,
     val avatar: String? = null,
     val vipExpiryDate: Long? = null, // 添加VIP过期时间字段
+    val loginType: String? = null // 添加登录方式字段: google, email
 )
 
 data class VerifyLoginResponse(

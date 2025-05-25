@@ -123,6 +123,18 @@ class EditProfileViewModel(
                 // 获取最新的用户资料
                 refreshUserProfile()
                 
+                // 重置编辑状态并标记为已更新
+                _uiState.update { 
+                    it.copy(
+                        isLoading = false,
+                        isProfileUpdated = true,
+                        hasNicknameChanged = false,
+                        hasAvatarChanged = false,
+                        avatarBase64 = null,
+                        successMessage = "保存成功"
+                    ) 
+                }
+                
             } catch (e: Exception) {
                 _uiState.update { 
                     it.copy(
@@ -260,16 +272,54 @@ class EditProfileViewModel(
             Log.e(TAG, "获取最新用户资料异常", e)
         }
     }
+    
     /**
-     * 重置状态
+     * 重置所有更新状态
      */
-    fun resetState() {
+    fun resetUpdateState() {
         _uiState.update { 
             it.copy(
+                isProfileUpdated = false,
                 errorMessage = null,
                 successMessage = null,
-                isProfileUpdated = false
+                isAccountDeleted = false
             ) 
+        }
+    }
+
+    /**
+     * 重新加载用户信息
+     * 当进入编辑页面时应调用此方法加载最新用户数据
+     */
+    fun reloadUserInfo() {
+        viewModelScope.launch {
+            // 重置所有编辑状态
+            _uiState.update { 
+                it.copy(
+                    hasNicknameChanged = false,
+                    hasAvatarChanged = false,
+                    avatarBase64 = null,
+                    isProfileUpdated = false,
+                    errorMessage = null,
+                    successMessage = null
+                ) 
+            }
+            
+            // 从用户管理器获取最新数据
+            try {
+                val result = userManager.fetchUserProfile()
+                result.onSuccess { user ->
+                    _uiState.update { 
+                        it.copy(
+                            user = user,
+                            nickname = user.nickname ?: user.name ?: ""
+                        ) 
+                    }
+                    Log.d(TAG, "成功加载最新用户数据")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "加载用户数据失败", e)
+            }
         }
     }
     
@@ -336,11 +386,14 @@ class EditProfileViewModel(
     
     /**
      * 将Bitmap转换为Base64字符串
+     * 按照服务器要求加上base64前缀
      */
     private fun convertBitmapToBase64(bitmap: Bitmap): String {
         val outputStream = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
+        // 使用JPEG格式，85%质量以减少数据量
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 85, outputStream)
         val byteArray = outputStream.toByteArray()
-        return "data:image/png;base64," + Base64.encodeToString(byteArray, Base64.DEFAULT)
+        // 返回data URI格式的Base64字符串，符合服务器要求
+        return "data:image/jpeg;base64," + Base64.encodeToString(byteArray, Base64.NO_WRAP)
     }
 }

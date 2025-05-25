@@ -135,14 +135,17 @@ class AuthViewModel(
                     if (response.success) {
                         Log.d(TAG, "JWT token received, updating UI state to Authenticated")
                         
-                        // Save token and user data
+                        // 获取用户数据并添加登录方式标记
+                        val userWithLoginType = response.user?.copy(loginType = "google")
+                        
+                        // 保存令牌和带有登录方式的用户数据
                         viewModelScope.launch {
-                            saveUserData(response.token, response.user)
+                            saveUserData(response.token, userWithLoginType)
                         }
                         
                         _uiState.value = AuthUiState.Authenticated(
                             token = response.token,
-                            user = response.user
+                            user = userWithLoginType
                         )
                     } else {
                         Log.e(TAG, "Backend returned success=false: ${response.message}")

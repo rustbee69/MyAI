@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -140,7 +142,24 @@ fun SettingBottomSheet(
                 }
                 
                 SettingBottomSheetPage.EDIT_PROFILE -> {
-                    // 编辑个人资料页面
+                    // 在切换到编辑页面时重新加载用户信息
+                    LaunchedEffect(key1 = Unit) {
+                        viewModel.reloadUserInfo()
+                    }
+                    
+                    // 监听编辑完成状态
+                    val profileUiState by viewModel.uiState.collectAsState()
+                    
+                    // 当保存成功后返回设置页面
+                    LaunchedEffect(key1 = profileUiState.isProfileUpdated) {
+                        if (profileUiState.isProfileUpdated) {
+                            // 返回设置页面并重置状态
+                            currentPage = SettingBottomSheetPage.SETTINGS
+                            userDataUpdated = true
+                            viewModel.resetUpdateState()
+                        }
+                    }
+                    
                     EditProfileContent(
                         viewModel = viewModel,
                         onDismiss = navigateToSettings
