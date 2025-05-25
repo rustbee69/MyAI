@@ -59,11 +59,9 @@ import com.myai.R
 import com.myai.data.model.LogoutResponse
 import com.myai.data.model.User
 import com.myai.data.user.IUserManager
-import com.myai.data.user.UserManagerImpl
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
-import org.koin.java.KoinJavaComponent
 
 /**
  * 设置页面
@@ -510,7 +508,6 @@ private fun SwitchItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -519,11 +516,14 @@ private fun SwitchItem(
                 text = text,
                 fontSize = 13.sp,
                 color = Color(0xFF333333),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 48.dp)
             )
             
             Switch(
                 modifier = Modifier
+                    .padding(end = 12.dp)
                     .width(32.dp)
                     .height(20.dp),
                 checked = checked,
@@ -532,7 +532,7 @@ private fun SwitchItem(
                     checkedThumbColor = Color.White,
                     checkedTrackColor = Color(0xFF3D4A8E),
                     uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = Color(0xFFCCCCCC)
+                    uncheckedTrackColor = Color(0xFFDDDDDD)
                 )
             )
         }
@@ -612,53 +612,58 @@ private fun NavigationItem(
 @Preview(showBackground = true)
 @Composable
 fun SettingScreenPreview() {
+    val user = User(
+        id = "",
+        email = ",",
+        name = ",",
+        nickname = ",",
+        isVip = false,
+        avatar = "",
+    )
     SettingsScreen(
-        userManager = object : IUserManager{
-            override suspend fun persistUserData(user: User?) {
+        userManager = object : IUserManager {
+            override suspend fun persistUserData(user: User?) {}
             
-            }
-            
-            override suspend fun saveToken(token: String) {
-                TODO("Not yet implemented")
-            }
+            override suspend fun saveToken(token: String) {}
             
             override fun getTokenFlow(): Flow<String?> {
-                return  flowOf("")
+                return flowOf("")
             }
             
             override fun getUserFlow(): Flow<User?> {
-                TODO("Not yet implemented")
+                return flowOf(user)
             }
             
-            override suspend fun saveAuthData(
-                token: String,
-                user: User?
-            ) {
-                TODO("Not yet implemented")
-            }
+            override suspend fun saveAuthData(token: String, user: User?) {}
             
             override suspend fun fetchUserProfile(): Result<User> {
-                TODO("Not yet implemented")
+                return Result.success(user)
             }
             
             override suspend fun updateNickname(nickname: String): Result<User> {
-                TODO("Not yet implemented")
+                return Result.success(user)
+                
             }
             
             override suspend fun updateAvatar(avatarBase64: String): Result<User> {
-                TODO("Not yet implemented")
+                return Result.success(user)
+                
             }
             
             override suspend fun logout(): Result<LogoutResponse> {
-                TODO("Not yet implemented")
+                return Result.success(
+                    LogoutResponse(
+                        success = true,
+                        message = "",
+                        userId = ""
+                    )
+                )
             }
             
-            override suspend fun clearLocalUserData() {
-                TODO("Not yet implemented")
-            }
+            override suspend fun clearLocalUserData() {}
             
             override suspend fun deleteAccount(): Result<Unit> {
-                TODO("Not yet implemented")
+                return Result.success(Unit)
             }
             
         },
