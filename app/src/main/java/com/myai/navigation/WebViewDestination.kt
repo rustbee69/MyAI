@@ -39,5 +39,11 @@ class WebViewDestination(
             url = Constants.PRIVACY_POLICY_URL,
             title = "Privacy agreement"
         )
+        
+        // 创建Contact us页面
+        fun contactUs() = WebViewDestination(
+            url = Constants.CONTACT_US_URL,
+            title = "Contact Us"
+        )
     }
 }
