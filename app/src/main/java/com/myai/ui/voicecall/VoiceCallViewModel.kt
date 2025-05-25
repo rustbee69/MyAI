@@ -2,6 +2,7 @@ package com.myai.ui.voicecall
 
 import android.content.Context
 import android.util.Log
+import android.widget.Toast
 import androidx.annotation.RequiresPermission
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -69,14 +70,12 @@ class VoiceCallViewModel(
         // 监听通话状态变化并更新UI状态
         viewModelScope.launch {
             callState.collectLatest { state ->
-                when (state) {
-                    is VoiceCallState.Error -> {
-                        _uiState.value = VoiceCallUiState.Error(state.message)
-                    }
-                    
-                    else -> {
-                        _uiState.value = VoiceCallUiState.Success(state)
-                    }
+                // 无论什么状态，都使用Success包装，不再使用Error状态
+                _uiState.value = VoiceCallUiState.Success(state)
+                
+                // 对于Error状态，显示Toast提示
+                if (state is VoiceCallState.Error) {
+                    Toast.makeText(appContext, state.message, Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -98,12 +97,15 @@ class VoiceCallViewModel(
             )
             if (result.isSuccess) {
                 conversationId = result.getOrNull()?.id
-                _callState.value = VoiceCallState.UserSpeaking
+                // 不自动切换状态，保持当前状态
+                // 只有在权限被授予时才会通过Coordinator切换到UserSpeaking
                 _uiState.value = VoiceCallUiState.Success(_callState.value)
             } else {
                 val errorMsg = result.exceptionOrNull()?.message ?: "Failed to create conversation"
-                _callState.value = VoiceCallState.Error(errorMsg)
-                _uiState.value = VoiceCallUiState.Error(errorMsg)
+                // 显示Toast提示错误
+                Toast.makeText(appContext, errorMsg, Toast.LENGTH_SHORT).show()
+                // 仍然使用Success状态，不再使用Error状态
+                _uiState.value = VoiceCallUiState.Success(_callState.value)
             }
         }
     }
@@ -153,10 +155,15 @@ class VoiceCallViewModel(
     }
     
     /**
-     * 设置录音错误状态
+     * 处理录音错误
+     * 显示Toast提示，不再使用Error状态
      */
     fun onRecordingError(errorMsg: String) {
-        _callState.value = VoiceCallState.Error(errorMsg)
+        // 显示Toast提示错误
+        Toast.makeText(appContext, errorMsg, Toast.LENGTH_SHORT).show()
+        
+        // 保持静音状态，不使用Error状态
+        _callState.value = VoiceCallState.Muted
     }
     
     /**

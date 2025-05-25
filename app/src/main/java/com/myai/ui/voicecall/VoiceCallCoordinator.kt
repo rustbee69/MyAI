@@ -99,9 +99,11 @@ class VoiceCallCoordinator(
     
     /**
      * 处理权限结果
+     * @param granted 是否授予了权限
+     * @param shouldShowError 是否显示错误提示，默认为true，在首次显示权限申请对话框时应为false
      */
-    fun onPermissionResult(granted: Boolean) {
-        Log.d(TAG, "处理权限结果: $granted")
+    fun onPermissionResult(granted: Boolean, shouldShowError: Boolean = true) {
+        Log.d(TAG, "处理权限结果: $granted, 显示错误: $shouldShowError")
         if (granted) {
             // 权限授予，开始录音
             Log.d(TAG, "权限已授予，开始录音")
@@ -111,16 +113,16 @@ class VoiceCallCoordinator(
         } else {
             // 权限被拒绝，保持静音状态
             Log.d(TAG, "权限被拒绝，保持静音状态")
-            // 先设置错误状态，提示用户权限被拒绝
-            viewModel.onRecordingError("无法获取录音权限")
             
             // 确保在主线程上设置静音状态，确保 UI 更新
-            scope.launch(Dispatchers.Main) {
-                // 延迟一下以确保 UI 能正确响应
-                delay(100)
-                viewModel.toggleMute(true) // 权限被拒绝时强制静音
-                isMutedDueToPermission = true
-                Log.d(TAG, "已设置静音状态，当前状态: ${viewModel.getCurrentState()}")
+            viewModel.toggleMute(true) // 权限被拒绝时强制静音
+            isMutedDueToPermission = true
+            Log.d(TAG, "已设置静音状态，当前状态: ${viewModel.getCurrentState()}")
+            
+            // 只在用户确定拒绝权限时显示错误消息
+            if (shouldShowError) {
+                // 设置错误状态，提示用户权限被拒绝
+                viewModel.onRecordingError("无法获取录音权限")
             }
         }
     }
@@ -275,12 +277,27 @@ class VoiceCallCoordinator(
             isMutedDueToPermission = false
             viewModel.toggleMute(false) // 有权限时取消静音
         } else {
-            // 没有权限，设置错误状态
-            Log.d(TAG, "没有录音权限，设置错误状态")
-            viewModel.onRecordingError("需要录音权限才能继续")
+            // 没有权限，维持静音状态，但不显示错误，留给对话框处理
+            Log.d(TAG, "没有录音权限，维持静音")
             viewModel.toggleMute(true) // 缺少权限时强制静音
             isMutedDueToPermission = true
+            // 不再直接显示错误，而是交给视图层处理
+            checkRecordPermissionAndTriggerDialog()
         }
+    }
+    
+    /**
+     * 检查录音权限并触发权限对话框
+     * 这个方法专门用于在没有权限时触发权限对话框流程
+     */
+    private fun checkRecordPermissionAndTriggerDialog() {
+        Log.d(TAG, "检查录音权限并触发对话框")
+        // 设置静音状态
+        viewModel.toggleMute(true)
+        isMutedDueToPermission = true
+        
+        // 通知UI层显示权限对话框 - 这里不做具体实现
+        // UI层(即VoiceCallDestination)会通过监听麦克风按钮点击来发起权限请求
     }
     
     /**
@@ -300,10 +317,21 @@ class VoiceCallCoordinator(
      * 切换静音状态
      */
     fun toggleMute() {
+        Log.d(TAG, "切换静音状态，当前状态isMutedDueToPermission = $isMutedDueToPermission")
         if (isMutedDueToPermission) {
-            startRecordingWithPermission()
+            // 如果当前是因为权限导致的静音，需要显示权限对话框
+            checkRecordPermissionAndTriggerDialog()
         } else {
-            checkRecordPermissionAndStart()
+            // 正常切换静音状态
+            val currentState = viewModel.getCurrentState()
+            if (currentState is VoiceCallState.Muted) {
+                // 当前是静音，需要取消静音，检查权限
+                checkRecordPermissionAndStart()
+            } else {
+                // 当前非静音，切换为静音
+                viewModel.toggleMute(true) 
+                stopRecording()
+            }
         }
     }
     
@@ -336,6 +364,17 @@ class VoiceCallCoordinator(
     fun endCall() {
         cleanup()
         navigator.pop()
+    }
+    
+    /**
+     * 安全设置静音状态
+     * 只设置静音状态，不做其他可能导致导航的操作
+     */
+    fun setMutedState() {
+        Log.d(TAG, "安全设置静音状态")
+        viewModel.toggleMute(true) // 强制设置为静音状态
+        isMutedDueToPermission = true
+        // 不进行其他可能触发导航的操作
     }
     
     /**

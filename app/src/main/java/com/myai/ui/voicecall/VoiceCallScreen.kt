@@ -73,7 +73,7 @@ fun VoiceCallScreen(
     
     // 自定义过渡效果
     val scale = animateFloatAsState(
-        targetValue = if (uiState is VoiceCallUiState.Error) 0.9f else 1f,
+        targetValue = 1f,  // 始终保持原始大小，不再需要Error状态下的缩放
         label = "scale"
     )
     
@@ -96,30 +96,6 @@ fun VoiceCallScreen(
                     CircularProgressIndicator()
                     Spacer(modifier = Modifier.height(16.dp))
                     Text("Initializing voice call...")
-                }
-            }
-            
-            is VoiceCallUiState.Error -> {
-                // 显示错误状态
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = uiState.message,
-                        style = MaterialTheme.typography.bodyLarge,
-                        textAlign = TextAlign.Center
-                    )
-                    
-                    Spacer(modifier = Modifier.height(16.dp))
-                    
-                    Button(
-                        onClick = { actions.onEndCall() }
-                    ) {
-                        Text("Return")
-                    }
                 }
             }
             
@@ -749,14 +725,14 @@ fun VoiceCallAIAnsweringPreview() {
 }
 
 /**
- * 错误状态预览
+ * 错误状态预览 - 使用Success状态包装Error VoiceCallState
  */
 @Preview(showBackground = true, group = "VoiceCall-States")
 @Composable
-fun VoiceCallErrorPreview() {
+fun VoiceCallStateErrorPreview() {
     MyAITheme {
         VoiceCallScreen(
-            uiState = VoiceCallUiState.Error("网络连接错误，请检查网络后重试"),
+            uiState = VoiceCallUiState.Success(VoiceCallState.Error("网络连接错误，请检查网络后重试")),
             actions = previewVoiceCallActions()
         )
     }
