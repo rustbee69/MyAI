@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -73,15 +74,17 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
-import com.google.common.math.LinearTransformation.horizontal
+import androidx.compose.ui.graphics.SolidColor
 import com.myai.R
 import kotlinx.coroutines.launch
 
@@ -428,30 +431,50 @@ fun EditProfileContent(
                             .padding(bottom = 10.dp)
                     )
                     
-                    OutlinedTextField(
-                        value = uiState.nickname,
-                        onValueChange = { viewModel.onNicknameChange(it) },
+                    // 自定义输入框容器
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(44.dp)
-                            .onFocusChanged { onFocusChanged(it.isFocused) },
-                        singleLine = true,
-                        textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = {
-                            focusManager.clearFocus()
-                            keyboardController?.hide()
-                        }),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color.White,
-                            unfocusedBorderColor = Color.White,
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Color.White,
-                            focusedTextColor = Color(0xFF333333),
-                            unfocusedTextColor = Color(0xFF333333)
+                            .background(
+                                color = Color.White,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clip(RoundedCornerShape(12.dp))
+                    ) {
+                        BasicTextField(
+                            value = uiState.nickname,
+                            onValueChange = viewModel::onNicknameChange,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .onFocusChanged { onFocusChanged(it.isFocused) },
+                            textStyle = TextStyle(
+                                fontSize = 13.sp,
+                                color = Color(0xFF333333),
+                                fontFamily = MaterialTheme.typography.bodyMedium.fontFamily
+                            ),
+                            singleLine = true,
+                            cursorBrush = SolidColor(Color(0xFF333333)),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                            }),
+                            decorationBox = { innerTextField ->
+                                Box(Modifier.fillMaxWidth()) {
+                                    if (uiState.nickname.isEmpty()) {
+                                        Text(
+                                            text = "Enter nickname",
+                                            fontSize = 13.sp,
+                                            color = Color(0xFFAAAAAA)
+                                        )
+                                    }
+                                    innerTextField()
+                                }
+                            }
                         )
-                    )
+                    }
                     
                     Spacer(modifier = Modifier.height(20.dp))
                     
