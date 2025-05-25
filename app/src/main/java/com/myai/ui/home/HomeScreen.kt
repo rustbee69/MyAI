@@ -88,7 +88,6 @@ fun HomeScreen(
     // 用户资料底部表单
     if (uiState.showBottomSheet) {
         SettingBottomSheet(
-            isVisible = true,
             onDismiss = onHideProfileSheet
         )
     }

@@ -21,7 +21,9 @@ import com.myai.ui.auth.AuthViewModel
 import com.myai.ui.auth.GoogleAuthHelper
 import com.myai.ui.auth.LoginScreen
 import com.myai.utils.Constants
-import com.myai.utils.UrlHandler
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import com.myai.navigation.WebViewDestination
 import org.koin.androidx.compose.koinViewModel
 
 class LoginScreenDestination : Screen {
@@ -118,12 +120,12 @@ class LoginScreenDestination : Screen {
                 navigator.push(EmailInputScreenDestination())
             },
             onUserAgreementClick = {
-                // 使用非Composable上下文中的URL处理工具
-                UrlHandler.openUrl(context, Constants.USER_AGREEMENT_URL)
+                // 打开用户协议
+                navigator.push(WebViewDestination.userAgreement())
             },
             onPrivacyPolicyClick = {
-                // 使用非Composable上下文中的URL处理工具
-                UrlHandler.openUrl(context, Constants.PRIVACY_POLICY_URL)
+                // 打开隐私政策
+                navigator.push(WebViewDestination.privacyPolicy())
             },
             isLoading = isLoading
         )

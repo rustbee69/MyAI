@@ -10,11 +10,15 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import com.myai.navigation.WebViewDestination
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -34,14 +38,14 @@ enum class SettingBottomSheetPage {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingBottomSheet(
-    isVisible: Boolean = false,
-    onDismiss: () -> Unit = {}
+    onDismiss: () -> Unit,
+    viewModel: EditProfileViewModel = koinViewModel()
 ) {
-    // 仅在可见时显示BottomSheet
-    if (!isVisible) return
+    // 获取导航器
+    val navigator = LocalNavigator.currentOrThrow
+
+    // 状态初始化
     
-    // 初始化ViewModel
-    val editProfileViewModel = koinViewModel<EditProfileViewModel>()
     
     // 用户数据更新标记
     var userDataUpdated by rememberSaveable { mutableStateOf(false) }
@@ -98,10 +102,12 @@ fun SettingBottomSheet(
                             currentPage = SettingBottomSheetPage.EDIT_PROFILE
                         },
                         onUserAgreementClick = {
-                            currentPage = SettingBottomSheetPage.EDIT_PROFILE
+                            // 导航到用户协议页面
+                            navigator.push(WebViewDestination.userAgreement())
                         },
                         onPrivacyAgreementClick = {
-                            currentPage = SettingBottomSheetPage.EDIT_PROFILE
+                            // 导航到隐私协议页面
+                            navigator.push(WebViewDestination.privacyPolicy())
                         },
                         onContactUsClick = { currentPage = SettingBottomSheetPage.EDIT_PROFILE },
                         onBillingClick = { currentPage = SettingBottomSheetPage.EDIT_PROFILE },
@@ -112,7 +118,7 @@ fun SettingBottomSheet(
                 SettingBottomSheetPage.EDIT_PROFILE -> {
                     // 编辑个人资料页面
                     EditProfileContent(
-                        viewModel = editProfileViewModel,
+                        viewModel = viewModel,
                         onDismiss = navigateToSettings
                     )
                 }
