@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.MediaStore
 import android.util.Base64
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -86,6 +87,7 @@ import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import androidx.compose.ui.graphics.SolidColor
 import com.myai.R
+import com.myai.ui.components.AvatarImageHelper
 import kotlinx.coroutines.launch
 
 /**
@@ -102,7 +104,6 @@ fun EditProfileContent(
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     
     // 使用简单的键盘状态当做参考值
@@ -136,16 +137,9 @@ fun EditProfileContent(
                 // 调整图片大小
                 val resizedBitmap = Bitmap.createScaledBitmap(bitmap, 256, 256, true)
                 viewModel.onAvatarChange(resizedBitmap)
-                
-                // 显示成功提示
-                coroutineScope.launch {
-                    snackbarHostState.showSnackbar("头像已选择，点击保存应用更改")
-                }
             } catch (e: Exception) {
                 Log.e("EditProfileScreen", "图片加载失败", e)
-                coroutineScope.launch {
-                    snackbarHostState.showSnackbar("图片加载失败: ${e.message}")
-                }
+                Toast.makeText(context, "图片加载失败: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -162,21 +156,18 @@ fun EditProfileContent(
             imagePickerLauncher.launch("image/*")
         } else {
             // 权限被拒绝，显示提示
-            coroutineScope.launch {
-                snackbarHostState.showSnackbar("无法访问相册，请在设置中授予权限")
-            }
+            Toast.makeText(context, "无法访问相册，请在设置中授予权限", Toast.LENGTH_SHORT).show()
         }
     }
     
-    // 处理成功和错误消息
+    // 处理成功和错误消息 - 使用Toast替代Snackbar
     LaunchedEffect(key1 = uiState.successMessage, key2 = uiState.errorMessage) {
         uiState.successMessage?.let {
-            snackbarHostState.showSnackbar(it)
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
             viewModel.resetUpdateState()
         }
-        
         uiState.errorMessage?.let {
-            snackbarHostState.showSnackbar(it)
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
             viewModel.resetUpdateState()
         }
     }
@@ -212,359 +203,315 @@ fun EditProfileContent(
         )
     }
     
-    
-    Scaffold(
-        modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        content = { paddingValues ->
-            Box(modifier = Modifier.fillMaxSize()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color(0xFFF7F7FA))
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+    Box(modifier = Modifier
+        .fillMaxSize()
+        .windowInsetsPadding(WindowInsets.systemBars)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFFF7F7FA))
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp)
+                    .height(40.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    modifier = Modifier.size(24.dp),
+                    onClick = onDismiss,
                 ) {
-                    
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp)
-                            .height(40.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(
-                            modifier = Modifier.size(24.dp),
-                            onClick = onDismiss,
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_back),
-                                contentDescription = "back",
-                                tint = Color.Unspecified,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        
-                        Box(
-                            modifier = Modifier.weight(1f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Settings",
-                                fontSize = 16.sp,
-                                color = Color.Black,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        
-                        // 使用Box和Text替代OutlinedButton实现SAVE按钮
-                        Box(
-                            modifier = Modifier
-                                .height(32.dp)
-                                .width(60.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .border(
-                                    width = 1.dp,
-                                    color = if (!uiState.isLoading && (uiState.hasNicknameChanged || uiState.hasAvatarChanged))
-                                        Color(0xFF3D4A8E)
-                                    else
-                                        Color(0xFFDDDDDD),
-                                    shape = RoundedCornerShape(6.dp)
-                                )
-                                .background(
-                                    color = Color.White
-                                )
-                                .clickable(
-                                    enabled = !uiState.isLoading && (uiState.hasNicknameChanged || uiState.hasAvatarChanged),
-                                    onClick = {
-                                        keyboardController?.hide()
-                                        focusManager.clearFocus()
-                                        viewModel.saveProfile()
-                                    }
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "SAVE",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (!uiState.isLoading && (uiState.hasNicknameChanged || uiState.hasAvatarChanged))
-                                    Color(0xFF3D4A8E)
-                                else
-                                    Color(0xFFDDDDDD)
-                            )
-                        }
-                    }
-                    
-                    // 头像选择
-                    Box(
-                        modifier = Modifier
-                            .padding(vertical = 24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        // 头像
-                        Box(
-                            modifier = Modifier
-                                .size(80.dp)
-                                .clip(CircleShape)
-                                .background(Color.LightGray)
-                                .clickable {
-                                    // 在Android 13+上使用现代照片选择器API，无需显式权限
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        imagePickerLauncher.launch("image/*")
-                                    } else {
-                                        // Android 12及以下需要READ_EXTERNAL_STORAGE权限
-                                        if (ContextCompat.checkSelfPermission(
-                                                context,
-                                                Manifest.permission.READ_EXTERNAL_STORAGE
-                                            ) == PackageManager.PERMISSION_GRANTED
-                                        ) {
-                                            imagePickerLauncher.launch("image/*")
-                                        } else {
-                                            requestPermissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
-                                        }
-                                    }
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            // 根据是否有新选择的头像或者已有头像来显示
-                            when {
-                                uiState.avatarBase64 != null -> {
-                                    val avatarBase64 = uiState.avatarBase64
-                                    val avatarData = remember(avatarBase64) {
-                                        try {
-                                            if (avatarBase64?.startsWith("data:image") == true) {
-                                                // 如果是data URI格式，去除前缀
-                                                val base64Data =
-                                                    avatarBase64.substringAfter("base64,")
-                                                Base64.decode(base64Data, Base64.DEFAULT)
-                                            } else if (avatarBase64 != null) {
-                                                // 普通Base64字符串
-                                                Base64.decode(avatarBase64, Base64.DEFAULT)
-                                            } else null
-                                        } catch (e: Exception) {
-                                            Log.e("EditProfileScreen", "解析头像失败", e)
-                                            null
-                                        }
-                                    }
-                                    
-                                    if (avatarData != null) {
-                                        Image(
-                                            painter = rememberAsyncImagePainter(
-                                                model = ImageRequest.Builder(context)
-                                                    .data(avatarData)
-                                                    .crossfade(true)
-                                                    .build()
-                                            ),
-                                            contentDescription = "Selected Avatar",
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop
-                                        )
-                                    } else {
-                                        // 解析失败时显示错误提示
-                                        Icon(
-                                            imageVector = Icons.Default.Edit,
-                                            contentDescription = "Avatar Load Failed",
-                                            modifier = Modifier.size(32.dp),
-                                            tint = Color.White
-                                        )
-                                    }
-                                }
-                                
-                                uiState.user?.avatar != null -> {
-                                    // 如果有现有的头像，显示它
-                                    Image(
-                                        painter = rememberAsyncImagePainter(
-                                            model = ImageRequest.Builder(context)
-                                                .data(uiState.user?.avatar)
-                                                .crossfade(true)
-                                                .build()
-                                        ),
-                                        contentDescription = "Current Avatar",
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentScale = ContentScale.Crop
-                                    )
-                                }
-                                
-                                else -> {
-                                    // 默认头像
-                                    Icon(
-                                        imageVector = Icons.Default.Edit,
-                                        contentDescription = "Edit Avatar",
-                                        modifier = Modifier
-                                            .size(32.dp),
-                                        tint = Color.White
-                                    )
-                                }
-                            }
-                        }
-                        
-                        // 编辑图标
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(4.dp)
-                                .size(16.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .border(1.dp, Color.White, CircleShape)
-                                .clickable { imagePickerLauncher.launch("image/*") },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_edit_avatar),
-                                contentDescription = "Edit",
-                                tint = Color.Unspecified,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                    
-                    // 昵称输入
-                    Text(
-                        text = "Edit the nickname",
-                        fontSize = 12.sp,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xff666666),
-                        modifier = Modifier
-                            .align(Alignment.Start)
-                            .padding(bottom = 10.dp)
+                    Icon(
+                        painter = painterResource(R.drawable.ic_back),
+                        contentDescription = "back",
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(20.dp)
                     )
-                    
-                    // 自定义输入框容器
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp)
-                            .background(
-                                color = Color.White,
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .clip(RoundedCornerShape(12.dp))
-                    ) {
-                        BasicTextField(
-                            value = uiState.nickname,
-                            onValueChange = viewModel::onNicknameChange,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                                .onFocusChanged { onFocusChanged(it.isFocused) },
-                            textStyle = TextStyle(
-                                fontSize = 13.sp,
-                                color = Color(0xFF333333),
-                                fontFamily = MaterialTheme.typography.bodyMedium.fontFamily
-                            ),
-                            singleLine = true,
-                            cursorBrush = SolidColor(Color(0xFF333333)),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = {
-                                focusManager.clearFocus()
-                                keyboardController?.hide()
-                            }),
-                            decorationBox = { innerTextField ->
-                                Box(Modifier.fillMaxWidth()) {
-                                    if (uiState.nickname.isEmpty()) {
-                                        Text(
-                                            text = "Enter nickname",
-                                            fontSize = 13.sp,
-                                            color = Color(0xFFAAAAAA)
-                                        )
-                                    }
-                                    innerTextField()
-                                }
-                            }
-                        )
-                    }
-                    
-                    Spacer(modifier = Modifier.height(20.dp))
-                    
-                    // 账户信息
-                    Text(
-                        text = "Account",
-                        fontSize = 12.sp,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xff666666),
-                        modifier = Modifier
-                            .align(Alignment.Start)
-                            .padding(bottom = 10.dp)
-                    )
-                    
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp)
-                            .background(
-                                color = Color.White,
-                                shape = RoundedCornerShape(12.dp) // 圆角大小
-                            )
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // 使用用户数据中的登录方式标记
-                        // 账户类型显示 - 优先使用loginType字段，如果没有则根据邮箱推断
-                        val accountType = when {
-                            !uiState.user?.loginType.isNullOrEmpty() -> when (uiState.user?.loginType) {
-                                "google" -> "Google"
-                                else -> "Email"
-                            }
-                            
-                            uiState.user?.email?.contains(
-                                "gmail.com",
-                                ignoreCase = true
-                            ) == true -> "Google"
-                            
-                            uiState.user?.email?.contains(
-                                "icloud.com",
-                                ignoreCase = true
-                            ) == true -> "Apple ID"
-                            
-                            else -> "Email"
-                        }
-                        
-                        Text(
-                            text = accountType,
-                            fontSize = 13.sp,
-                            color = Color(0xff333333),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        
-                        Text(
-                            text = uiState.user?.email.orEmpty(),
-                            fontSize = 13.sp,
-                            color = Color(0xff666666),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    
-                    Spacer(modifier = Modifier.height(40.dp))
-                    
-                    // 删除账户按钮
-                    TextButton(
-                        onClick = { viewModel.showDeleteAccountConfirmation() },
-                        modifier = Modifier.padding(bottom = 16.dp)
-                    ) {
-                        Text(
-                            text = "Delete my account",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFFFF4D72)
-                        )
-                    }
                 }
-                if (uiState.isLoading || uiState.isDeleting) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(paddingValues),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
+                
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Settings",
+                        fontSize = 16.sp,
+                        color = Color.Black,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                
+                // 使用Box和Text替代OutlinedButton实现SAVE按钮
+                Box(
+                    modifier = Modifier
+                        .height(32.dp)
+                        .width(60.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .border(
+                            width = 1.dp,
+                            color = if (!uiState.isLoading && (uiState.hasNicknameChanged || uiState.hasAvatarChanged))
+                                Color(0xFF3D4A8E)
+                            else
+                                Color(0xFFDDDDDD),
+                            shape = RoundedCornerShape(6.dp)
+                        )
+                        .background(
+                            color = Color.White
+                        )
+                        .clickable(
+                            enabled = !uiState.isLoading && (uiState.hasNicknameChanged || uiState.hasAvatarChanged),
+                            onClick = {
+                                keyboardController?.hide()
+                                focusManager.clearFocus()
+                                viewModel.saveProfile()
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "SAVE",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (!uiState.isLoading && (uiState.hasNicknameChanged || uiState.hasAvatarChanged))
+                            Color(0xFF3D4A8E)
+                        else
+                            Color(0xFFDDDDDD)
+                    )
+                }
+            }
+            
+            // 头像选择
+            Box(
+                modifier = Modifier
+                    .padding(vertical = 24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                // 头像
+                Box(
+                    modifier = Modifier
+                        .size(80.dp)
+                        .clip(CircleShape)
+                        .background(Color.LightGray)
+                        .clickable {
+                            // 在Android 13+上使用现代照片选择器API，无需显式权限
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                imagePickerLauncher.launch("image/*")
+                            } else {
+                                // Android 12及以下需要READ_EXTERNAL_STORAGE权限
+                                if (ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.READ_EXTERNAL_STORAGE
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    imagePickerLauncher.launch("image/*")
+                                } else {
+                                    requestPermissionLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    // 使用AvatarImageHelper显示头像
+                    val avatarSource = when {
+                        uiState.avatarBase64 != null -> uiState.avatarBase64
+                        uiState.user?.avatar != null -> uiState.user?.avatar
+                        else -> null
+                    }
+                    
+                    if (avatarSource != null) {
+                        // 显示已有头像
+                        AvatarImageHelper.UserAvatar(
+                            avatarSource = avatarSource,
+                            modifier = Modifier.fillMaxSize(),
+                            size = 80.dp,
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        // 显示默认头像或上传图标
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = "Upload Photo",
+                                modifier = Modifier.size(32.dp),
+                                tint = Color.White
+                            )
+                        }
                     }
                 }
                 
+                // 编辑图标
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(4.dp)
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .border(1.dp, Color.White, CircleShape)
+                        .clickable { imagePickerLauncher.launch("image/*") },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_edit_avatar),
+                        contentDescription = "Edit",
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+            
+            // 昵称输入
+            Text(
+                text = "Edit the nickname",
+                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color(0xff666666),
+                modifier = Modifier
+                    .align(Alignment.Start)
+                    .padding(bottom = 10.dp)
+            )
+            
+            // 自定义输入框容器
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .background(
+                        color = Color.White,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    .clip(RoundedCornerShape(12.dp))
+            ) {
+                BasicTextField(
+                    value = uiState.nickname,
+                    onValueChange = viewModel::onNicknameChange,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .onFocusChanged { onFocusChanged(it.isFocused) },
+                    textStyle = TextStyle(
+                        fontSize = 13.sp,
+                        color = Color(0xFF333333),
+                        fontFamily = MaterialTheme.typography.bodyMedium.fontFamily
+                    ),
+                    singleLine = true,
+                    cursorBrush = SolidColor(Color(0xFF333333)),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = {
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                    }),
+                    decorationBox = { innerTextField ->
+                        Box(Modifier.fillMaxWidth()) {
+                            if (uiState.nickname.isEmpty()) {
+                                Text(
+                                    text = "Enter nickname",
+                                    fontSize = 13.sp,
+                                    color = Color(0xFFAAAAAA)
+                                )
+                            }
+                            innerTextField()
+                        }
+                    }
+                )
+            }
+            
+            Spacer(modifier = Modifier.height(20.dp))
+            
+            // 账户信息
+            Text(
+                text = "Account",
+                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color(0xff666666),
+                modifier = Modifier
+                    .align(Alignment.Start)
+                    .padding(bottom = 10.dp)
+            )
+            
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .background(
+                        color = Color.White,
+                        shape = RoundedCornerShape(12.dp) // 圆角大小
+                    )
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 使用用户数据中的登录方式标记
+                // 账户类型显示 - 优先使用loginType字段，如果没有则根据邮箱推断
+                val accountType = when {
+                    !uiState.user?.loginType.isNullOrEmpty() -> when (uiState.user?.loginType) {
+                        "google" -> "Google"
+                        else -> "Email"
+                    }
+                    
+                    uiState.user?.email?.contains(
+                        "gmail.com",
+                        ignoreCase = true
+                    ) == true -> "Google"
+                    
+                    uiState.user?.email?.contains(
+                        "icloud.com",
+                        ignoreCase = true
+                    ) == true -> "Apple ID"
+                    
+                    else -> "Email"
+                }
+                
+                Text(
+                    text = accountType,
+                    fontSize = 13.sp,
+                    color = Color(0xff333333),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                
+                Text(
+                    text = uiState.user?.email.orEmpty(),
+                    fontSize = 13.sp,
+                    color = Color(0xff666666),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            
+            Spacer(modifier = Modifier.height(40.dp))
+            
+            // 删除账户按钮
+            TextButton(
+                onClick = { viewModel.showDeleteAccountConfirmation() },
+                modifier = Modifier.padding(bottom = 16.dp)
+            ) {
+                Text(
+                    text = "Delete my account",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFFFF4D72)
+                )
             }
         }
-    )
+        
+        if (uiState.isLoading || uiState.isDeleting) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.5f)),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    color = Color.White
+                )
+            }
+        }
+    }
 }
 
 /**

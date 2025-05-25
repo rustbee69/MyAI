@@ -53,6 +53,7 @@ import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.myai.R
 import com.myai.data.model.Conversation
+import com.myai.ui.components.AvatarImageHelper
 
 /**
  * Drawer content for the app
@@ -93,54 +94,15 @@ fun AppDrawerContent(
             // 头像
             Box {
                 Log.d("AppDrawerContent", "avatarUrl = $avatarUrl")
-                if (avatarUrl != null) {
-                    // 构建详细的图片请求
-                    val context = LocalContext.current
-                    val imageRequest = ImageRequest.Builder(context)
-                        .data(avatarUrl)
-                        .crossfade(true)
-                        .build()
-                    
-                    // 加载网络头像
-                    SubcomposeAsyncImage(
-                        model = imageRequest,
-                        contentDescription = "User Avatar",
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .align(Alignment.Center),
-                        loading = {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                strokeWidth = 2.dp
-                            )
-                        },
-                        error = {
-                            Log.e("AppDrawerContent", "SubcomposeAsyncImage error callback triggered")
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_avatar_default),
-                                contentDescription = "Default Avatar",
-                                modifier = Modifier.fillMaxSize(),
-                                tint = Color.Unspecified
-                            )
-                        }
-                    )
-                } else {
-                    // 显示默认头像
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_avatar_default),
-                            contentDescription = "Default Avatar",
-                            modifier = Modifier.fillMaxSize(),
-                            tint = Color.Unspecified
-                        )
-                    }
+                
+                // 使用通用头像组件显示头像
+                AvatarImageHelper.UserAvatar(
+                    avatarSource = avatarUrl,
+                    modifier = Modifier.align(Alignment.Center),
+                    size = 40.dp
+                )
+                
+                if (avatarUrl == null) {
                     Log.d("AppDrawerContent", "Using default avatar for username: $username")
                 }
                 

@@ -59,6 +59,7 @@ import com.myai.R
 import com.myai.data.model.LogoutResponse
 import com.myai.data.model.User
 import com.myai.data.user.IUserManager
+import com.myai.ui.components.AvatarImageHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -165,27 +166,13 @@ fun SettingsScreen(
                     .background(Color(0xFFEEEEEE)),
                 contentAlignment = Alignment.Center
             ) {
-                if (userData?.avatar != null) {
-                    // 显示用户头像
-                    Image(
-                        painter = rememberAsyncImagePainter(
-                            ImageRequest.Builder(LocalContext.current)
-                                .data(userData.avatar)
-                                .crossfade(true)
-                                .build()
-                        ),
-                        contentDescription = "User Avatar",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    // 默认头像
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_avatar_default),
-                        contentDescription = "User Avatar",
-                        tint = Color.Unspecified
-                    )
-                }
+                // 使用AvatarImageHelper显示头像
+                AvatarImageHelper.UserAvatar(
+                    avatarSource = userData?.avatar,
+                    modifier = Modifier.fillMaxSize(),
+                    size = 24.dp,
+                    contentScale = ContentScale.Crop
+                )
             }
             
             Spacer(modifier = Modifier.width(8.dp))
