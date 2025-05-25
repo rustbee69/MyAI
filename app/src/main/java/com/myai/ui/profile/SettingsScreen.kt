@@ -156,7 +156,7 @@ fun SettingsScreen(
             // 用户头像
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(24.dp)
                     .clip(CircleShape)
                     .background(Color(0xFFEEEEEE)),
                 contentAlignment = Alignment.Center
@@ -184,14 +184,13 @@ fun SettingsScreen(
                 }
             }
             
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             
             // 用户名
             Text(
                 text = userData?.name.orEmpty(),
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
-                color = Color(0xFF333333),
                 modifier = Modifier.weight(1f)
             )
             
@@ -199,14 +198,16 @@ fun SettingsScreen(
             Icon(
                 painter = painterResource(id = R.drawable.ic_chevron_right),
                 contentDescription = "Edit Profile",
-                tint = Color(0xFFCCCCCC)
+                tint = Color(0xFF999999)
             )
         }
         
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(20.dp))
         
         // 硬件类别名分组
         SectionTitle(text = "Hardware class name")
+        
+        Spacer(modifier = Modifier.height(10.dp))
         
         Column(
             modifier = Modifier
@@ -244,10 +245,12 @@ fun SettingsScreen(
             )
         }
         
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(20.dp))
         
         // 服务协议分组
         SectionTitle(text = "Service agreement")
+        
+        Spacer(modifier = Modifier.height(10.dp))
         
         Column(
             modifier = Modifier
@@ -269,10 +272,12 @@ fun SettingsScreen(
             )
         }
         
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(20.dp))
         
         // 关于部分分组
         SectionTitle(text = "About")
+        
+        Spacer(modifier = Modifier.height(10.dp))
         
         Column(
             modifier = Modifier
@@ -301,15 +306,15 @@ fun SettingsScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Version update",
-                    fontSize = 16.sp,
+                    text = "Version",
+                    fontSize = 13.sp,
                     color = Color(0xFF333333)
                 )
                 
                 Text(
                     text = version,
-                    fontSize = 16.sp,
-                    color = Color(0xFF999999)
+                    fontSize = 13.sp,
+                    color = Color(0xFF666666)
                 )
             }
         }
@@ -327,8 +332,8 @@ fun SettingsScreen(
         ) {
             Text(
                 text = "Log out",
-                color = Color.Red,
-                fontSize = 12.sp,
+                color = Color(0xFFFF4D72),
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Normal,
             )
         }
@@ -362,22 +367,6 @@ fun SettingsScreen(
                 isLoading = isLoggingOut
             )
         }
-        
-        // 底部指示器
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(40.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0xFFDDDDDD))
-            )
-        }
     }
 }
 
@@ -402,7 +391,7 @@ private fun LogoutConfirmationDialog(
                 Column(modifier = Modifier.padding(24.dp)) {
                     Text(
                         text = "Log out",
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF3D4A8E),
                         modifier = Modifier.fillMaxWidth(),
@@ -413,7 +402,7 @@ private fun LogoutConfirmationDialog(
                     
                     Text(
                         text = "Logging out will not result in the loss of any data. You can still log in to your account.",
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         color = Color.Black,
                         lineHeight = 20.sp,
                         modifier = Modifier.fillMaxWidth(),
@@ -422,13 +411,13 @@ private fun LogoutConfirmationDialog(
                 }
                 
                 // 水平分隔线
-                HorizontalDivider(color = Color(0xFFE5E5E5), thickness = 1.dp)
+                HorizontalDivider(color = Color(0xFFDDDDDD), thickness = 0.5.dp)
                 
                 // 按钮行
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(44.dp)
                 ) {
                     // Cancel Button
                     TextButton(
@@ -451,7 +440,7 @@ private fun LogoutConfirmationDialog(
                     }
                     
                     // 垂直分隔线
-                    VerticalDivider(color = Color(0xFFE5E5E5), thickness = 1.dp)
+                    VerticalDivider(color = Color(0xFFDDDDDD), thickness = 0.5.dp)
                     
                     // Log out Button
                     TextButton(
@@ -496,9 +485,8 @@ private fun LogoutConfirmationDialog(
 private fun SectionTitle(text: String) {
     Text(
         text = text,
-        fontSize = 14.sp,
-        color = Color(0xFF999999),
-        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
+        fontSize = 12.sp,
+        color = Color(0xFF666666),
     )
 }
 
@@ -514,19 +502,20 @@ private fun SwitchItem(
     Column {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .fillMaxWidth().height(44.dp)
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = text,
-                fontSize = 16.sp,
+                fontSize = 13.sp,
                 color = Color(0xFF333333),
                 modifier = Modifier.weight(1f)
             )
             
             Switch(
+                modifier = Modifier.width(32.dp).height(20.dp),
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 colors = SwitchDefaults.colors(
@@ -542,9 +531,9 @@ private fun SwitchItem(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(1.dp)
+                .height(0.5.dp)
                 .padding(horizontal = 16.dp)
-                .background(Color(0xFFEEEEEE))
+                .background(Color(0xFFDDDDDD))
         )
     }
 }
@@ -570,7 +559,7 @@ private fun NavigationItem(
         ) {
             Text(
                 text = text,
-                fontSize = 16.sp,
+                fontSize = 13.sp,
                 color = Color(0xFF333333)
             )
             
@@ -578,8 +567,8 @@ private fun NavigationItem(
                 if (value != null) {
                     Text(
                         text = value,
-                        fontSize = 16.sp,
-                        color = Color(0xFF999999),
+                        fontSize = 13.sp,
+                        color = Color(0xFF666666),
                         modifier = Modifier.padding(end = 4.dp)
                     )
                 }
@@ -587,7 +576,7 @@ private fun NavigationItem(
                 Icon(
                     painter = painterResource(id = R.drawable.ic_chevron_right),
                     contentDescription = null,
-                    tint = Color(0xFFCCCCCC)
+                    tint = Color(0xFF999999)
                 )
             }
         }
@@ -597,9 +586,9 @@ private fun NavigationItem(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(1.dp)
+                    .height(0.5.dp)
                     .padding(horizontal = 16.dp)
-                    .background(Color(0xFFEEEEEE))
+                    .background(Color(0xFFDDDDDD))
             )
         }
     }
