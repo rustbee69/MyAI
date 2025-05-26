@@ -1,7 +1,6 @@
 package com.myai.navigation
 
 import android.app.Activity
-import android.content.Intent
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,10 +19,6 @@ import com.myai.ui.auth.AuthUiState
 import com.myai.ui.auth.AuthViewModel
 import com.myai.ui.auth.GoogleAuthHelper
 import com.myai.ui.auth.LoginScreen
-import com.myai.utils.Constants
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
-import com.myai.navigation.WebViewDestination
 import org.koin.androidx.compose.koinViewModel
 
 class LoginScreenDestination : Screen {
@@ -58,16 +53,16 @@ class LoginScreenDestination : Screen {
                         authViewModel.firebaseAuthWithGoogle(account)
                     } else {
                         Log.e(TAG, "ID token is null from Google Sign-In")
-                        Toast.makeText(context, "无法获取Google身份令牌，请重试", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, "Unable to get Google identity token, please try again", Toast.LENGTH_LONG).show()
                     }
                 } catch (e: ApiException) {
                     // Handle sign-in failure
                     Log.e(TAG, "Google sign-in failed with ApiException: ${e.message}", e)
-                    Toast.makeText(context, "Google登录失败: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Google sign-in failed: ${e.message}", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
                     // Catch any other exceptions
                     Log.e(TAG, "Unexpected error during Google sign-in: ${e.message}", e)
-                    Toast.makeText(context, "登录过程中发生错误: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Error occurred during sign-in: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             } else {
                 Log.d(TAG, "Google Sign-In was cancelled or failed with resultCode: ${result.resultCode}")

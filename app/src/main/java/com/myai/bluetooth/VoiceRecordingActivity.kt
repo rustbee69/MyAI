@@ -596,7 +596,7 @@ class VoiceRecordingActivity : ComponentActivity() {
                     Manifest.permission.RECORD_AUDIO
                 ) != PackageManager.PERMISSION_GRANTED
             ) {
-                Toast.makeText(context, "需要录音权限", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Recording permission required", Toast.LENGTH_SHORT).show()
                 return false
             }
             
@@ -625,7 +625,7 @@ class VoiceRecordingActivity : ComponentActivity() {
             )
             
             if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
-                Toast.makeText(context, "无法初始化录音", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Unable to initialize recording", Toast.LENGTH_SHORT).show()
                 return false
             }
             
@@ -648,11 +648,11 @@ class VoiceRecordingActivity : ComponentActivity() {
                 }
             }
             
-            Toast.makeText(context, "开始录音", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Recording started", Toast.LENGTH_SHORT).show()
             return true
         } catch (e: Exception) {
             Log.e("VoiceRecording", "Error starting recording: ${e.message}")
-            Toast.makeText(context, "录音启动失败: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Failed to start recording: ${e.message}", Toast.LENGTH_SHORT).show()
             stopRecording()
             return false
         }
@@ -690,16 +690,16 @@ class VoiceRecordingActivity : ComponentActivity() {
                 // 验证文件是否是有效的WAV文件
                 val isValidWav = validateWavFile(outputFile!!)
                 if (isValidWav) {
-                    Toast.makeText(this, "录音已保存为WAV格式: ${outputFile?.name}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Recording saved in WAV format: ${outputFile?.name}", Toast.LENGTH_SHORT).show()
                     Log.d("VoiceRecording", "Recording saved as WAV: ${outputFile?.absolutePath}")
                 } else {
                     Log.e("VoiceRecording", "Generated WAV file validation failed")
-                    Toast.makeText(this, "WAV文件格式可能不正确", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "WAV file format may be incorrect", Toast.LENGTH_SHORT).show()
                 }
             } else {
                 outputStream?.close()
                 outputStream = null
-                Toast.makeText(this, "录音太短，无法保存", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Recording too short, cannot save", Toast.LENGTH_SHORT).show()
             }
             
             // Stop Bluetooth SCO
@@ -787,7 +787,7 @@ class VoiceRecordingActivity : ComponentActivity() {
             if (file.extension.equals("wav", ignoreCase = true)) {
                 // 检查WAV文件大小
                 if (file.length() < 44) { // WAV头至少44字节
-                    Toast.makeText(this, "WAV文件格式错误或文件太小", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "WAV file format error or file too small", Toast.LENGTH_SHORT).show()
                     Log.e("VoiceRecording", "WAV file too small: ${file.length()} bytes")
                     return
                 }
@@ -796,7 +796,7 @@ class VoiceRecordingActivity : ComponentActivity() {
             }
             
             // 如果是其他格式，尝试直接播放
-            Toast.makeText(this, "尝试播放文件: ${file.name}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Attempting to play file: ${file.name}", Toast.LENGTH_SHORT).show()
             playWavFile(file)
             
         } catch (e: Exception) {
@@ -824,7 +824,7 @@ class VoiceRecordingActivity : ComponentActivity() {
             
             // 检查文件大小
             if (file.length() == 0L) {
-                Toast.makeText(this, "文件为空", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "File is empty", Toast.LENGTH_SHORT).show()
                 Log.e("VoiceRecording", "File is empty: ${file.absolutePath}")
                 return
             }

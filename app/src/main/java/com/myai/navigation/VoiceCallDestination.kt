@@ -213,11 +213,11 @@ class VoiceCallDestination : Screen {
                                 Log.d(TAG, "成功调用权限请求")
                             } catch (e: Exception) {
                                 Log.e(TAG, "请求权限时出错", e)
-                                Toast.makeText(context, "请求权限失败，请重试", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Permission request failed, please try again", Toast.LENGTH_SHORT).show()
                             }
                         }
                     }) {
-                        Text("授予权限")
+                        Text("Grant Permission")
                     }
                 },
                 dismissButton = {
@@ -228,7 +228,7 @@ class VoiceCallDestination : Screen {
                         // 但不调用可能触发导航的方法
                         coordinator.setMutedState()
                     }) {
-                        Text("取消")
+                        Text("Cancel")
                     }
                 }
             )
@@ -239,8 +239,8 @@ class VoiceCallDestination : Screen {
             Log.d(TAG, "显示前往设置对话框")
             AlertDialog(
                 onDismissRequest = { /* 禁止点击外部关闭 */ },
-                title = { Text("需要录音权限") },
-                text = { Text("语音通话功能需要录音权限，但您已经拒绝了此权限。\n\n请前往设置页面手动开启权限，以便使用语音通话功能。") },
+                title = { Text("Recording Permission Required") },
+                text = { Text("The voice call feature requires recording permission, but you have denied this permission.\n\nPlease go to the settings page to manually enable the permission in order to use the voice call feature.") },
                 confirmButton = {
                     TextButton(onClick = {
                         Log.d(TAG, "点击前往设置按钮")
@@ -254,10 +254,10 @@ class VoiceCallDestination : Screen {
                             Log.d(TAG, "成功打开设置页面")
                         } catch (e: Exception) {
                             Log.e(TAG, "打开设置页面失败", e)
-                            Toast.makeText(context, "无法打开设置页面", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Cannot open settings page", Toast.LENGTH_SHORT).show()
                         }
                     }) {
-                        Text("前往设置")
+                        Text("Go to Settings")
                     }
                 },
                 dismissButton = {
@@ -267,7 +267,7 @@ class VoiceCallDestination : Screen {
                         // 使用安全方法设置静音状态，避免触发导航
                         coordinator.setMutedState()
                     }) {
-                        Text("取消")
+                        Text("Cancel")
                     }
                 }
             )

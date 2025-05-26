@@ -179,7 +179,7 @@ class VoiceCallCoordinator(
     private fun startRecording() {
         if (!hasRecordPermission()) {
             Log.d(TAG, "没有录音权限，无法开始录音")
-            viewModel.onRecordingError("无法获取录音权限")
+            viewModel.onRecordingError("Cannot obtain recording permission")
             return
         }
         

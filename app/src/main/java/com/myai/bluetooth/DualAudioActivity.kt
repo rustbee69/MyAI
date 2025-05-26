@@ -549,7 +549,7 @@ class DualAudioActivity : ComponentActivity() {
                     Manifest.permission.RECORD_AUDIO
                 ) != PackageManager.PERMISSION_GRANTED
             ) {
-                Toast.makeText(context, "需要录音权限", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Recording permission required", Toast.LENGTH_SHORT).show()
                 return false
             }
             
@@ -573,7 +573,7 @@ class DualAudioActivity : ComponentActivity() {
             )
             
             if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
-                Toast.makeText(context, "无法初始化录音", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Unable to initialize recording", Toast.LENGTH_SHORT).show()
                 return false
             }
             
@@ -596,11 +596,11 @@ class DualAudioActivity : ComponentActivity() {
                 }
             }
             
-            Toast.makeText(context, "开始录音", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Recording started", Toast.LENGTH_SHORT).show()
             return true
         } catch (e: Exception) {
             Log.e("DualAudio", "Error starting recording: ${e.message}")
-            Toast.makeText(context, "录音启动失败: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Failed to start recording: ${e.message}", Toast.LENGTH_SHORT).show()
             stopRecording()
             return false
         }
@@ -630,7 +630,7 @@ class DualAudioActivity : ComponentActivity() {
                 Log.d("DualAudio", "Stopped Bluetooth SCO for recording")
             }
             
-            Toast.makeText(this, "录音已保存: ${outputFile?.name}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Recording saved: ${outputFile?.name}", Toast.LENGTH_SHORT).show()
             Log.d("DualAudio", "Recording saved: ${outputFile?.absolutePath}")
         } catch (e: Exception) {
             Log.e("DualAudio", "Error stopping recording: ${e.message}")
@@ -646,7 +646,7 @@ class DualAudioActivity : ComponentActivity() {
             // Get resource ID for the audio file
             val resourceId = resources.getIdentifier("a", "raw", packageName)
             if (resourceId == 0) {
-                Toast.makeText(context, "找不到音频文件", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Audio file not found", Toast.LENGTH_SHORT).show()
                 return false
             }
             
