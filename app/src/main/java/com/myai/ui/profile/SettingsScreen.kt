@@ -335,11 +335,13 @@ fun SettingsScreen(
                 onClick = onContactUsClick
             )
             
-            // 计费
-            NavigationItem(
-                text = "Billing",
-                onClick = onBillingClick
-            )
+            // 计费 - 只对VIP用户显示
+            if (userData?.isVip == true) {
+                NavigationItem(
+                    text = "Billing",
+                    onClick = onBillingClick
+                )
+            }
             
             // 版本更新
             Row(
