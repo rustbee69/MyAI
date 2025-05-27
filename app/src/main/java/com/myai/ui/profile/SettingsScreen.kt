@@ -195,11 +195,6 @@ fun SettingsScreen(
         
         Spacer(modifier = Modifier.height(20.dp))
         
-        // 硬件类别名分组
-        SectionTitle(text = "Hardware class name")
-        
-        Spacer(modifier = Modifier.height(10.dp))
-        
         Column(
             modifier = Modifier
                 .fillMaxWidth()
