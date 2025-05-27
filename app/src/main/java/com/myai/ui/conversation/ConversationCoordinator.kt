@@ -173,6 +173,10 @@ class ConversationCoordinator(
         // 加载指定的会话
         viewModel.loadConversation(conversationId)
     }
+    
+    fun onInterrupt() {
+        //viewModel.onInterrupt() todo
+    }
 }
 
 /**

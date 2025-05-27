@@ -21,7 +21,8 @@ data class ConversationActions(
     val onNewConversation: () -> Unit = {},
     val onVoiceCall: () -> Unit = {},
     val onConversationClick: (String) -> Unit = {},  // 添加会话点击回调
-    val onRetry: () -> Unit = {}  // 添加重试操作回调
+    val onRetry: () -> Unit = {}, // 添加重试操作回调
+    val onInterrupt: () -> Unit = {},
 )
 
 /**
@@ -45,7 +46,8 @@ fun rememberConversationActions(coordinator: ConversationCoordinator): Conversat
             onNewConversation = coordinator::onNewConversation,
             onVoiceCall = coordinator::onVoiceCall,
             onConversationClick = coordinator::onConversationClick,
-            onRetry = coordinator::onRetry
+            onRetry = coordinator::onRetry,
+            onInterrupt = coordinator::onInterrupt
         )
     }
 }

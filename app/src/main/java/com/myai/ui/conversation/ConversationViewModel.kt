@@ -85,7 +85,7 @@ class ConversationViewModel(
             _uiStateFlow.value = ConversationUiState.Success(isInitialLoading = true)
             
             try {
-                val title = "新会话" // 默认标题
+                val title = "New Conversation" // 默认标题
                 val result = conversationRepository.createConversation(title)
                 
                 result.onSuccess { conversation ->
