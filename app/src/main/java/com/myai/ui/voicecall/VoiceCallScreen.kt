@@ -140,88 +140,9 @@ fun VoiceCallContent(
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             // 上部空白区域
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(150.dp))
             
-            // AI头像和状态 - 中间区域
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    // AI头像
-                    AiAvatar(callState)
-                    
-                    Spacer(modifier = Modifier.height(48.dp))
-                    
-                    // 状态指示
-                    when (callState) {
-                        is VoiceCallState.Loading -> {
-                            StatusIndicator(IndicatorMode.DOTS)
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text("Processing...", color = Color.Gray)
-                        }
-                        
-                        is VoiceCallState.UserSpeaking -> {
-                            StatusIndicator(IndicatorMode.DOTS_WAVE)
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                "Is there anything you want to know?",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.Gray,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 32.dp)
-                            )
-                        }
-                        
-                        is VoiceCallState.Recording -> {
-                            StatusIndicator(IndicatorMode.DOTS_WAVE)
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                "Recording your voice...",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.Gray,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 32.dp)
-                            )
-                        }
-                        
-                        is VoiceCallState.AIAnswering -> {
-                            // AI回答时显示文本
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                callState.text,
-                                style = MaterialTheme.typography.bodyLarge,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 32.dp)
-                            )
-                        }
-                        
-                        is VoiceCallState.Muted -> {
-                            StatusIndicator(IndicatorMode.DOTS)
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                "Microphone is muted",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.Gray,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 32.dp)
-                            )
-                        }
-                        
-                        is VoiceCallState.Error -> {
-                            Text(
-                                callState.message,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.error,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp)
-                            )
-                        }
-                    }
-                }
-            }
+            AiAvatar(callState)
             
             // 底部控制区域
             CallControls(
@@ -244,7 +165,7 @@ fun AiAvatar(callState: VoiceCallState) {
     // 根据状态选择对应动画
     val assetName = when (callState) {
         is VoiceCallState.AIAnswering -> "response.json"
-        is VoiceCallState.UserSpeaking, VoiceCallState.Recording -> "think.json"
+        is VoiceCallState.UserSpeaking -> "think.json"
         else -> "appear.json"
     }
     
@@ -419,78 +340,137 @@ fun CallControls(
     onStartRecording: () -> Unit,
     onStopRecording: () -> Unit
 ) {
-    // 显示中断按钮 - 当AI正在回答时
-    if (callState is VoiceCallState.AIAnswering) {
-        Box(
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        when (callState) {
+            is VoiceCallState.Muted -> {
+                StatusIndicator(IndicatorMode.DOTS)
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    "Muted",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.Gray,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 32.dp)
+                )
+            }
+            
+            is VoiceCallState.UserSpeaking -> {
+                StatusIndicator(IndicatorMode.DOTS_WAVE)
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    "Please speak",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.Gray,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 32.dp)
+                )
+            }
+            
+            //用户说完 发送接口 语音转文字 发送文字 response转语音过程 （较长
+            is VoiceCallState.Loading -> {
+                StatusIndicator(IndicatorMode.DOTS)
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("Loading...", color = Color.Gray)
+            }
+            
+            is VoiceCallState.AIAnswering -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    InterruptButton(onClick = onInterrupt)
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                // AI回答时不显示文本
+                Text(
+                    text = "Interrupted by clicking",
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 32.dp)
+                )
+            }
+            
+            is VoiceCallState.Error -> {
+                Text(
+                    callState.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp)
+                )
+            }
+        }
+        
+        Spacer(modifier = Modifier.height(32.dp))
+        
+        // 底部控制按钮
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 16.dp),
-            contentAlignment = Alignment.Center
+                .padding(bottom = 32.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            InterruptButton(onClick = onInterrupt)
+            // 记录前一个状态的静音状态以便在转换时保持一致性
+            // 使用remember保存用户的静音选择
+            val userMuteChoice = remember { mutableStateOf(false) }
+            
+            // 静音按钮状态
+            val isMuted = when (callState) {
+                // 明确的静音状态
+                is VoiceCallState.Muted -> {
+                    // 在转到静音状态时记录用户选择
+                    userMuteChoice.value = true
+                    true
+                }
+                // AI回答时，使用状态中保存的用户静音意图
+                is VoiceCallState.AIAnswering -> {
+                    // 在AIAnswering状态中已经有isUserMuted字段
+                    userMuteChoice.value = callState.isUserMuted
+                    callState.isUserMuted
+                }
+                // 加载状态时保持与前一个状态相同的静音样式
+                is VoiceCallState.Loading -> {
+                    // 保持用户先前的静音选择
+                    userMuteChoice.value
+                }
+                // 其他状态下重置用户选择
+                else -> {
+                    userMuteChoice.value = false
+                    false
+                }
+            }
+            
+            // 检查是否有权限错误
+            val permissionError = when {
+                callState is VoiceCallState.Error &&
+                        callState.message.contains("permission", ignoreCase = true) -> true
+                
+                else -> false
+            }
+            
+            // 麦克风按钮
+            MuteButton(
+                isMuted = isMuted,
+                onClick = onMuteToggle,
+                // 当AI回答或加载时按钮仍然禁用，但保留用户选择的视觉样式
+                enabled = callState !is VoiceCallState.AIAnswering &&
+                        callState !is VoiceCallState.Loading &&
+                        !permissionError, // 权限被拒绝时禁用按钮
+                isRecording = callState is VoiceCallState.UserSpeaking
+            )
+            
+            // 结束通话按钮
+            EndCallButton(onClick = onEndCall)
         }
+        
+        
     }
     
-    // 底部控制按钮
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 32.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // 记录前一个状态的静音状态以便在转换时保持一致性
-        // 使用remember保存用户的静音选择
-        val userMuteChoice = remember { mutableStateOf(false) }
-        
-        // 静音按钮状态
-        val isMuted = when (callState) {
-            // 明确的静音状态
-            is VoiceCallState.Muted -> {
-                // 在转到静音状态时记录用户选择
-                userMuteChoice.value = true
-                true
-            }
-            // AI回答时，使用状态中保存的用户静音意图
-            is VoiceCallState.AIAnswering -> {
-                // 在AIAnswering状态中已经有isUserMuted字段
-                userMuteChoice.value = callState.isUserMuted
-                callState.isUserMuted
-            }
-            // 加载状态时保持与前一个状态相同的静音样式
-            is VoiceCallState.Loading -> {
-                // 保持用户先前的静音选择
-                userMuteChoice.value
-            }
-            // 其他状态下重置用户选择
-            else -> {
-                userMuteChoice.value = false
-                false
-            }
-        }
-        
-        // 检查是否有权限错误
-        val permissionError = when {
-            callState is VoiceCallState.Error &&
-                    callState.message.contains("permission", ignoreCase = true) -> true
-            
-            else -> false
-        }
-        
-        // 麦克风按钮
-        MuteButton(
-            isMuted = isMuted,
-            onClick = onMuteToggle,
-            // 当AI回答或加载时按钮仍然禁用，但保留用户选择的视觉样式
-            enabled = callState !is VoiceCallState.AIAnswering &&
-                    callState !is VoiceCallState.Loading &&
-                    !permissionError, // 权限被拒绝时禁用按钮
-            isRecording = callState is VoiceCallState.UserSpeaking
-        )
-        
-        // 结束通话按钮
-        EndCallButton(onClick = onEndCall)
-    }
 }
 
 /**
@@ -670,33 +650,13 @@ fun RecordButton(
  */
 @Composable
 fun InterruptButton(onClick: () -> Unit) {
-    var isPressed by remember { mutableStateOf(false) }
-    
     // 中断按钮使用更明显的按钮样式
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.errorContainer)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Stop,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error
-            )
-            Text(
-                text = "Tap to interrupt",
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onErrorContainer
-            )
-        }
-    }
+    Icon(
+        modifier = Modifier.clickable(onClick = onClick),
+        imageVector = Icons.Rounded.Stop,
+        contentDescription = null,
+        tint = Color(0xFF979797)
+    )
 }
 
 /**

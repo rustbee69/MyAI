@@ -140,13 +140,6 @@ class VoiceCallViewModel(
     }
     
     /**
-     * 设置录音状态
-     */
-    fun onRecording() {
-        _callState.value = VoiceCallState.Recording
-    }
-    
-    /**
      * 检查当前是否处于用户说话状态
      * @return true 如果当前是用户说话状态
      */

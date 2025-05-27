@@ -30,11 +30,6 @@ sealed class VoiceCallState {
     object Loading : VoiceCallState()
     
     /**
-     * 录音状态 - 正在录音中
-     */
-    object Recording : VoiceCallState()
-    
-    /**
      * 错误状态
      */
     data class Error(val message: String) : VoiceCallState()
