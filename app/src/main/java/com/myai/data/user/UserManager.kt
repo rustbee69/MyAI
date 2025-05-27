@@ -71,6 +71,8 @@ class UserManagerImpl(
             val isVip = UserPreferences.getVipStatusFlow(context).first()
             val avatarUrl = UserPreferences.getAvatarUrlFlow(context).first()
             val email = UserPreferences.getEmailFlow(context).first() ?: ""
+            val enableHistoryContext = UserPreferences.getEnableHistoryContextFlow(context).first()
+            val enableKnowledgeBase = UserPreferences.getEnableKnowledgeBaseFlow(context).first()
             
             // 使用从 DataStore 获取的值创建用户对象
             val user = User(
@@ -80,12 +82,15 @@ class UserManagerImpl(
                 nickname = null, // 没有存储昵称，使用默认值
                 avatar = avatarUrl,
                 isVip = isVip,
-                vipExpiryDate = null  // 如果你在UserPreferences中有存储这个值，则可以获取
+                vipExpiryDate = null,  // 如果你在UserPreferences中有存储这个值，则可以获取
+                enableHistoryContext = enableHistoryContext,
+                enableKnowledgeBase = enableKnowledgeBase
             )
             
             // 更新用户数据流
             _userData.value = user
-            Log.d(TAG, "从 DataStore 加载用户数据成功: 用户名=$username, 头像=$avatarUrl, VIP=$isVip, 邮箱=$email")
+            Log.d(TAG, "从 DataStore 加载用户数据成功: 用户名=$username, 头像=$avatarUrl, VIP=$isVip, 邮箱=$email, "
+                + "开启历史对话作为知识库=$enableHistoryContext, 开启知识库=$enableKnowledgeBase")
         } catch (e: Exception) {
             Log.e(TAG, "从 DataStore 加载用户数据失败", e)
         }
@@ -114,8 +119,16 @@ class UserManagerImpl(
             }
             
             // 保存邮箱
-                UserPreferences.saveEmail(context, it.email)
-                Log.d(TAG, "保存邮箱: $it.email")
+            UserPreferences.saveEmail(context, it.email)
+            Log.d(TAG, "保存邮箱: ${it.email}")
+            
+            // 保存知识库设置
+            UserPreferences.saveEnableKnowledgeBase(context, it.enableKnowledgeBase == true)
+            Log.d(TAG, "保存开启知识库设置: ${it.enableKnowledgeBase}")
+            
+            // 保存历史对话作为知识库设置
+            UserPreferences.saveEnableHistoryContext(context, it.enableHistoryContext == true)
+            Log.d(TAG, "保存开启历史对话作为知识库设置: ${it.enableHistoryContext}")
             
             // 更新内存中的用户数据流
             _userData.value = it
@@ -324,6 +337,56 @@ class UserManagerImpl(
         } catch (e: Exception) {
             Log.e(TAG, "删除账号出现异常", e)
             Result.failure(e)
+        }
+    }
+    
+    /**
+     * 切换历史会话上下文功能
+     * @param enable 是否启用历史会话上下文
+     * @return Result<User> 更新后的用户信息
+     */
+    override suspend fun toggleHistoryContext(enable: Boolean): Result<User> = withContext(Dispatchers.IO) {
+        try {
+            Log.d(TAG, "调用切换历史会话上下文API: enable=$enable")
+            val result = authRepository.toggleHistoryContext(enable)
+            
+            result.onSuccess { user ->
+                // 获取成功后保存到本地
+                persistUserData(user)
+                Log.d(TAG, "历史会话上下文功能更新成功: $enable")
+            }.onFailure { exception ->
+                Log.e(TAG, "切换历史会话上下文失败", exception)
+            }
+            
+            return@withContext result
+        } catch (e: Exception) {
+            Log.e(TAG, "切换历史会话上下文出现异常", e)
+            return@withContext Result.failure(e)
+        }
+    }
+    
+    /**
+     * 切换知识库功能
+     * @param enable 是否启用知识库
+     * @return Result<User> 更新后的用户信息
+     */
+    override suspend fun toggleKnowledgeBase(enable: Boolean): Result<User> = withContext(Dispatchers.IO) {
+        try {
+            Log.d(TAG, "调用切换知识库API: enable=$enable")
+            val result = authRepository.toggleKnowledgeBase(enable)
+            
+            result.onSuccess { user ->
+                // 获取成功后保存到本地
+                persistUserData(user)
+                Log.d(TAG, "知识库功能更新成功: $enable")
+            }.onFailure { exception ->
+                Log.e(TAG, "切换知识库失败", exception)
+            }
+            
+            return@withContext result
+        } catch (e: Exception) {
+            Log.e(TAG, "切换知识库出现异常", e)
+            return@withContext Result.failure(e)
         }
     }
 }

@@ -77,4 +77,18 @@ interface IUserManager {
      * @return Result<Unit> 删除结果
      */
     suspend fun deleteAccount(): Result<Unit>
+    
+    /**
+     * 切换历史会话上下文功能
+     * @param enable 是否启用历史会话上下文
+     * @return Result<User> 更新后的用户信息
+     */
+    suspend fun toggleHistoryContext(enable: Boolean): Result<User>
+    
+    /**
+     * 切换知识库功能
+     * @param enable 是否启用知识库
+     * @return Result<User> 更新后的用户信息
+     */
+    suspend fun toggleKnowledgeBase(enable: Boolean): Result<User>
 }

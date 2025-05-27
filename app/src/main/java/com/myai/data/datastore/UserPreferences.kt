@@ -16,6 +16,8 @@ object UserPreferences {
     private val KEY_IS_VIP = booleanPreferencesKey("is_vip")
     private val KEY_AVATAR_URL = stringPreferencesKey("avatar_url")
     private val KEY_EMAIL = stringPreferencesKey("email")
+    private val KEY_ENABLE_HISTORY_CONTEXT = booleanPreferencesKey("enable_history_context")
+    private val KEY_ENABLE_KNOWLEDGE_BASE = booleanPreferencesKey("enable_knowledge_base")
     
     // Save username
     suspend fun saveUsername(context: Context, username: String) {
@@ -109,7 +111,49 @@ object UserPreferences {
             prefs.remove(KEY_IS_VIP)
             prefs.remove(KEY_AVATAR_URL)
             prefs.remove(KEY_EMAIL)
+            prefs.remove(KEY_ENABLE_HISTORY_CONTEXT)
+            prefs.remove(KEY_ENABLE_KNOWLEDGE_BASE)
         }
+    }
+    
+    // 保存是否开启历史对话作为知识库
+    suspend fun saveEnableHistoryContext(context: Context, enabled: Boolean) {
+        // 保存到DataStore
+        context.dataStore.edit { prefs ->
+            prefs[KEY_ENABLE_HISTORY_CONTEXT] = enabled
+        }
+    }
+    
+    // 获取是否开启历史对话作为知识库的流
+    fun getEnableHistoryContextFlow(context: Context): Flow<Boolean> =
+        context.dataStore.data.map { prefs ->
+            prefs[KEY_ENABLE_HISTORY_CONTEXT] ?: false
+        }
+    
+    // 获取是否开启历史对话作为知识库(同步方法)
+    fun getEnableHistoryContext(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_ENABLE_HISTORY_CONTEXT.name, false)
+    }
+    
+    // 保存是否开启知识库
+    suspend fun saveEnableKnowledgeBase(context: Context, enabled: Boolean) {
+        // 保存到DataStore
+        context.dataStore.edit { prefs ->
+            prefs[KEY_ENABLE_KNOWLEDGE_BASE] = enabled
+        }
+    }
+    
+    // 获取是否开启知识库的流
+    fun getEnableKnowledgeBaseFlow(context: Context): Flow<Boolean> =
+        context.dataStore.data.map { prefs ->
+            prefs[KEY_ENABLE_KNOWLEDGE_BASE] ?: false
+        }
+    
+    // 获取是否开启知识库(同步方法)
+    fun getEnableKnowledgeBase(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_ENABLE_KNOWLEDGE_BASE.name, false)
     }
         
     // Get VIP remaining days 

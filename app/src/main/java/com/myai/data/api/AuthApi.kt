@@ -49,4 +49,20 @@ interface AuthApi {
      */
     @POST("protected/user/delete-account")
     suspend fun deleteAccount(): Response<DeleteAccountResponse>
+    
+    /**
+     * 切换历史会话上下文功能
+     */
+    @POST("protected/user/toggle-history-context")
+    suspend fun toggleHistoryContext(
+        @Body request: ToggleHistoryContextRequest
+    ): Response<UserProfileResponse>
+    
+    /**
+     * 切换知识库功能
+     */
+    @POST("protected/user/toggle-knowledge-base")
+    suspend fun toggleKnowledgeBase(
+        @Body request: ToggleKnowledgeBaseRequest
+    ): Response<UserProfileResponse>
 }

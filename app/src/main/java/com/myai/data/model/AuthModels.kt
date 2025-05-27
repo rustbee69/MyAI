@@ -23,7 +23,9 @@ data class User(
     val isVip: Boolean = false,
     val avatar: String? = null,
     val vipExpiryDate: Long? = null, // 添加VIP过期时间字段
-    val loginType: String? = null // 添加登录方式字段: google, email
+    val loginType: String? = null, // 添加登录方式字段: google, email
+    val enableHistoryContext: Boolean? = false, // 开启历史对话作为知识库
+    val enableKnowledgeBase: Boolean? = false // 开启知识库
 )
 
 data class VerifyLoginResponse(
@@ -56,4 +58,12 @@ data class UpdateAvatarResponse(
     val success: Boolean,
     val message: String,
     val user: User
+)
+
+data class ToggleHistoryContextRequest(
+    val enable: Boolean
+)
+
+data class ToggleKnowledgeBaseRequest(
+    val enable: Boolean
 )

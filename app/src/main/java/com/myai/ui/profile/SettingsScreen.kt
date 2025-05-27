@@ -83,10 +83,21 @@ fun SettingsScreen(
     forceRefresh: Boolean = false
 ) {
     // 状态变量
-    var startKnowledgeBase by remember { mutableStateOf(false) }
-    var enableHistoricalConversations by remember { mutableStateOf(false) }
     var showLogoutConfirmation by remember { mutableStateOf(false) }
     var isLoggingOut by remember { mutableStateOf(false) }
+    
+    // 开关状态加载状态
+    var isKnowledgeBaseLoading by remember { mutableStateOf(false) }
+    var isHistoryContextLoading by remember { mutableStateOf(false) }
+    
+    // 获取用户数据流
+    val userDataFlow = userManager.getUserFlow()
+    // 将数据流转换为状态
+    val userData = userDataFlow.collectAsState(initial = User("", "", "")).value
+    
+    // 根据用户配置初始化开关状态
+    var startKnowledgeBase by remember(userData) { mutableStateOf(userData?.enableKnowledgeBase == true) }
+    var enableHistoricalConversations by remember(userData) { mutableStateOf(userData?.enableHistoryContext == true) }
     val scrollState = rememberScrollState()
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -100,11 +111,6 @@ fun SettingsScreen(
         }
     }
     val version = remember { "V${packageInfo?.versionName ?: "1.0"}" }
-    
-    // 获取用户数据流
-    val userDataFlow = userManager.getUserFlow()
-    // 将数据流转换为状态
-    val userData = userDataFlow.collectAsState(initial = User("", "", "")).value
     
     Column(
         modifier = Modifier
@@ -205,14 +211,66 @@ fun SettingsScreen(
             SwitchItem(
                 text = "Start the knowledge base",
                 checked = startKnowledgeBase,
-                onCheckedChange = { startKnowledgeBase = it }
+                isLoading = isKnowledgeBaseLoading,
+                onCheckedChange = { newValue ->
+                    // 这里暂时不更新本地状态，等待API调用成功后更新
+                    
+                    // 设置加载状态
+                    isKnowledgeBaseLoading = true
+                    
+                    // 调用API更新设置
+                    coroutineScope.launch {
+                        try {
+                            val result = userManager.toggleKnowledgeBase(newValue)
+                            result.onSuccess { updatedUser ->
+                                // API调用成功，更新本地状态
+                                startKnowledgeBase = updatedUser.enableKnowledgeBase == true
+                                Log.d("SettingsScreen", "知识库设置已更新为: ${updatedUser.enableKnowledgeBase}")
+                            }.onFailure { error ->
+                                // API调用失败，保持原来的开关状态
+                                Log.e("SettingsScreen", "知识库设置更新失败", error)
+                            }
+                        } catch (e: Exception) {
+                            Log.e("SettingsScreen", "切换知识库设置时发生异常", e)
+                        } finally {
+                            // 结束加载状态
+                            isKnowledgeBaseLoading = false
+                        }
+                    }
+                }
             )
             
             // 历史对话作为知识库
             SwitchItem(
                 text = "Enable historical conversations as the knowledge base",
                 checked = enableHistoricalConversations,
-                onCheckedChange = { enableHistoricalConversations = it }
+                isLoading = isHistoryContextLoading,
+                onCheckedChange = { newValue ->
+                    // 这里暂时不更新本地状态，等待API调用成功后更新
+                    
+                    // 设置加载状态
+                    isHistoryContextLoading = true
+                    
+                    // 调用API更新设置
+                    coroutineScope.launch {
+                        try {
+                            val result = userManager.toggleHistoryContext(newValue)
+                            result.onSuccess { updatedUser ->
+                                // API调用成功，更新本地状态
+                                enableHistoricalConversations = updatedUser.enableHistoryContext == true
+                                Log.d("SettingsScreen", "历史对话作为知识库设置已更新为: ${updatedUser.enableHistoryContext}")
+                            }.onFailure { error ->
+                                // API调用失败，保持原来的开关状态
+                                Log.e("SettingsScreen", "历史对话作为知识库设置更新失败", error)
+                            }
+                        } catch (e: Exception) {
+                            Log.e("SettingsScreen", "切换历史对话作为知识库设置时发生异常", e)
+                        } finally {
+                            // 结束加载状态
+                            isHistoryContextLoading = false
+                        }
+                    }
+                }
             )
             
             // 语言选择
@@ -484,7 +542,8 @@ private fun SectionTitle(text: String) {
 private fun SwitchItem(
     text: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    isLoading: Boolean = false
 ) {
     Column {
         Row(
@@ -503,20 +562,32 @@ private fun SwitchItem(
                     .padding(end = 48.dp)
             )
             
-            Switch(
-                modifier = Modifier
-                    .padding(end = 12.dp)
-                    .width(32.dp)
-                    .height(20.dp),
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = Color(0xFF3D4A8E),
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = Color(0xFFDDDDDD)
+            if (isLoading) {
+                // 显示加载状态
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .padding(end = 12.dp)
+                        .size(20.dp),
+                    color = Color(0xFF3D4A8E),
+                    strokeWidth = 2.dp
                 )
-            )
+            } else {
+                // 显示开关
+                Switch(
+                    modifier = Modifier
+                        .padding(end = 12.dp)
+                        .width(32.dp)
+                        .height(20.dp),
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = Color(0xFF3D4A8E),
+                        uncheckedThumbColor = Color.White,
+                        uncheckedTrackColor = Color(0xFFDDDDDD)
+                    )
+                )
+            }
         }
         
         // 添加分隔线
@@ -588,67 +659,60 @@ private fun NavigationItem(
 
 
 /**
+ * 用于预览目的的UserManager实现
+ */
+class PreviewUserManager : IUserManager {
+    private val previewUser = User(
+        id = "",
+        email = "user@example.com",
+        name = "Preview User",
+        nickname = "Preview",
+        isVip = false,
+        avatar = "",
+        enableHistoryContext = true,
+        enableKnowledgeBase = false
+    )
+    
+    override suspend fun persistUserData(user: User?) {}
+    
+    override suspend fun saveToken(token: String) {}
+    
+    override fun getTokenFlow(): Flow<String?> = flowOf("preview-token")
+    
+    override fun getUserFlow(): Flow<User?> = flowOf(previewUser)
+    
+    override suspend fun saveAuthData(token: String, user: User?) {}
+    
+    override suspend fun fetchUserProfile(): Result<User> = Result.success(previewUser)
+    
+    override suspend fun updateNickname(nickname: String): Result<User> = Result.success(previewUser)
+    
+    override suspend fun updateAvatar(avatarBase64: String): Result<User> = Result.success(previewUser)
+    
+    override suspend fun logout(): Result<LogoutResponse> = Result.success(
+        LogoutResponse(success = true, message = "Logged out", userId = "")
+    )
+    
+    override suspend fun clearLocalUserData() {}
+    
+    override suspend fun deleteAccount(): Result<Unit> = Result.success(Unit)
+    
+    override suspend fun toggleHistoryContext(enable: Boolean): Result<User> = 
+        Result.success(previewUser.copy(enableHistoryContext = enable))
+    
+    override suspend fun toggleKnowledgeBase(enable: Boolean): Result<User> = 
+        Result.success(previewUser.copy(enableKnowledgeBase = enable))
+}
+
+/**
  * SettingBottomSheet的预览函数
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Preview(showBackground = true)
 @Composable
 fun SettingScreenPreview() {
-    val user = User(
-        id = "",
-        email = ",",
-        name = ",",
-        nickname = ",",
-        isVip = false,
-        avatar = "",
-    )
     SettingsScreen(
-        userManager = object : IUserManager {
-            override suspend fun persistUserData(user: User?) {}
-            
-            override suspend fun saveToken(token: String) {}
-            
-            override fun getTokenFlow(): Flow<String?> {
-                return flowOf("")
-            }
-            
-            override fun getUserFlow(): Flow<User?> {
-                return flowOf(user)
-            }
-            
-            override suspend fun saveAuthData(token: String, user: User?) {}
-            
-            override suspend fun fetchUserProfile(): Result<User> {
-                return Result.success(user)
-            }
-            
-            override suspend fun updateNickname(nickname: String): Result<User> {
-                return Result.success(user)
-                
-            }
-            
-            override suspend fun updateAvatar(avatarBase64: String): Result<User> {
-                return Result.success(user)
-                
-            }
-            
-            override suspend fun logout(): Result<LogoutResponse> {
-                return Result.success(
-                    LogoutResponse(
-                        success = true,
-                        message = "",
-                        userId = ""
-                    )
-                )
-            }
-            
-            override suspend fun clearLocalUserData() {}
-            
-            override suspend fun deleteAccount(): Result<Unit> {
-                return Result.success(Unit)
-            }
-            
-        },
+        userManager = PreviewUserManager(),
         onDismiss = {},
         onEditProfileClick = { },
         onLogoutClick = { },

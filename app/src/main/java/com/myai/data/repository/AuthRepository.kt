@@ -6,6 +6,8 @@ import com.myai.data.model.GoogleAuthRequest
 import com.myai.data.model.LogoutResponse
 import com.myai.data.model.RequestCodeRequest
 import com.myai.data.model.RequestCodeResponse
+import com.myai.data.model.ToggleHistoryContextRequest
+import com.myai.data.model.ToggleKnowledgeBaseRequest
 import com.myai.data.model.UpdateAvatarRequest
 import com.myai.data.model.UpdateProfileRequest
 import com.myai.data.model.User
@@ -135,6 +137,42 @@ class AuthRepository(private val authApi: AuthApi) {
             val response = authApi.deleteAccount()
             if (response.isSuccessful && response.body() != null) {
                 Result.success(response.body()!!)
+            } else {
+                Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    
+    /**
+     * 切换历史会话上下文功能
+     * @param enable 是否启用历史会话上下文
+     * @return Result<User> 更新后的用户信息
+     */
+    suspend fun toggleHistoryContext(enable: Boolean): Result<User> = withContext(Dispatchers.IO) {
+        try {
+            val response = authApi.toggleHistoryContext(ToggleHistoryContextRequest(enable))
+            if (response.isSuccessful && response.body() != null) {
+                Result.success(response.body()!!.user)
+            } else {
+                Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    
+    /**
+     * 切换知识库功能
+     * @param enable 是否启用知识库
+     * @return Result<User> 更新后的用户信息
+     */
+    suspend fun toggleKnowledgeBase(enable: Boolean): Result<User> = withContext(Dispatchers.IO) {
+        try {
+            val response = authApi.toggleKnowledgeBase(ToggleKnowledgeBaseRequest(enable))
+            if (response.isSuccessful && response.body() != null) {
+                Result.success(response.body()!!.user)
             } else {
                 Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
             }
