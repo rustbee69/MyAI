@@ -1,6 +1,7 @@
 package com.myai.data.repository
 
 import com.myai.data.api.AuthApi
+import com.myai.data.model.DeleteAccountResponse
 import com.myai.data.model.GoogleAuthRequest
 import com.myai.data.model.LogoutResponse
 import com.myai.data.model.RequestCodeRequest
@@ -117,6 +118,23 @@ class AuthRepository(private val authApi: AuthApi) {
             val response = authApi.updateAvatar(UpdateAvatarRequest(avatarBase64))
             if (response.isSuccessful && response.body() != null) {
                 Result.success(response.body()!!.user)
+            } else {
+                Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    
+    /**
+     * 删除当前用户账户
+     * @return Result<DeleteAccountResponse> 删除账户的结果
+     */
+    suspend fun deleteAccount(): Result<DeleteAccountResponse> = withContext(Dispatchers.IO) {
+        try {
+            val response = authApi.deleteAccount()
+            if (response.isSuccessful && response.body() != null) {
+                Result.success(response.body()!!)
             } else {
                 Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
             }

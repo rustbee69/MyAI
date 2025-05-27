@@ -43,4 +43,10 @@ interface AuthApi {
     suspend fun updateAvatar(
         @Body request: UpdateAvatarRequest
     ): Response<UpdateAvatarResponse>
+    
+    /**
+     * 删除账户
+     */
+    @POST("protected/user/delete-account")
+    suspend fun deleteAccount(): Response<DeleteAccountResponse>
 }

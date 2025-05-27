@@ -300,15 +300,27 @@ class UserManagerImpl(
      */
     override suspend fun deleteAccount(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            // Mock接口，返回成功结果
-            // TODO: 在这里添加真实的API调用逻辑
             Log.d(TAG, "调用删除账号API")
+            val result = authRepository.deleteAccount()
             
-            // 模拟删除成功，返回成功结果
-            // 删除成功后清除本地数据
-            clearLocalUserData()
+            result.onSuccess { response -> 
+                if (response.success) {
+                    // 删除成功后清除本地数据
+                    clearLocalUserData()
+                    Log.d(TAG, "账号删除成功: ${response.message}")
+                    return@withContext Result.success(Unit)
+                } else {
+                    // 返回成功但API操作失败
+                    Log.e(TAG, "账号删除失败: ${response.message}")
+                    return@withContext Result.failure(Exception(response.message))
+                }
+            }.onFailure { exception ->
+                Log.e(TAG, "删除账号API调用失败", exception)
+                return@withContext Result.failure(exception)
+            }
             
-            Result.success(Unit)
+            // 如果上面的onSuccess或onFailure没有返回，这里提供默认返回值
+            Result.failure(Exception("delete account error"))
         } catch (e: Exception) {
             Log.e(TAG, "删除账号出现异常", e)
             Result.failure(e)
