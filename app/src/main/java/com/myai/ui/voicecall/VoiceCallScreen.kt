@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
@@ -81,10 +83,16 @@ fun VoiceCallScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .scale(scale.value),
         contentAlignment = Alignment.Center
     ) {
+        // 背景图片
+        Image(
+            painter = painterResource(id = R.drawable.ic_call_bg),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.FillBounds
+        )
         when (uiState) {
             is VoiceCallUiState.Loading -> {
                 // 加载中界面
@@ -122,18 +130,7 @@ fun VoiceCallContent(
     modifier: Modifier = Modifier
 ) {
     // 应用渐变背景
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFFE6EEFF), // 浅蓝色渐变开始
-                        Color(0xFFF2F5FC)  // 浅白色渐变结束
-                    )
-                )
-            )
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
         // 主要内容布局
         Column(
             modifier = Modifier
