@@ -8,7 +8,7 @@ object Constants {
     const val PRIVACY_POLICY_URL = "https://myai-backend3.vercel.app/privacy-policy.html"
     const val PRIVACY_POLICY_URL_CN = "https://myai-backend3.vercel.app/privacy-policy-zh.html"
     
-    const val CONTACT_US_URL = "https://myai-backend3.vercel.app/contact-us.html"
-    const val CONTACT_US_URL_CN = "https://myai-backend3.vercel.app/contact-us-zh.html"
+    const val CONTACT_US_URL = "https://myai-backend3.vercel.app/contact"
+    const val CONTACT_US_URL_CN = "https://myai-backend3.vercel.app/contact-zh"
     
 }
