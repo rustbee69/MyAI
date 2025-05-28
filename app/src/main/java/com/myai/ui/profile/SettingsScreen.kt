@@ -1,7 +1,6 @@
 package com.myai.ui.profile
 
 import android.util.Log
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,9 +52,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import coil.compose.rememberAsyncImagePainter
-import coil.request.ImageRequest
 import com.myai.R
+import com.myai.data.model.LanguageResponse
 import com.myai.data.model.LogoutResponse
 import com.myai.data.model.User
 import com.myai.data.user.IUserManager
@@ -274,9 +272,10 @@ fun SettingsScreen(
             )
             
             // 语言选择
+            val currentLanguage by userManager.getLanguageFlow().collectAsState(initial = "en")
             NavigationItem(
                 text = "Language",
-                value = "English",
+                value = if (currentLanguage == "zh") "中文" else "English", 
                 onClick = onLanguageClick
             )
             
@@ -704,6 +703,27 @@ class PreviewUserManager : IUserManager {
     
     override suspend fun toggleKnowledgeBase(enable: Boolean): Result<User> = 
         Result.success(previewUser.copy(enableKnowledgeBase = enable))
+    
+    // 语言相关方法
+    override suspend fun getCurrentLanguage(): Result<LanguageResponse> = Result.success(
+        LanguageResponse(
+            success = true,
+            language = "en",
+            languageName = "English",
+            message = "Language is set to English"
+        )
+    )
+    
+    override fun getLanguageFlow(): Flow<String> = flowOf("en")
+    
+    override suspend fun updateLanguage(language: String): Result<LanguageResponse> = Result.success(
+        LanguageResponse(
+            success = true,
+            language = language,
+            languageName = if (language == "zh") "中文" else "English",
+            message = if (language == "zh") "语言已切换为中文" else "Language changed to English"
+        )
+    )
 }
 
 /**

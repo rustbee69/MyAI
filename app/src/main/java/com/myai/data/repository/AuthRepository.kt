@@ -3,6 +3,8 @@ package com.myai.data.repository
 import com.myai.data.api.AuthApi
 import com.myai.data.model.DeleteAccountResponse
 import com.myai.data.model.GoogleAuthRequest
+import com.myai.data.model.LanguageRequest
+import com.myai.data.model.LanguageResponse
 import com.myai.data.model.LogoutResponse
 import com.myai.data.model.RequestCodeRequest
 import com.myai.data.model.RequestCodeResponse
@@ -173,6 +175,41 @@ class AuthRepository(private val authApi: AuthApi) {
             val response = authApi.toggleKnowledgeBase(ToggleKnowledgeBaseRequest(enable))
             if (response.isSuccessful && response.body() != null) {
                 Result.success(response.body()!!.user)
+            } else {
+                Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    
+    /**
+     * 获取当前语言设置
+     * @return Result<LanguageResponse> 语言设置信息
+     */
+    suspend fun getCurrentLanguage(): Result<LanguageResponse> = withContext(Dispatchers.IO) {
+        try {
+            val response = authApi.getCurrentLanguage()
+            if (response.isSuccessful && response.body() != null) {
+                Result.success(response.body()!!)
+            } else {
+                Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    
+    /**
+     * 更新语言设置
+     * @param language 语言代码，支持的值：zh(中文)、en(英文)
+     * @return Result<LanguageResponse> 更新后的语言设置
+     */
+    suspend fun updateLanguage(language: String): Result<LanguageResponse> = withContext(Dispatchers.IO) {
+        try {
+            val response = authApi.updateLanguage(LanguageRequest(language))
+            if (response.isSuccessful && response.body() != null) {
+                Result.success(response.body()!!)
             } else {
                 Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
             }

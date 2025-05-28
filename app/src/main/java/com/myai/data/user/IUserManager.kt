@@ -1,5 +1,6 @@
 package com.myai.data.user
 
+import com.myai.data.model.LanguageResponse
 import com.myai.data.model.LogoutResponse
 import com.myai.data.model.User
 import kotlinx.coroutines.flow.Flow
@@ -91,4 +92,23 @@ interface IUserManager {
      * @return Result<User> 更新后的用户信息
      */
     suspend fun toggleKnowledgeBase(enable: Boolean): Result<User>
+    
+    /**
+     * 获取当前语言设置
+     * @return Result<LanguageResponse> 语言设置信息
+     */
+    suspend fun getCurrentLanguage(): Result<LanguageResponse>
+    
+    /**
+     * 获取语言设置流
+     * @return Flow<String> 语言代码流
+     */
+    fun getLanguageFlow(): Flow<String>
+    
+    /**
+     * 更新语言设置
+     * @param language 语言代码，支持的值：zh(中文)、en(英文)
+     * @return Result<LanguageResponse> 更新后的语言设置
+     */
+    suspend fun updateLanguage(language: String): Result<LanguageResponse>
 }

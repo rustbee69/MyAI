@@ -18,6 +18,7 @@ object UserPreferences {
     private val KEY_EMAIL = stringPreferencesKey("email")
     private val KEY_ENABLE_HISTORY_CONTEXT = booleanPreferencesKey("enable_history_context")
     private val KEY_ENABLE_KNOWLEDGE_BASE = booleanPreferencesKey("enable_knowledge_base")
+    private val KEY_LANGUAGE = stringPreferencesKey("language")
     
     // Save username
     suspend fun saveUsername(context: Context, username: String) {
@@ -113,6 +114,8 @@ object UserPreferences {
             prefs.remove(KEY_EMAIL)
             prefs.remove(KEY_ENABLE_HISTORY_CONTEXT)
             prefs.remove(KEY_ENABLE_KNOWLEDGE_BASE)
+            // Don't remove language preference when logging out
+            // prefs.remove(KEY_LANGUAGE)
         }
     }
     
@@ -181,5 +184,27 @@ object UserPreferences {
             username.isNotEmpty()
         }
     
-
+    // 保存语言设置
+    suspend fun saveLanguage(context: Context, language: String) {
+        // 保存到DataStore
+        context.dataStore.edit { prefs ->
+            prefs[KEY_LANGUAGE] = language
+        }
+        
+        // 同时保存到SharedPreferences
+        val sharedPrefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
+        sharedPrefs.edit().putString(KEY_LANGUAGE.name, language).apply()
+    }
+    
+    // 获取语言设置流
+    fun getLanguageFlow(context: Context): Flow<String> =
+        context.dataStore.data.map { prefs ->
+            prefs[KEY_LANGUAGE] ?: "en" // 默认为英文
+        }
+    
+    // 获取语言设置(同步方法)
+    fun getLanguage(context: Context): String {
+        val prefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_LANGUAGE.name, "en") ?: "en" // 默认为英文
+    }
 }

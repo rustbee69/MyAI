@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.myai.data.api.NetworkClient
 import com.myai.data.datastore.UserPreferences
+import com.myai.data.model.LanguageResponse
 import com.myai.data.model.LogoutResponse
 import com.myai.data.model.User
 import com.myai.data.repository.AuthRepository
@@ -386,6 +387,61 @@ class UserManagerImpl(
             return@withContext result
         } catch (e: Exception) {
             Log.e(TAG, "切换知识库出现异常", e)
+            return@withContext Result.failure(e)
+        }
+    }
+    
+    /**
+     * 获取当前语言设置
+     * @return Result<LanguageResponse> 语言设置信息
+     */
+    override suspend fun getCurrentLanguage(): Result<LanguageResponse> = withContext(Dispatchers.IO) {
+        try {
+            Log.d(TAG, "调用获取语言设置API")
+            val result = authRepository.getCurrentLanguage()
+            
+            result.onSuccess { langResponse ->
+                // 将语言设置保存到本地
+                UserPreferences.saveLanguage(context, langResponse.language)
+                Log.d(TAG, "获取语言设置成功: ${langResponse.language}")
+            }.onFailure { exception ->
+                Log.e(TAG, "获取语言设置失败", exception)
+            }
+            
+            return@withContext result
+        } catch (e: Exception) {
+            Log.e(TAG, "获取语言设置出现异常", e)
+            return@withContext Result.failure(e)
+        }
+    }
+    
+    /**
+     * 获取语言设置流
+     * @return Flow<String> 语言代码流
+     */
+    override fun getLanguageFlow(): Flow<String> = UserPreferences.getLanguageFlow(context)
+    
+    /**
+     * 更新语言设置
+     * @param language 语言代码，支持的值：zh(中文)、en(英文)
+     * @return Result<LanguageResponse> 更新后的语言设置
+     */
+    override suspend fun updateLanguage(language: String): Result<LanguageResponse> = withContext(Dispatchers.IO) {
+        try {
+            Log.d(TAG, "调用更新语言设置API: language=$language")
+            val result = authRepository.updateLanguage(language)
+            
+            result.onSuccess { langResponse ->
+                // 语言设置更新成功后保存到本地
+                UserPreferences.saveLanguage(context, langResponse.language)
+                Log.d(TAG, "语言设置更新成功: ${langResponse.language}")
+            }.onFailure { exception ->
+                Log.e(TAG, "更新语言设置失败", exception)
+            }
+            
+            return@withContext result
+        } catch (e: Exception) {
+            Log.e(TAG, "更新语言设置出现异常", e)
             return@withContext Result.failure(e)
         }
     }

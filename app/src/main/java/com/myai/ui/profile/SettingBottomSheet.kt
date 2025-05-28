@@ -35,7 +35,10 @@ import org.koin.java.KoinJavaComponent
  */
 enum class SettingBottomSheetPage {
     SETTINGS, // 设置页面
-    EDIT_PROFILE // 编辑个人资料页面
+    EDIT_PROFILE, // 编辑个人资料页面
+    LANGUAGE, // 切换语言
+    VOICE_SETTING, //角色切换
+    VIP
 }
 
 /**
@@ -50,7 +53,7 @@ fun SettingBottomSheet(
 ) {
     // 获取导航器
     val navigator = LocalNavigator.currentOrThrow
-
+    
     // 状态初始化
     
     
@@ -89,6 +92,21 @@ fun SettingBottomSheet(
         currentPage = SettingBottomSheetPage.EDIT_PROFILE
     }
     
+    // 导航到切换语言
+    val navigateToLanguageProfile = {
+        currentPage = SettingBottomSheetPage.LANGUAGE
+    }
+    
+    // 导航到切换语言
+    val navigateToVoiceSetting = {
+        currentPage = SettingBottomSheetPage.VOICE_SETTING
+    }
+    
+    // 导航到vip
+    val navigateToBillingPage = {
+        currentPage = SettingBottomSheetPage.VIP
+    }
+    
     // 返回设置页面
     val navigateToSettings = {
         currentPage = SettingBottomSheetPage.SETTINGS
@@ -118,12 +136,10 @@ fun SettingBottomSheet(
                     SettingsScreen(
                         userManager = userManager,
                         onDismiss = onDismiss,
-                        onEditProfileClick = { currentPage = SettingBottomSheetPage.EDIT_PROFILE },
+                        onEditProfileClick = navigateToEditProfile,
                         onLogoutClick = { /* do nothing*/ },
-                        onLanguageClick = { currentPage = SettingBottomSheetPage.EDIT_PROFILE },
-                        onVoiceSelectionClick = {
-                            currentPage = SettingBottomSheetPage.EDIT_PROFILE
-                        },
+                        onLanguageClick = navigateToLanguageProfile,
+                        onVoiceSelectionClick = navigateToVoiceSetting,
                         onUserAgreementClick = {
                             // 导航到用户协议页面
                             navigator.push(WebViewDestination.userAgreement())
@@ -136,7 +152,7 @@ fun SettingBottomSheet(
                             // 导航到Contact us页面
                             navigator.push(WebViewDestination.contactUs())
                         },
-                        onBillingClick = { currentPage = SettingBottomSheetPage.EDIT_PROFILE },
+                        onBillingClick = navigateToBillingPage,
                         forceRefresh = userDataUpdated
                     )
                 }
@@ -162,6 +178,27 @@ fun SettingBottomSheet(
                     
                     EditProfileContent(
                         viewModel = viewModel,
+                        onDismiss = navigateToSettings
+                    )
+                }
+                
+                SettingBottomSheetPage.LANGUAGE -> {
+                    LanguageScreen(
+                        userManager = userManager,
+                        onDismiss = navigateToSettings
+                    )
+                }
+                
+                SettingBottomSheetPage.VOICE_SETTING -> {
+                    LanguageScreen(
+                        userManager = userManager,
+                        onDismiss = navigateToSettings
+                    )
+                }
+                
+                SettingBottomSheetPage.VIP -> {
+                    LanguageScreen(
+                        userManager = userManager,
                         onDismiss = navigateToSettings
                     )
                 }

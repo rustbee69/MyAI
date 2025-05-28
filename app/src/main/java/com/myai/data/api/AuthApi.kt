@@ -29,6 +29,20 @@ interface AuthApi {
     suspend fun logout(): Response<LogoutResponse>
     
     /**
+     * 获取当前语言设置
+     */
+    @GET("protected/user/language")
+    suspend fun getCurrentLanguage(): Response<LanguageResponse>
+    
+    /**
+     * 更新语言设置
+     */
+    @POST("protected/user/language")
+    suspend fun updateLanguage(
+        @Body request: LanguageRequest
+    ): Response<LanguageResponse>
+    
+    /**
      * 更新用户昵称
      */
     @POST("protected/user/update-profile")
