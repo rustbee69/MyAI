@@ -73,9 +73,7 @@ class LoginScreenDestination : Screen {
         when (val state = uiState) {
             is AuthUiState.Authenticated -> {
                 Log.d(TAG, "UI State: Authenticated - Navigating to Home")
-                LaunchedEffect(state) {
-                    navigator.replaceAll(HomeScreenDestination())
-                }
+                navigator.replaceAll(HomeScreenDestination())
             }
             is AuthUiState.Error -> {
                 Log.e(TAG, "UI State: Error - ${state.message}")
