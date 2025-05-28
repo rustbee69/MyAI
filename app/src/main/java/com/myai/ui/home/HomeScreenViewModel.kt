@@ -31,7 +31,10 @@ data class HomeUiState(
     val bluetoothBatteryLevel: Int? = null,
     
     // 问候语相关状态
-    val greetings: List<String> = emptyList()
+    val greetings: List<String> = emptyList(),
+    
+    // 当前激活的AI角色名称
+    val activeRoleName: String = "Ella"
 )
 
 /**
@@ -60,7 +63,7 @@ class HomeScreenViewModel(
         viewModelScope.launch {
             userManager.getUserFlow().collect { user ->
                 user?.let { userData ->
-                    _uiState.update { 
+                    _uiState.update {
                         it.copy(
                             username = userData.name ?: it.username,
                             isVip = userData.isVip,
@@ -70,7 +73,10 @@ class HomeScreenViewModel(
                             isLogoutSuccess = false
                         )
                     }
-                    Log.d(TAG, "从UserManager更新了用户数据: 用户名=${userData.name}, 头像=${userData.avatar}")
+                    Log.d(
+                        TAG,
+                        "从UserManager更新了用户数据: 用户名=${userData.name}, 头像=${userData.avatar}"
+                    )
                 } ?: run {
                     // 如果user为null，可能是已经登出
                     _uiState.update { it.copy(isLogoutSuccess = true) }
@@ -78,6 +84,19 @@ class HomeScreenViewModel(
                 }
             }
         }
+        
+        // 监听活跃角色名称的变化
+        viewModelScope.launch {
+            userManager.getActiveRoleNameFlow().collect { roleName ->
+                _uiState.update { currentState ->
+                    currentState.copy(activeRoleName = roleName)
+                }
+                Log.d(TAG, "从UserManager更新了活跃角色名称: $roleName")
+            }
+        }
+        
+        // 加载角色信息
+        loadRoles()
         
         // 加载问候语
         loadGreetings()
@@ -180,10 +199,11 @@ class HomeScreenViewModel(
      */
     fun onDrawerStateChanged(isOpen: Boolean, context: Context? = null) {
         if (isOpen) {
-            // 当抽屉打开时刷新会话列表和用户资料
+            // 当抽屉打开时刷新会话列表、用户资料和角色信息
             viewModelScope.launch {
                 getConversations()
                 refreshUserProfile()
+                loadRoles()
             }
         }
     }
@@ -210,6 +230,32 @@ class HomeScreenViewModel(
     fun updateMessageDisplay(showAlternate: Boolean) {
         _showAlternateMessage.value = showAlternate
         _uiState.update { it.copy(showAlternateMessage = showAlternate) }
+    }
+    
+    /**
+     * 加载角色信息
+     */
+    fun loadRoles() {
+        viewModelScope.launch {
+            try {
+                Log.d(TAG, "开始获取角色列表")
+                val result = userManager.getRoles()
+                
+                result.onSuccess { roles ->
+                    Log.d(TAG, "加载角色列表成功: ${roles.size} 个角色")
+                    // 角色列表已经在UserManager中处理，这里只需更新activeRoleName
+                    val activeRoleName = userManager.getActiveRoleName()
+                    if (activeRoleName != null) {
+                        _uiState.update { it.copy(activeRoleName = activeRoleName) }
+                        Log.d(TAG, "当前激活角色: $activeRoleName")
+                    }
+                }.onFailure { exception ->
+                    Log.e(TAG, "加载角色列表失败", exception)
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "加载角色列表异常", e)
+            }
+        }
     }
     
     /**

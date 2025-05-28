@@ -43,6 +43,20 @@ interface AuthApi {
     ): Response<LanguageResponse>
     
     /**
+     * 获取所有可用的AI角色列表
+     */
+    @GET("protected/roles")
+    suspend fun getRoles(): Response<RolesResponse>
+    
+    /**
+     * 切换用户默认角色
+     */
+    @POST("protected/user/enable-role")
+    suspend fun enableRole(
+        @Body request: EnableRoleRequest
+    ): Response<EnableRoleResponse>
+    
+    /**
      * 更新用户昵称
      */
     @POST("protected/user/update-profile")

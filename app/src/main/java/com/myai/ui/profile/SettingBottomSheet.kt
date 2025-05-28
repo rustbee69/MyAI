@@ -190,7 +190,7 @@ fun SettingBottomSheet(
                 }
                 
                 SettingBottomSheetPage.VOICE_SETTING -> {
-                    LanguageScreen(
+                    VoiceSelectionScreen(
                         userManager = userManager,
                         onDismiss = navigateToSettings
                     )

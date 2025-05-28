@@ -19,6 +19,8 @@ object UserPreferences {
     private val KEY_ENABLE_HISTORY_CONTEXT = booleanPreferencesKey("enable_history_context")
     private val KEY_ENABLE_KNOWLEDGE_BASE = booleanPreferencesKey("enable_knowledge_base")
     private val KEY_LANGUAGE = stringPreferencesKey("language")
+    private val KEY_ACTIVE_ROLE_ID = stringPreferencesKey("active_role_id")
+    private val KEY_ACTIVE_ROLE_NAME = stringPreferencesKey("active_role_name")
     
     // Save username
     suspend fun saveUsername(context: Context, username: String) {
@@ -114,6 +116,8 @@ object UserPreferences {
             prefs.remove(KEY_EMAIL)
             prefs.remove(KEY_ENABLE_HISTORY_CONTEXT)
             prefs.remove(KEY_ENABLE_KNOWLEDGE_BASE)
+            prefs.remove(KEY_ACTIVE_ROLE_ID)
+            prefs.remove(KEY_ACTIVE_ROLE_NAME)
             // Don't remove language preference when logging out
             // prefs.remove(KEY_LANGUAGE)
         }
@@ -206,5 +210,53 @@ object UserPreferences {
     fun getLanguage(context: Context): String {
         val prefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
         return prefs.getString(KEY_LANGUAGE.name, "en") ?: "en" // 默认为英文
+    }
+    
+    // 保存当前启用的角色ID
+    suspend fun saveActiveRoleId(context: Context, roleId: String) {
+        // 保存到DataStore
+        context.dataStore.edit { prefs ->
+            prefs[KEY_ACTIVE_ROLE_ID] = roleId
+        }
+        
+        // 同时保存到SharedPreferences
+        val sharedPrefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
+        sharedPrefs.edit().putString(KEY_ACTIVE_ROLE_ID.name, roleId).apply()
+    }
+    
+    // 保存当前启用的角色名称
+    suspend fun saveActiveRoleName(context: Context, roleName: String) {
+        // 保存到DataStore
+        context.dataStore.edit { prefs ->
+            prefs[KEY_ACTIVE_ROLE_NAME] = roleName
+        }
+        
+        // 同时保存到SharedPreferences
+        val sharedPrefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
+        sharedPrefs.edit().putString(KEY_ACTIVE_ROLE_NAME.name, roleName).apply()
+    }
+    
+    // 获取当前启用的角色ID流
+    fun getActiveRoleIdFlow(context: Context): Flow<String> =
+        context.dataStore.data.map { prefs ->
+            prefs[KEY_ACTIVE_ROLE_ID] ?: "" // 默认为空字符串
+        }
+    
+    // 获取当前启用的角色名称流
+    fun getActiveRoleNameFlow(context: Context): Flow<String> =
+        context.dataStore.data.map { prefs ->
+            prefs[KEY_ACTIVE_ROLE_NAME] ?: "Ella" // 默认为Ella
+        }
+    
+    // 获取当前启用的角色ID(同步方法)
+    fun getActiveRoleId(context: Context): String {
+        val prefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_ACTIVE_ROLE_ID.name, "") ?: "" // 默认为空字符串
+    }
+    
+    // 获取当前启用的角色名称(同步方法)
+    fun getActiveRoleName(context: Context): String {
+        val prefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_ACTIVE_ROLE_NAME.name, "Ella") ?: "Ella" // 默认为Ella
     }
 }

@@ -7,8 +7,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.myai.data.api.NetworkClient
 import com.myai.data.datastore.UserPreferences
+import com.myai.data.model.EnableRoleResponse
 import com.myai.data.model.LanguageResponse
 import com.myai.data.model.LogoutResponse
+import com.myai.data.model.Role
 import com.myai.data.model.User
 import com.myai.data.repository.AuthRepository
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 /**
@@ -442,6 +445,90 @@ class UserManagerImpl(
             return@withContext result
         } catch (e: Exception) {
             Log.e(TAG, "更新语言设置出现异常", e)
+            return@withContext Result.failure(e)
+        }
+    }
+    
+    /**
+     * 获取可用的AI角色列表
+     * @return Result<List<Role>> 角色列表
+     */
+    override suspend fun getRoles(): Result<List<Role>> = withContext(Dispatchers.IO) {
+        try {
+            Log.d(TAG, "调用获取角色列表API")
+            val result = authRepository.getRoles()
+            
+            result.onSuccess { roles ->
+                Log.d(TAG, "获取角色列表成功，共 ${roles.size} 个角色")
+                
+                // 检查当前激活角色
+                val activeRole = roles.find { it.isEnabled }
+                activeRole?.let {
+                    UserPreferences.saveActiveRoleId(context, it.id)
+                    UserPreferences.saveActiveRoleName(context, it.name)
+                    Log.d(TAG, "当前激活角色: ${it.name}")
+                }
+            }.onFailure { exception ->
+                Log.e(TAG, "获取角色列表失败", exception)
+            }
+            
+            return@withContext result
+        } catch (e: Exception) {
+            Log.e(TAG, "获取角色列表出现异常", e)
+            return@withContext Result.failure(e)
+        }
+    }
+    
+    /**
+     * 获取当前启用的角色ID
+     * @return Flow<String> 角色ID流
+     */
+    override fun getActiveRoleIdFlow(): Flow<String> = UserPreferences.getActiveRoleIdFlow(context)
+    
+    /**
+     * 获取当前启用的角色名称
+     * @return Flow<String> 角色名称流
+     */
+    override fun getActiveRoleNameFlow(): Flow<String> = UserPreferences.getActiveRoleNameFlow(context)
+    
+    /**
+     * 获取当前启用的角色名称（同步方法）
+     * @return String? 角色名称，如果没有则返回null
+     */
+    override fun getActiveRoleName(): String? {
+        return runBlocking {
+            try {
+                val roleName = UserPreferences.getActiveRoleNameFlow(context).first()
+                roleName.ifEmpty { "" }
+            } catch (e: Exception) {
+                Log.e(TAG, "获取当前激活角色名称失败", e)
+                ""
+            }
+        }
+    }
+    
+    /**
+     * 启用指定角色
+     * @param roleId 角色ID
+     * @return Result<EnableRoleResponse> 启用结果
+     */
+    override suspend fun enableRole(roleId: String): Result<EnableRoleResponse> = withContext(Dispatchers.IO) {
+        try {
+            Log.d(TAG, "调用启用角色API: roleId=$roleId")
+            val result = authRepository.enableRole(roleId)
+            
+            result.onSuccess { response ->
+                // 成功切换角色后保存到本地
+                UserPreferences.saveActiveRoleId(context, response.role.id)
+                UserPreferences.saveActiveRoleName(context, response.role.name)
+                Log.d(TAG, "角色启用成功: ${response.role.name}")
+            }.onFailure { exception ->
+                Log.e(TAG, "启用角色失败", exception)
+            }
+            
+            return@withContext result
+        } catch (e: Exception) {
+            Log.e(TAG, "启用角色出现异常", e)
             return@withContext Result.failure(e)
         }
     }

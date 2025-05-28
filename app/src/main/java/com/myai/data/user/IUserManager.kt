@@ -1,7 +1,9 @@
 package com.myai.data.user
 
+import com.myai.data.model.EnableRoleResponse
 import com.myai.data.model.LanguageResponse
 import com.myai.data.model.LogoutResponse
+import com.myai.data.model.Role
 import com.myai.data.model.User
 import kotlinx.coroutines.flow.Flow
 
@@ -111,4 +113,35 @@ interface IUserManager {
      * @return Result<LanguageResponse> 更新后的语言设置
      */
     suspend fun updateLanguage(language: String): Result<LanguageResponse>
+    
+    /**
+     * 获取可用的AI角色列表
+     * @return Result<List<Role>> 角色列表
+     */
+    suspend fun getRoles(): Result<List<Role>>
+    
+    /**
+     * 获取当前启用的角色ID
+     * @return Flow<String> 角色ID流
+     */
+    fun getActiveRoleIdFlow(): Flow<String>
+    
+    /**
+     * 获取当前启用的角色名称
+     * @return Flow<String> 角色名称流
+     */
+    fun getActiveRoleNameFlow(): Flow<String>
+    
+    /**
+     * 获取当前启用的角色名称（同步方法）
+     * @return String? 角色名称，如果没有则返回null
+     */
+    fun getActiveRoleName(): String?
+    
+    /**
+     * 启用指定角色
+     * @param roleId 角色ID
+     * @return Result<EnableRoleResponse> 启用结果
+     */
+    suspend fun enableRole(roleId: String): Result<EnableRoleResponse>
 }

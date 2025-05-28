@@ -179,9 +179,9 @@ fun HomeScreen(
                             subtitleText, buttonRow, statusRow, bottomDivider) = createRefs()
                         val centerGuideline = createGuidelineFromStart(fraction = 0.5f)
                         
-                        // Top title - ELLA
+                        // Top title - AI Role Name
                         Text(
-                            text = "ELLA",
+                            text = uiState.activeRoleName.uppercase(),
                             fontSize = 40.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF3D4A8E),
@@ -402,6 +402,7 @@ fun HomeScreenPreview() {
                 )
             ),
             greetings = mockGreetings,
+            activeRoleName = "Ella"
         )
         val mockDrawerState = DrawerState(DrawerValue.Closed)
         

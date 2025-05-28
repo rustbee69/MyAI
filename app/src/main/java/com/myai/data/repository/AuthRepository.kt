@@ -2,10 +2,13 @@ package com.myai.data.repository
 
 import com.myai.data.api.AuthApi
 import com.myai.data.model.DeleteAccountResponse
+import com.myai.data.model.EnableRoleRequest
+import com.myai.data.model.EnableRoleResponse
 import com.myai.data.model.GoogleAuthRequest
 import com.myai.data.model.LanguageRequest
 import com.myai.data.model.LanguageResponse
 import com.myai.data.model.LogoutResponse
+import com.myai.data.model.Role
 import com.myai.data.model.RequestCodeRequest
 import com.myai.data.model.RequestCodeResponse
 import com.myai.data.model.ToggleHistoryContextRequest
@@ -208,6 +211,41 @@ class AuthRepository(private val authApi: AuthApi) {
     suspend fun updateLanguage(language: String): Result<LanguageResponse> = withContext(Dispatchers.IO) {
         try {
             val response = authApi.updateLanguage(LanguageRequest(language))
+            if (response.isSuccessful && response.body() != null) {
+                Result.success(response.body()!!)
+            } else {
+                Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    
+    /**
+     * 获取所有可用的AI角色列表
+     * @return Result<List<Role>> 角色列表
+     */
+    suspend fun getRoles(): Result<List<Role>> = withContext(Dispatchers.IO) {
+        try {
+            val response = authApi.getRoles()
+            if (response.isSuccessful && response.body() != null) {
+                Result.success(response.body()!!.roles)
+            } else {
+                Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+    
+    /**
+     * 切换用户默认角色
+     * @param roleId 角色ID
+     * @return Result<EnableRoleResponse> 切换结果
+     */
+    suspend fun enableRole(roleId: String): Result<EnableRoleResponse> = withContext(Dispatchers.IO) {
+        try {
+            val response = authApi.enableRole(EnableRoleRequest(roleId))
             if (response.isSuccessful && response.body() != null) {
                 Result.success(response.body()!!)
             } else {

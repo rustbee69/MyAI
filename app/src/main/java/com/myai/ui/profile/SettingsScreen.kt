@@ -53,8 +53,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.myai.R
+import com.myai.data.model.EnableRoleResponse
 import com.myai.data.model.LanguageResponse
 import com.myai.data.model.LogoutResponse
+import com.myai.data.model.Role
+import com.myai.data.model.RoleInfo
 import com.myai.data.model.User
 import com.myai.data.user.IUserManager
 import com.myai.ui.components.AvatarImageHelper
@@ -282,7 +285,7 @@ fun SettingsScreen(
             // 语音选择
             NavigationItem(
                 text = "Voice selection",
-                value = "amiable",
+                value = userManager.getActiveRoleName(),
                 onClick = onVoiceSelectionClick,
                 showBottomDivider = false
             )
@@ -722,6 +725,98 @@ class PreviewUserManager : IUserManager {
             language = language,
             languageName = if (language == "zh") "中文" else "English",
             message = if (language == "zh") "语言已切换为中文" else "Language changed to English"
+        )
+    )
+    
+    // 角色相关方法
+    override suspend fun getRoles(): Result<List<Role>> = Result.success(
+        listOf(
+            Role(
+                id = "role1",
+                name = "Ella",
+                description = "Calm and firm",
+                voice = "alloy",
+                promptId = "prompt1",
+                isActive = true,
+                isEnabled = true,
+                createdAt = "2023-01-01T00:00:00.000Z",
+                updatedAt = "2023-01-01T00:00:00.000Z",
+                prompt = com.myai.data.model.Prompt(
+                    id = "prompt1",
+                    name = "Ella prompt",
+                    content = "You are Ella..."
+                )
+            ),
+            Role(
+                id = "role2",
+                name = "Nova",
+                description = "Energetic and cheerful",
+                voice = "nova",
+                promptId = "prompt2",
+                isActive = true,
+                isEnabled = false,
+                createdAt = "2023-01-01T00:00:00.000Z",
+                updatedAt = "2023-01-01T00:00:00.000Z",
+                prompt = com.myai.data.model.Prompt(
+                    id = "prompt2",
+                    name = "Nova prompt",
+                    content = "You are Nova..."
+                )
+            ),
+            Role(
+                id = "role3",
+                name = "Max",
+                description = "Analytical and precise",
+                voice = "onyx",
+                promptId = "prompt3",
+                isActive = true,
+                isEnabled = false,
+                createdAt = "2023-01-01T00:00:00.000Z",
+                updatedAt = "2023-01-01T00:00:00.000Z",
+                prompt = com.myai.data.model.Prompt(
+                    id = "prompt3",
+                    name = "Max prompt",
+                    content = "You are Max..."
+                )
+            ),
+            Role(
+                id = "role4",
+                name = "Echo",
+                description = "Kind and helpful",
+                voice = "shimmer",
+                promptId = "prompt4",
+                isActive = true,
+                isEnabled = false,
+                createdAt = "2023-01-01T00:00:00.000Z",
+                updatedAt = "2023-01-01T00:00:00.000Z",
+                prompt = com.myai.data.model.Prompt(
+                    id = "prompt4",
+                    name = "Echo prompt",
+                    content = "You are Echo..."
+                )
+            )
+        )
+    )
+    
+    override fun getActiveRoleIdFlow(): Flow<String> = flowOf("role1")
+    
+    override fun getActiveRoleNameFlow(): Flow<String> = flowOf("Ella")
+    override fun getActiveRoleName(): String? =null
+    
+    override suspend fun enableRole(roleId: String): Result<EnableRoleResponse> = Result.success(
+        EnableRoleResponse(
+            success = true,
+            message = "Role changed successfully",
+            role = RoleInfo(
+                id = roleId,
+                name = when (roleId) {
+                    "role1" -> "Ella"
+                    "role2" -> "Nova"
+                    "role3" -> "Max"
+                    "role4" -> "Echo"
+                    else -> "Unknown"
+                }
+            )
         )
     )
 }
