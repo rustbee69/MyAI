@@ -203,9 +203,9 @@ class HomeScreenViewModel(
             viewModelScope.launch {
                 getConversations()
                 refreshUserProfile()
-                loadRoles()
             }
         }
+        loadRoles()
     }
     
     /**
@@ -248,6 +248,9 @@ class HomeScreenViewModel(
                     if (activeRoleName != null) {
                         _uiState.update { it.copy(activeRoleName = activeRoleName) }
                         Log.d(TAG, "当前激活角色: $activeRoleName")
+                        
+                        // 当角色名称变化时，需要刷新问候语，因为问候语中可能包含角色名称
+                        loadGreetings()
                     }
                 }.onFailure { exception ->
                     Log.e(TAG, "加载角色列表失败", exception)

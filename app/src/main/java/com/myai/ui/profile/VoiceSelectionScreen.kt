@@ -1,7 +1,9 @@
 package com.myai.ui.profile
 
+import android.R.attr.enabled
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -50,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.myai.R
 import com.myai.data.model.Role
 import com.myai.data.user.IUserManager
+import android.util.Log
 import kotlinx.coroutines.launch
 
 /**
@@ -80,18 +84,15 @@ fun VoiceSelectionScreen(
             isLoading = false
             
             // 找到激活的角色并设置当前页面
-            val activeIndex = roleList.indexOfFirst { it.id == activeRoleId }.takeIf { it != -1 } ?: 0
+            val activeIndex =
+                roleList.indexOfFirst { it.id == activeRoleId }.takeIf { it != -1 } ?: 0
             pagerState.animateScrollToPage(activeIndex)
         }.onFailure {
             isLoading = false
         }
     }
     
-    Surface(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-    ) {
+    Surface(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -101,7 +102,7 @@ fun VoiceSelectionScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 12.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
                     .height(40.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -130,6 +131,8 @@ fun VoiceSelectionScreen(
                 }
             }
             
+            Spacer(modifier = Modifier.height(80.dp))
+            
             if (isLoading) {
                 // 加载中状态
                 Box(
@@ -146,14 +149,13 @@ fun VoiceSelectionScreen(
                 // 内容区域 - 使用HorizontalPager实现左右滑动切换
                 Box(
                     modifier = Modifier
-                        .weight(1f)
                         .fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
                     if (roles.isNotEmpty()) {
                         HorizontalPager(
                             state = pagerState,
-                            contentPadding = PaddingValues(horizontal = 48.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp)
                         ) { page ->
                             // 单个角色页面
                             CharacterPage(
@@ -168,31 +170,48 @@ fun VoiceSelectionScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    
-                    // 分页指示器
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 16.dp),
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        repeat(roles.size.coerceAtLeast(1)) { i ->
-                            val isSelected = pagerState.currentPage == i
-                            Box(
-                                modifier = Modifier
-                                    .padding(horizontal = 4.dp)
-                                    .size(if (isSelected) 12.dp else 8.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isSelected) Color(0xFF9747FF)
-                                        else Color(0xFFE0E0E0)
-                                    )
-                            )
-                        }
-                    }
                 }
             }
+            
+            Spacer(modifier = Modifier.height(32.dp))
+            
+            // 分页指示器
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                repeat(roles.size.coerceAtLeast(1)) { i ->
+                    val isSelected = pagerState.currentPage == i
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 4.dp)
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .then(
+                                if (isSelected) {
+                                    // 选中状态：渐变色填充
+                                    Modifier.background(
+                                        brush = Brush.horizontalGradient(
+                                            colors = listOf(
+                                                Color(0xFFD49FFF),
+                                                Color(0xFFC3C8FF)
+                                            )
+                                        )
+                                    )
+                                } else {
+                                    // 未选中状态：内部白色，边框为#252C53
+                                    Modifier
+                                        .background(Color.White)
+                                        .border(width = 0.5.dp, color = Color(0xFF252C53), shape = CircleShape)
+                                }
+                            )
+                    )
+                }
+            }
+            
+            Spacer(modifier = Modifier.weight(1f))
             
             // 底部按钮
             Button(
@@ -216,13 +235,13 @@ fun VoiceSelectionScreen(
                         }
                     }
                 },
-                modifier = Modifier
+                modifier = Modifier.padding(bottom = 16.dp)
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .height(44.dp)
+                    .padding(horizontal = 32.dp),
                 shape = RoundedCornerShape(100.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF282F6C),
+                    containerColor = Color(0xFF252C53),
                     contentColor = Color.White
                 ),
                 enabled = !isLoading && !isChangingRole && roles.isNotEmpty()
@@ -254,15 +273,16 @@ private fun CharacterPage(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.padding(horizontal = 16.dp),
+        modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.height(50.dp))
+        Spacer(modifier = Modifier.height(80.dp))
         
         // AI形象
         Box(
             modifier = Modifier
-                .size(160.dp),
+                .fillMaxWidth()
+                .height(240.dp),
             contentAlignment = Alignment.Center
         ) {
             // 渐变背景
@@ -270,14 +290,14 @@ private fun CharacterPage(
                 painter = painterResource(id = R.drawable.ic_ai_logo_bg),
                 contentDescription = "AI Background",
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.FillBounds
             )
             
             // AI形象
             Image(
                 painter = painterResource(id = R.drawable.ic_ai_logo),
                 contentDescription = "AI Logo",
-                modifier = Modifier.size(120.dp),
+                modifier = Modifier.size(240.dp),
                 contentScale = ContentScale.Fit
             )
         }
@@ -286,19 +306,19 @@ private fun CharacterPage(
         
         // 角色名称
         Text(
-            text = role?.name ?: "Ella",
-            fontSize = 20.sp,
+            text = role?.name.orEmpty(),
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
-            color = Color.Black
+            color = Color(0xff333333)
         )
         
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         
         // 角色描述
         Text(
-            text = role?.description ?: "Calm and firm",
-            fontSize = 14.sp,
-            color = Color.Gray,
+            text = role?.description.orEmpty(),
+            fontSize = 12.sp,
+            color = Color(0xff333333),
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 32.dp)
         )
