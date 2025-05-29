@@ -65,6 +65,7 @@ fun AppDrawerContent(
     username: String,
     isVip: Boolean,
     avatarUrl: String?,
+    activeRoleName: String,
     conversations: List<Conversation>,
     isConversationsLoading: Boolean,
     // 是否为首次加载
@@ -328,7 +329,7 @@ fun AppDrawerContent(
                     
                     Text(
                         modifier = Modifier.padding(horizontal = 24.dp),
-                        text = "Your conversation with ELLA will be displayed here",
+                        text = "Your conversation with $activeRoleName will be displayed here",
                         textAlign = TextAlign.Center,
                         fontSize = 16.sp,
                         color = Color(0xFF666666)
@@ -377,6 +378,7 @@ fun AppDrawerContent(
 fun EmptyDrawerPreview() {
     Surface {
         AppDrawerContent(
+            activeRoleName = "SB Jack",
             username = "User",
             isVip = false,
             avatarUrl = null,
@@ -399,6 +401,7 @@ fun EmptyDrawerPreview() {
 fun DrawerWithHistoryPreview() {
     Surface {
         AppDrawerContent(
+            activeRoleName = "SB Jack",
             username = "Rust",
             isVip = true,
             avatarUrl = null,
@@ -434,6 +437,7 @@ fun DrawerWithHistoryPreview() {
 fun LoadingDrawerPreview() {
     Surface {
         AppDrawerContent(
+            activeRoleName = "SB Jack",
             username = "User",
             isVip = false,
             avatarUrl = null,
@@ -457,6 +461,7 @@ fun LoadingDrawerPreview() {
 fun RefreshLoadingDrawerPreview() {
     Surface {
         AppDrawerContent(
+            activeRoleName = "SB Jack",
             username = "User",
             isVip = false,
             avatarUrl = null,

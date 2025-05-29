@@ -733,7 +733,7 @@ class PreviewUserManager : IUserManager {
         listOf(
             Role(
                 id = "role1",
-                name = "Ella",
+                name = "mock role",
                 description = "Calm and firm",
                 voice = "alloy",
                 promptId = "prompt1",
@@ -743,8 +743,8 @@ class PreviewUserManager : IUserManager {
                 updatedAt = "2023-01-01T00:00:00.000Z",
                 prompt = com.myai.data.model.Prompt(
                     id = "prompt1",
-                    name = "Ella prompt",
-                    content = "You are Ella..."
+                    name = "mock role prompt",
+                    content = "You are mock role..."
                 )
             ),
             Role(
@@ -800,7 +800,7 @@ class PreviewUserManager : IUserManager {
     
     override fun getActiveRoleIdFlow(): Flow<String> = flowOf("role1")
     
-    override fun getActiveRoleNameFlow(): Flow<String> = flowOf("Ella")
+    override fun getActiveRoleNameFlow(): Flow<String> = flowOf("Est")
     override fun getActiveRoleName(): String? =null
     
     override suspend fun enableRole(roleId: String): Result<EnableRoleResponse> = Result.success(
@@ -810,7 +810,7 @@ class PreviewUserManager : IUserManager {
             role = RoleInfo(
                 id = roleId,
                 name = when (roleId) {
-                    "role1" -> "Ella"
+                    "role1" -> "Est"
                     "role2" -> "Nova"
                     "role3" -> "Max"
                     "role4" -> "Echo"

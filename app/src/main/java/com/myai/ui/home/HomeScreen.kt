@@ -106,6 +106,7 @@ fun HomeScreen(
                 username = uiState.username,
                 isVip = uiState.isVip,
                 avatarUrl = uiState.avatarUrl,
+                activeRoleName = uiState.activeRoleName,
                 conversations = uiState.conversations,
                 isConversationsLoading = uiState.isConversationsLoading,
                 isFirstLoading = isFirstLoading,
@@ -402,7 +403,7 @@ fun HomeScreenPreview() {
                 )
             ),
             greetings = mockGreetings,
-            activeRoleName = "Ella"
+            activeRoleName = "mock role"
         )
         val mockDrawerState = DrawerState(DrawerValue.Closed)
         

@@ -1,5 +1,6 @@
 package com.myai.ui.conversation
 
+import android.R.attr.maxLines
 import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -39,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,7 +69,9 @@ import androidx.compose.ui.unit.sp
 import com.myai.R
 import com.myai.data.model.Message
 import com.myai.data.model.MessageRole
+import com.myai.data.user.IUserManager
 import kotlinx.coroutines.delay
+import org.koin.java.KoinJavaComponent
 import kotlin.math.max
 import kotlin.math.min
 
@@ -512,6 +516,9 @@ fun MessageInputField(
     // 判断是否有多行文本
     val hasMultipleLines = lineCount > 1
     
+    
+    val userManager = KoinJavaComponent.getKoin().get<IUserManager>()
+    
     // 输入框和发送/语音按钮行
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -627,7 +634,7 @@ fun MessageInputField(
                         ) {
                             if (messageInput.isEmpty()) {
                                 Text(
-                                    text = "Send a message to ELLA",
+                                    text = "Send a message to ${userManager.getActiveRoleName()}",
                                     color = Color(0x80000000),
                                     fontSize = 14.sp,
                                     overflow = TextOverflow.Ellipsis,

@@ -245,7 +245,7 @@ object UserPreferences {
     // 获取当前启用的角色名称流
     fun getActiveRoleNameFlow(context: Context): Flow<String> =
         context.dataStore.data.map { prefs ->
-            prefs[KEY_ACTIVE_ROLE_NAME] ?: "Ella" // 默认为Ella
+            prefs[KEY_ACTIVE_ROLE_NAME] ?: ""
         }
     
     // 获取当前启用的角色ID(同步方法)
@@ -257,6 +257,6 @@ object UserPreferences {
     // 获取当前启用的角色名称(同步方法)
     fun getActiveRoleName(context: Context): String {
         val prefs = context.getSharedPreferences(DATASTORE_NAME, Context.MODE_PRIVATE)
-        return prefs.getString(KEY_ACTIVE_ROLE_NAME.name, "Ella") ?: "Ella" // 默认为Ella
+        return prefs.getString(KEY_ACTIVE_ROLE_NAME.name, "") ?: "" // 默认为""
     }
 }

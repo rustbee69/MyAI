@@ -34,7 +34,7 @@ data class HomeUiState(
     val greetings: List<String> = emptyList(),
     
     // 当前激活的AI角色名称
-    val activeRoleName: String = "Ella"
+    val activeRoleName: String = ""
 )
 
 /**
