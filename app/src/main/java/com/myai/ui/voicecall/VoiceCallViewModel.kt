@@ -171,16 +171,6 @@ class VoiceCallViewModel(
     }
     
     /**
-     * 发送语音消息
-     */
-    fun sendVoiceMessage(audioFile: File) {
-        Log.d(TAG, "发送语音消息: ${audioFile.name}")
-        // 模拟语音消息发送，实际上应该进行语音转文字然后发送文本
-        val simulatedText = "这是一条模拟的语音消息"
-        sendMessage(simulatedText)
-    }
-    
-    /**
      * 发送用户消息并获取AI回复
      */
     fun sendMessage(content: String) {

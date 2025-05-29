@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
-import android.util.Log.e
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,13 +13,11 @@ import com.myai.data.model.MessageEventType
 import com.myai.data.model.MessageRole
 import com.myai.data.repository.ConversationRepository
 import com.myai.data.repository.SpeechRepository
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.UUID
 
 class ConversationViewModel(
@@ -31,7 +28,9 @@ class ConversationViewModel(
     
     private val TAG = "ConversationViewModel"
     
-    private val _uiStateFlow = MutableStateFlow<ConversationUiState>(ConversationUiState.Success(isInitialLoading = true))
+    private val _uiStateFlow = MutableStateFlow<ConversationUiState>(ConversationUiState.Success(
+        isInitialLoading = true,
+    ))
     val uiStateFlow = _uiStateFlow.asStateFlow()
     
     // 会话列表 - 保留为单独状态，因为它不属于当前对话UI状态
@@ -82,7 +81,7 @@ class ConversationViewModel(
      */
     fun createConversation() {
         viewModelScope.launch {
-            _uiStateFlow.value = ConversationUiState.Success(isInitialLoading = true)
+            _uiStateFlow.value = ConversationUiState.Success(isInitialLoading = true,)
             
             try {
                 val title = "New Conversation" // 默认标题
@@ -98,7 +97,6 @@ class ConversationViewModel(
                     _uiStateFlow.value = ConversationUiState.Success(
                         messages = emptyList(),
                         conversationId = conversation.id,
-                        showAiCharacter = true
                     )
                     
                     // 加载消息
@@ -121,7 +119,7 @@ class ConversationViewModel(
      */
     fun loadConversation(conversationId: String) {
         viewModelScope.launch {
-            _uiStateFlow.value = ConversationUiState.Success(isInitialLoading = true)
+            _uiStateFlow.value = ConversationUiState.Success(isInitialLoading = true,)
             
             try {
                 // 直接加载消息，因为我们已经有会话ID
@@ -145,7 +143,7 @@ class ConversationViewModel(
                 
                 // 如果当前是成功状态，则更新为加载中
                 if (currentState is ConversationUiState.Success) {
-                    _uiStateFlow.value = currentState.copy(isLoading = true)
+                    _uiStateFlow.value = currentState.copy(isLoading = true,)
                 }
                 
                 val result = conversationRepository.getMessages(conversationId, pageSize, null)
@@ -162,7 +160,6 @@ class ConversationViewModel(
                     _uiStateFlow.value = ConversationUiState.Success(
                         messages = messages,
                         conversationId = conversationId,
-                        showAiCharacter = messages.isEmpty(),
                         isLoading = false
                     )
                     
@@ -201,7 +198,6 @@ class ConversationViewModel(
                         // 将较早的消息添加到消息列表的前面
                         _uiStateFlow.value = currentState.copy(
                             messages = messages + currentState.messages,
-                            isLoading = false
                         )
                         
                         // 更新最后一条消息ID和是否有更多消息
@@ -244,8 +240,7 @@ class ConversationViewModel(
                 // 更新状态为正在接收响应
                 _uiStateFlow.value = currentState.copy(
                     isReceivingResponse = true,
-                    messageInput = "",  // 清空输入框
-                    error = null  // 清除错误
+                    // 清除错误
                 )
                 
                 // 创建用户消息
@@ -268,7 +263,6 @@ class ConversationViewModel(
                 
                 _uiStateFlow.value = currentState.copy(
                     messages = updatedMessages,
-                    showAiCharacter = false
                 )
                 
                 // 发送消息到服务器
@@ -302,7 +296,7 @@ class ConversationViewModel(
                                     if (assistantIndex != -1) {
                                         val assistantMessage = messages[assistantIndex]
                                         messages[assistantIndex] = assistantMessage.copy(id = event.id)
-                                        _uiStateFlow.value = currentState.copy(messages = messages)
+                                        _uiStateFlow.value = currentState.copy(messages = messages,)
                                         Log.d(TAG, "已更新助手消息ID: $oldId -> ${event.id}")
                                     } else {
                                         Log.e(TAG, "未找到要更新的助手消息，ID: $oldId")
@@ -323,9 +317,7 @@ class ConversationViewModel(
                                 // 助手消息完成
                                 val successState = _uiStateFlow.value as? ConversationUiState.Success
                                 successState?.let {
-                                    _uiStateFlow.value = it.copy(
-                                        isReceivingResponse = false
-                                    )
+                                    _uiStateFlow.value = it.copy()
                                 }
                                 
                                 // 更新最终消息内容
@@ -335,7 +327,7 @@ class ConversationViewModel(
                                     if (assistantIndex != -1) {
                                         messages[assistantIndex] = messages[assistantIndex].copy(content = finalContent)
                                         (_uiStateFlow.value as? ConversationUiState.Success)?.let { state ->
-                                            _uiStateFlow.value = state.copy(messages = messages)
+                                            _uiStateFlow.value = state.copy(messages = messages,)
                                         }
                                     }
                                 }
@@ -353,9 +345,7 @@ class ConversationViewModel(
                                 // 标记响应接收完成
                                 val successState = _uiStateFlow.value as? ConversationUiState.Success
                                 successState?.let {
-                                    _uiStateFlow.value = it.copy(
-                                        isReceivingResponse = false
-                                    )
+                                    _uiStateFlow.value = it.copy()
                                 }
                             }
                         }
@@ -365,8 +355,7 @@ class ConversationViewModel(
                     val errorState = _uiStateFlow.value as? ConversationUiState.Success
                     errorState?.let {
                         _uiStateFlow.value = it.copy(
-                            isReceivingResponse = false,
-                            error = "Failed to send message: ${e.message}"
+                            error = "Failed to send message: ${e.message}",
                         )
                     }
                     
@@ -377,8 +366,7 @@ class ConversationViewModel(
                 val errorState = _uiStateFlow.value as? ConversationUiState.Success
                 errorState?.let {
                     _uiStateFlow.value = it.copy(
-                        isReceivingResponse = false,
-                        error = "Exception sending message: ${e.message}"
+                        error = "Exception sending message: ${e.message}",
                     )
                 }
                 
@@ -392,7 +380,7 @@ class ConversationViewModel(
     fun clearError() {
         val currentState = _uiStateFlow.value
         if (currentState is ConversationUiState.Success) {
-            _uiStateFlow.value = currentState.copy(error = null)
+            _uiStateFlow.value = currentState.copy()
         }
     }
     
@@ -403,7 +391,7 @@ class ConversationViewModel(
      */
     fun updateMessageInput(input: String) {
         val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
-        _uiStateFlow.value = currentState.copy(messageInput = input)
+        _uiStateFlow.value = currentState.copy(messageInput = input,)
     }
     
     /**
@@ -412,7 +400,7 @@ class ConversationViewModel(
      */
     fun updateVoiceMode(enabled: Boolean) {
         val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
-        _uiStateFlow.value = currentState.copy(isVoiceMode = enabled)
+        _uiStateFlow.value = currentState.copy(isVoiceMode = enabled,)
     }
     
     /**
@@ -438,7 +426,7 @@ class ConversationViewModel(
     fun requestRecordingPermission() {
         val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
         _uiStateFlow.value = currentState.copy(
-            uiEvent = ConversationUiEvent.NEED_MIC_PERMISSION
+            uiEvent = ConversationUiEvent.NEED_MIC_PERMISSION,
         )
     }
     
@@ -456,7 +444,7 @@ class ConversationViewModel(
             // 切换到语音模式并清除事件
             _uiStateFlow.value = currentState.copy(
                 isVoiceMode = true,
-                uiEvent = ConversationUiEvent.NONE // 确保清除事件
+                // 确保清除事件
             )
         }
     }
@@ -468,7 +456,7 @@ class ConversationViewModel(
     fun clearUiEvent() {
         val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
         if (currentState.uiEvent != ConversationUiEvent.NONE) {
-            _uiStateFlow.value = currentState.copy(uiEvent = ConversationUiEvent.NONE)
+            _uiStateFlow.value = currentState.copy()
             Log.d(TAG, "已清除UI事件")
         }
     }
@@ -478,7 +466,7 @@ class ConversationViewModel(
      */
     fun updateThinkDeeplyMode(selected: Boolean) {
         val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
-        _uiStateFlow.value = currentState.copy(thinkDeeplySelected = selected)
+        _uiStateFlow.value = currentState.copy(thinkDeeplySelected = selected,)
     }
     
     /**
@@ -486,7 +474,7 @@ class ConversationViewModel(
      */
     fun updateSearchOnlineMode(selected: Boolean) {
         val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
-        _uiStateFlow.value = currentState.copy(searchOnlineSelected = selected)
+        _uiStateFlow.value = currentState.copy(searchOnlineSelected = selected,)
     }
     
     /**
@@ -494,7 +482,7 @@ class ConversationViewModel(
      */
     fun updateWorkingMode(selected: Boolean) {
         val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
-        _uiStateFlow.value = currentState.copy(workingModeSelected = selected)
+        _uiStateFlow.value = currentState.copy(workingModeSelected = selected,)
     }
     
     /**
@@ -527,7 +515,7 @@ class ConversationViewModel(
             startRecordingWithPermission(currentState)
         } else {
             // 没有权限，设置error状态触发权限请求对话框
-            _uiStateFlow.value = currentState.copy(error = "Microphone permission required")
+            _uiStateFlow.value = currentState.copy(error = "Microphone permission required",)
         }
     }
     
@@ -537,14 +525,14 @@ class ConversationViewModel(
     private fun startRecordingWithPermission(currentState: ConversationUiState.Success) {
         viewModelScope.launch {
             // 更新为录音状态
-            _uiStateFlow.value = currentState.copy(isRecording = true)
+            _uiStateFlow.value = currentState.copy(isRecording = true,)
             
             try {
                 // 使用返回数据流的方法
                 voiceRecorder?.startRecordingWithFlow()?.collectLatest { amplitude ->
                     val recordingState = _uiStateFlow.value as? ConversationUiState.Success
                     recordingState?.let {
-                        _uiStateFlow.value = it.copy(voiceAmplitude = amplitude.toFloat())
+                        _uiStateFlow.value = it.copy(voiceAmplitude = amplitude.toFloat(),)
                     }
                 }
             } catch (e: Exception) {
@@ -552,15 +540,13 @@ class ConversationViewModel(
                 val errorState = _uiStateFlow.value as? ConversationUiState.Success
                 errorState?.let {
                     _uiStateFlow.value = it.copy(
-                        isRecording = false, 
-                        voiceAmplitude = 0f,
-                        error = "Voice recording exception: ${e.message}"
+                        error = "Voice recording exception: ${e.message}",
                     )
                 }
             } finally {
                 val finalState = _uiStateFlow.value as? ConversationUiState.Success
                 finalState?.let {
-                    _uiStateFlow.value = it.copy(isRecording = false, voiceAmplitude = 0f)
+                    _uiStateFlow.value = it.copy()
                 }
             }
         }
@@ -580,18 +566,14 @@ class ConversationViewModel(
                 
                 // 更新状态 - 设置为加载状态，表示正在转写
                 _uiStateFlow.value = currentState.copy(
-                    isRecording = false, 
-                    voiceAmplitude = 0f,
                     isLoading = true,
-                    error = null
                 )
                 
                 // 如果没有录音文件，直接返回
                 if (audioFile == null || !audioFile.exists()) {
                     Log.e(TAG, "录音文件不存在")
                     _uiStateFlow.value = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
-                        isLoading = false,
-                        error = "Recording time too short or file lost"
+                        error = "Recording time too short or file lost",
                     ) ?: return@launch
                     return@launch
                 }
@@ -618,8 +600,7 @@ class ConversationViewModel(
                         if (transcribedText.isNotBlank()) {
                             // 更新UI状态，显示转写结果
                             val updatedState = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
-                                isLoading = false,
-                                messageInput = transcribedText
+                                messageInput = transcribedText,
                             ) ?: return@fold
                             
                             _uiStateFlow.value = updatedState
@@ -629,16 +610,14 @@ class ConversationViewModel(
                         } else {
                             // 转写结果为空
                             _uiStateFlow.value = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
-                                isLoading = false,
-                                error = "Could not recognize voice content, please try again"
+                                error = "Could not recognize voice content, please try again",
                             ) ?: return@fold
                         }
                     },
                     onFailure = { error ->
                         Log.e(TAG, "Voice transcription failed: ${error.message}")
                         _uiStateFlow.value = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
-                            isLoading = false,
-                            error = "Voice transcription failed: ${error.message}"
+                            error = "Voice transcription failed: ${error.message}",
                         ) ?: return@fold
                     }
                 )
@@ -647,9 +626,7 @@ class ConversationViewModel(
                 val errorState = _uiStateFlow.value as? ConversationUiState.Success
                 errorState?.let {
                     _uiStateFlow.value = it.copy(
-                        isRecording = false, 
-                        voiceAmplitude = 0f,
-                        error = "Exception stopping recording: ${e.message}"
+                        error = "Exception stopping recording: ${e.message}",
                     )
                 }
             }
@@ -683,7 +660,7 @@ class ConversationViewModel(
         }
         
         // 更新UI状态
-        _uiStateFlow.value = currentState.copy(messages = updatedMessages)
+        _uiStateFlow.value = currentState.copy(messages = updatedMessages,)
         
         Log.d(TAG, "更新助手消息成功，当前长度: ${currentContent.length}")
     }

@@ -56,6 +56,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.LottieConstants
+import com.airbnb.lottie.compose.rememberLottieComposition
 import com.myaiapp.ui.components.ConversationTopBar
 
 /**
@@ -85,7 +89,8 @@ fun ConversationScreen(
                 
                 ConversationUiEvent.RECORDING_ERROR -> {
                     // 在这里处理录音错误
-                    Toast.makeText(context, uiState.error ?: "Recording error", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, uiState.error ?: "Recording error", Toast.LENGTH_SHORT)
+                        .show()
                     actions.onEventHandled()
                 }
                 
@@ -109,7 +114,11 @@ fun ConversationScreen(
             Toast.makeText(context, "Microphone permission granted", Toast.LENGTH_SHORT).show()
         } else {
             // 权限被拒绝，显示提示
-            Toast.makeText(context, "Microphone permission is required for voice input", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                "Microphone permission is required for voice input",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
     
@@ -288,133 +297,111 @@ fun ConversationContent(
         }
     }
     
+    val composition by rememberLottieComposition(
+        LottieCompositionSpec.Asset("appear.json")
+    )
+    
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Transparent)
             .imePadding()
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Content area
+        // AI Character Animation - 根据是否有消息记录显示不同大小和位置的AI形象
+        if (uiState.messages.isEmpty()) {
+            // 无消息时，显示大头像在中央
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(bottom = 80.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // 大头像
+                LottieAnimation(
+                    composition = composition,
+                    iterations = LottieConstants.IterateForever,
+                    isPlaying = true,  // 始终播放动画
+                    modifier = Modifier.size(240.dp)
+                )
+            }
+        } else {
+            // 有消息时，显示小头像在顶部
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                    .padding(top = 16.dp)
+                    .align(Alignment.TopCenter),
+                contentAlignment = Alignment.Center
             ) {
-                // AI Character Animation - 显示AI形象
-                if (uiState.showAiCharacter && uiState.messages.isEmpty()) {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(bottom = 80.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        // AI Character
-                        Box(
-                            modifier = Modifier
-                                .size(180.dp)
-                                .background(
-                                    color = Color(0x50AA85FB),
-                                    shape = CircleShape
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            // AI眼睛
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(12.dp)
-                                        .background(Color.White, CircleShape)
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(12.dp)
-                                        .background(Color.White, CircleShape)
-                                )
-                            }
-                        }
-                        
-                        // Welcome message
-                        Card(
-                            modifier = Modifier
-                                .padding(top = 16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(20.dp)
-                        ) {
-                            Text(
-                                text = "Hello! I'm ELLA, your AI Friend",
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                color = Color.Black
-                            )
-                        }
-                    }
-                }
-                
-                // Message List
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    state = listState,
-                    contentPadding = PaddingValues(vertical = 16.dp)
-                ) {
-                    items(uiState.messages) { message ->
-                        // 判断这条消息是否是正在生成中的AI回复
-                        val isGeneratingMessage = (
-                                // 非用户消息
-                                !message.isUserMessage &&
-                                        // 正在接收响应
-                                        uiState.isReceivingResponse &&
-                                        // 是最后一条AI消息
-                                        message.id == uiState.messages.lastOrNull { !it.isUserMessage }?.id
-                                )
-                        
-                        MessageItem(
-                            message = message,
-                            isGenerating = isGeneratingMessage
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-                    
-                    if (uiState.isLoading || uiState.isReceivingResponse) {
-                        item { LoadingIndicator() }
-                    }
-                }
-                
-                // Voice Recording Overlay
-                if (uiState.isVoiceMode && uiState.isRecording) {
-                    VoiceRecordingView(
-                        amplitude = uiState.voiceAmplitude,
-                        onStopRecording = actions.onStopRecording
-                    )
-                }
+                // 小头像
+                LottieAnimation(
+                    composition = composition,
+                    iterations = LottieConstants.IterateForever,
+                    isPlaying = true,  // 始终播放动画
+                    modifier = Modifier.size(90.dp)
+                )
             }
             
-            // Bottom input area
-            BottomInputArea(
-                messageInput = uiState.messageInput,
-                isVoiceMode = uiState.isVoiceMode,
-                thinkDeeplySelected = uiState.thinkDeeplySelected,
-                searchOnlineSelected = uiState.searchOnlineSelected,
-                workingModeSelected = uiState.workingModeSelected,
-                isRecording = uiState.isRecording,
-                recordingAmplitude = uiState.voiceAmplitude,
-                onMessageInputChanged = actions.onMessageInputChanged,
-                onSendMessage = actions.onSendMessage,
-                onToggleVoiceMode = actions.onToggleVoiceMode,
-                onStartVoiceRecording = actions.onStartRecording,
-                onStopVoiceRecording = actions.onStopRecording,
-                onToggleThinkDeeply = actions.onToggleThinkDeeply,
-                onToggleSearchOnline = actions.onToggleSearchOnline,
-                onToggleWorkingMode = actions.onToggleWorkingMode,
-                keyboardController = keyboardController
-            )
         }
+        
+        // Message List
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            state = listState,
+            contentPadding = PaddingValues(vertical = 16.dp)
+        ) {
+            items(uiState.messages) { message ->
+                // 判断这条消息是否是正在生成中的AI回复
+                val isGeneratingMessage = (
+                        // 非用户消息
+                        !message.isUserMessage &&
+                                // 正在接收响应
+                                uiState.isReceivingResponse &&
+                                // 是最后一条AI消息
+                                message.id == uiState.messages.lastOrNull { !it.isUserMessage }?.id
+                        )
+                
+                MessageItem(
+                    message = message,
+                    isGenerating = isGeneratingMessage
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            
+            if (uiState.isLoading || uiState.isReceivingResponse) {
+                item { LoadingIndicator() }
+            }
+        }
+        
     }
+    
+    // Voice Recording Overlay
+    if (uiState.isVoiceMode && uiState.isRecording) {
+        VoiceRecordingView(
+            amplitude = uiState.voiceAmplitude,
+            onStopRecording = actions.onStopRecording
+        )
+    }
+    
+    // Bottom input area
+    BottomInputArea(
+        messageInput = uiState.messageInput,
+        isVoiceMode = uiState.isVoiceMode,
+        thinkDeeplySelected = uiState.thinkDeeplySelected,
+        searchOnlineSelected = uiState.searchOnlineSelected,
+        workingModeSelected = uiState.workingModeSelected,
+        isRecording = uiState.isRecording,
+        recordingAmplitude = uiState.voiceAmplitude,
+        onMessageInputChanged = actions.onMessageInputChanged,
+        onSendMessage = actions.onSendMessage,
+        onToggleVoiceMode = actions.onToggleVoiceMode,
+        onStartVoiceRecording = actions.onStartRecording,
+        onStopVoiceRecording = actions.onStopRecording,
+        onToggleThinkDeeply = actions.onToggleThinkDeeply,
+        onToggleSearchOnline = actions.onToggleSearchOnline,
+        onToggleWorkingMode = actions.onToggleWorkingMode,
+        keyboardController = keyboardController,
+        isAIResponding = uiState.isReceivingResponse,
+        onInterrupt = actions.onInterrupt,
+    )
 }
-

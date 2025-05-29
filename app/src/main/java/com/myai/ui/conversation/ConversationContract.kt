@@ -27,10 +27,9 @@ sealed interface ConversationUiState {
         val thinkDeeplySelected: Boolean = false,
         val searchOnlineSelected: Boolean = false,
         val workingModeSelected: Boolean = false,
-        val showAiCharacter: Boolean = true,
         val error: String? = null,
         val uiEvent: ConversationUiEvent = ConversationUiEvent.NONE, // 新增事件类型字段
-        val conversationId: String? = null
+        val conversationId: String? = null,
     ) : ConversationUiState
     
     data class Error(val message: String, val canRetry: Boolean = true) : ConversationUiState

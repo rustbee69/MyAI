@@ -67,9 +67,6 @@ import com.myai.R
 import com.myai.data.model.Message
 import com.myai.data.model.MessageRole
 import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
@@ -101,6 +98,7 @@ enum class ConversationActionType(
 /**
  * 底部输入区域组件
  * 整合消息输入框和操作按钮
+ * 当AI正在回答时，显示打断按钮
  */
 @Composable
 fun BottomInputArea(
@@ -119,7 +117,9 @@ fun BottomInputArea(
     onToggleThinkDeeply: (Boolean) -> Unit,
     onToggleSearchOnline: (Boolean) -> Unit,
     onToggleWorkingMode: (Boolean) -> Unit,
-    keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?
+    keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?,
+    isAIResponding: Boolean = false,
+    onInterrupt: () -> Unit = {}
 ) {
     // 底部弹性输入区域容器
     Column(
@@ -150,7 +150,9 @@ fun BottomInputArea(
             onToggleVoiceMode = onToggleVoiceMode,
             onStartVoiceRecording = onStartVoiceRecording,
             onStopVoiceRecording = onStopVoiceRecording,
-            keyboardController = keyboardController
+            keyboardController = keyboardController,
+            isAIResponding = isAIResponding,
+            onInterrupt = onInterrupt
         )
         
         Spacer(modifier = Modifier.height(12.dp))
@@ -311,11 +313,32 @@ fun MessageItem(
     // Track the displayed text for assistant messages
     var displayedText by remember(message.id) { mutableStateOf(if (isUserMessage || !isGenerating) message.content else "") }
     
+    // 当AI消息为空时，显示加载点
+    var loadingDotsText by remember { mutableStateOf("") }
+    var emptyAIResponse = !isUserMessage && message.content.isBlank()
+    
+    // 创建定时器，每500ms改变加载点的数量
+    LaunchedEffect(emptyAIResponse) {
+        if (emptyAIResponse) {
+            var dotsCount = 0
+            while (true) {
+                loadingDotsText = "".padEnd(dotsCount + 1, '.')
+                dotsCount = (dotsCount + 1) % 3
+                delay(500)
+            }
+        }
+    }
+    
     // 只有当消息是AI消息且正在生成时才应用打字机效果
     LaunchedEffect(message.id, message.content) {
         // 用户消息无需动画
         if (isUserMessage) {
             displayedText = message.content
+            return@LaunchedEffect
+        }
+        
+        // 如果AI消息为空，直接返回，用点点点显示
+        if (message.content.isBlank()) {
             return@LaunchedEffect
         }
         
@@ -377,12 +400,24 @@ fun MessageItem(
                 )
                 .padding(12.dp)
         ) {
-            Text(
-                text = if (isUserMessage) message.content else displayedText,
-                color = if (isUserMessage) Color.White else Color.Black,
-                fontSize = 13.sp,
-                lineHeight = 16.sp
-            )
+            // 根据情况显示不同内容
+            if (emptyAIResponse) {
+                // 显示点点点效果
+                Text(
+                    text = loadingDotsText,
+                    color = Color.Gray,
+                    fontSize = 16.sp,
+                    lineHeight = 16.sp
+                )
+            } else {
+                // 显示实际消息内容
+                Text(
+                    text = if (isUserMessage) message.content else displayedText,
+                    color = if (isUserMessage) Color.White else Color.Black,
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp
+                )
+            }
         }
     }
 }
@@ -391,6 +426,7 @@ fun MessageItem(
  * 消息输入框组件
  * 支持动态高度调整，并在输入框内部显示发送按钮
  * 语音模式下显示语音录制按钮
+ * 当AI正在回答时显示打断按钮
  */
 @Composable
 fun MessageInputField(
@@ -403,7 +439,9 @@ fun MessageInputField(
     onStopVoiceRecording: () -> Unit,
     isRecording: Boolean = false,
     recordingAmplitude: Float = 0f,
-    keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?
+    keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?,
+    isAIResponding: Boolean,
+    onInterrupt: () -> Unit = {}
 ) {
     val focusRequester = remember { FocusRequester() }
     val hasContent = messageInput.isNotBlank()
@@ -450,6 +488,7 @@ fun MessageInputField(
                             isPressed = true
                             onStartVoiceRecording()
                         }
+                        
                         is PressInteraction.Release, is PressInteraction.Cancel -> {
                             isPressed = false
                             onStopVoiceRecording()
@@ -484,7 +523,7 @@ fun MessageInputField(
                 ) {
                     if (isRecording) {
                         // 录音中显示动态波形
-                        val waves = (1..5).map { 
+                        val waves = (1..5).map {
                             val scale = 0.2f + (it * 0.15f) * min(1f, recordingAmplitude / 50f)
                             scale
                         }
@@ -574,8 +613,31 @@ fun MessageInputField(
                     }
                 )
                 
-                // 发送按钮 - 显示在输入框内部右侧
-                if (hasContent) {
+                // 根据AI是否正在回答决定显示发送按钮或打断按钮
+                if (isAIResponding) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(bottom = if (hasMultipleLines) 8.dp else 0.dp),
+                        contentAlignment = if (hasMultipleLines) Alignment.BottomEnd else Alignment.CenterEnd
+                    ) {
+                        IconButton(
+                            onClick = onInterrupt,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .size(24.dp)
+                                .background(Color(0xFF252C53))
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_stop),
+                                contentDescription = "Send",
+                                tint = Color.Unspecified,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                } else if (hasContent) {
+                    // 显示发送按钮
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
@@ -608,9 +670,9 @@ fun MessageInputField(
         
         // 语音/文本切换按钮
         IconButton(
-            onClick = { 
+            onClick = {
                 // 点击时仅切换UI模式，不启动录音
-                onToggleVoiceMode(!isVoiceMode) 
+                onToggleVoiceMode(!isVoiceMode)
                 // 如果从语音模式切换到文本模式且正在录音，应停止录音
                 if (isVoiceMode && isRecording) {
                     onStopVoiceRecording()
@@ -637,7 +699,7 @@ fun MessageInputField(
             )
         }
     }
-    
+
     // 文本模式下请求焦点
     DisposableEffect(isVoiceMode) {
         if (!isVoiceMode) {
