@@ -1,6 +1,7 @@
 package com.myai.ui.conversation
 
 import android.Manifest
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -400,10 +401,25 @@ fun ConversationContent(
                                     message.id == uiState.messages.lastOrNull { !it.isUserMessage }?.id
                             )
                     
+                    // 判断这条消息是否是被打断的消息
+                    val directInterrupted = message.id == uiState.interruptedMessageId
+                    
+                    // 特别处理：如果有打断消息但当前消息是空的AI消息，则也认为它被打断
+                    val forceInterrupted = uiState.interruptedMessageId != null && 
+                                          !message.isUserMessage && 
+                                          message.content.isBlank() && 
+                                          !uiState.isReceivingResponse
+                    
+                    // 综合打断状态判断
+                    val isInterrupted = directInterrupted || forceInterrupted
+                    
+                    Log.d("ConversationContent", "消息 ${message.id} - 生成中: $isGeneratingMessage, 直接打断: $directInterrupted, 强制打断: $forceInterrupted, 最终打断状态: $isInterrupted")
+                    Log.d("ConversationContent", "消息 ${message.id} - 打断状态详情: interruptedMessageId=${uiState.interruptedMessageId}, isReceivingResponse=${uiState.isReceivingResponse}")
+                    
                     MessageItem(
                         message = message,
-                        isGenerating = isGeneratingMessage,
-                        isInterrupted = !uiState.isReceivingResponse && isGeneratingMessage
+                        isGenerating = isGeneratingMessage && !isInterrupted, // 打断时不生成
+                        isInterrupted = isInterrupted // 直接传递综合打断状态
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }

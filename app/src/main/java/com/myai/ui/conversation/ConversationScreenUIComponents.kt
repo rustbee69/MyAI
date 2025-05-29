@@ -320,47 +320,65 @@ fun MessageItem(
     // 当AI消息为空时，显示加载点
     var emptyAIResponse = !isUserMessage && message.content.isBlank()
     
-    // 使用静态的点点点或动态的点点点
-    // 直接在Composable函数中判断是否是打断状态
-    val dotsContent = if (isInterrupted && emptyAIResponse) {
-        // 打断状态显示固定的三个点
-        "..."
-    } else if (emptyAIResponse) {
-        // 非打断状态使用动态点点点
-        val animatedDots = remember { mutableStateOf(".") }
-        
-        // 动态点点点动画
-        LaunchedEffect(message.id, isInterrupted) {
-            Log.d("MessageItem", "消息 ${message.id} - 初始化动画, isInterrupted=$isInterrupted")
-            
-            if (isInterrupted) {
-                animatedDots.value = "..."
-                return@LaunchedEffect
-            }
-            
-            var dotsCount = 0
+    // 强制实现: 在打断时绝对使用静态的"..."
+    Log.d("MessageItem", "消息 ${message.id} - 初始化显示, isUserMessage=$isUserMessage, emptyAIResponse=$emptyAIResponse, isInterrupted=$isInterrupted, isGenerating=$isGenerating")
+    
+    // 静态显示替代动画显示
+    // 如果消息被打断，始终显示固定的"..."
+    // 否则根据需要显示不同数量的点
+    val dotCount = remember { mutableStateOf(3) } // 默认三个点
+    
+    // 当有打断状态更新时，确保是固定的三个点
+    LaunchedEffect(isInterrupted) {
+        Log.d("MessageItem", "消息 ${message.id} - 打断状态更新: isInterrupted=$isInterrupted")
+        if (isInterrupted) {
+            dotCount.value = 3  // 固定三个点
+            Log.d("MessageItem", "消息 ${message.id} - 检测到打断，设置固定的三个点")
+        }
+    }
+    
+    // 如果没有打断且需要动画，才使用动画
+    if (!isInterrupted && emptyAIResponse) {
+        LaunchedEffect(key1 = Unit) {
             try {
-                while (!isInterrupted) {
-                    dotsCount = (dotsCount + 1) % 4
-                    animatedDots.value = ".".repeat(dotsCount.coerceAtLeast(1))
-                    delay(300)
-                }
-                // 如果循环因为打断而结束，显示固定的三个点
+                // 检查打断状态
                 if (isInterrupted) {
-                    animatedDots.value = "..."
-                    Log.d("MessageItem", "消息 ${message.id} - 检测到打断，结束动画")
+                    dotCount.value = 3
+                    Log.d("MessageItem", "消息 ${message.id} - 初始化时检测到打断，设置固定的三个点")
+                    return@LaunchedEffect
+                }
+                
+                // 定时更新点的数量
+                while (true) {
+                    if (isInterrupted) {
+                        dotCount.value = 3
+                        Log.d("MessageItem", "消息 ${message.id} - 循环中检测到打断，结束动画")
+                        break
+                    }
+                    
+                    // 强制自定义固定的数量
+                    dotCount.value = if (isInterrupted) 3 else ((dotCount.value % 3) + 1)
+                    Log.d("MessageItem", "消息 ${message.id} - 更新点的数量: ${dotCount.value}, isInterrupted=$isInterrupted")
+                    delay(300)
                 }
             } catch (e: Exception) {
                 Log.e("MessageItem", "消息 ${message.id} - 动画异常: ${e.message}")
             }
         }
-        
-        // 返回当前的点点点状态
-        animatedDots.value
-    } else {
-        // 非空消息不显示点点点
-        ""
     }
+    
+    // 确定最终显示的内容
+    val dotsContent = when {
+        !emptyAIResponse -> "" // 非空消息不显示点
+        isInterrupted -> "..." // 打断状态始终显示三个点
+        else -> ".".repeat(dotCount.value) // 非打断状态显示动态点数
+    }
+    
+    Log.d("MessageItem", "消息 ${message.id} - 实际显示内容: '$dotsContent', isInterrupted=$isInterrupted, dotCount=${dotCount.value}")
+    
+    
+    Log.d("MessageItem", "消息 ${message.id} - 最终显示: dotsContent='$dotsContent', isInterrupted=$isInterrupted")
+    
     
     // 特别添加一个额外的副作用来确保在打断时停止动画
     DisposableEffect(isInterrupted) {
@@ -625,14 +643,23 @@ fun MessageInputField(
                     ),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Text,
-                        imeAction = ImeAction.Send
+                        // 当AI正在响应时，不显示发送按钮，改为默认的Done
+                        imeAction = if (isAIResponding) ImeAction.Done else ImeAction.Send
                     ),
                     keyboardActions = KeyboardActions(
                         onSend = {
-                            if (hasContent) {
+                            // 当AI正在响应时，不允许发送
+                            if (hasContent && !isAIResponding) {
                                 onSendMessage(messageInput)
                                 keyboardController?.hide()
+                            } else if (isAIResponding) {
+                                // AI响应时点击键盘按钮什么都不做
+                                Log.d("MessageInputField", "AI正在响应，忽略键盘发送操作")
                             }
+                        },
+                        onDone = {
+                            // 隐藏键盘但不执行发送
+                            keyboardController?.hide()
                         }
                     ),
                     maxLines = maxLine,
