@@ -149,98 +149,110 @@ fun ConversationScreen(
         )
     }
     
-    Scaffold(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFFEEF5FD),
-                        Color(0xFFEAF1F8)
+    // 使用Box包裹Scaffold，这样可以在Scaffold之上放置录音界面
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = modifier
+                .fillMaxSize()
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFFEEF5FD),
+                            Color(0xFFEAF1F8)
+                        )
                     )
                 )
-            )
-            .windowInsetsPadding(WindowInsets.systemBars),
-        containerColor = Color.Transparent,
-        bottomBar = {
-            // 只有在Success状态且非初始加载时显示底部输入区域
-            if (uiState is ConversationUiState.Success && !uiState.isInitialLoading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color.Yellow.copy(alpha = 0.3f)) // 添加显眼的背景色
-                        .imePadding() // 添加imePadding修饰符，确保输入框可以被键盘顶起
-                ) {
-                    BottomInputArea(
-                        messageInput = uiState.messageInput,
-                        isVoiceMode = uiState.isVoiceMode,
-                        thinkDeeplySelected = uiState.thinkDeeplySelected,
-                        searchOnlineSelected = uiState.searchOnlineSelected,
-                        workingModeSelected = uiState.workingModeSelected,
-                        isRecording = uiState.isRecording,
-                        recordingAmplitude = uiState.voiceAmplitude,
-                        onMessageInputChanged = actions.onMessageInputChanged,
-                        onSendMessage = actions.onSendMessage,
-                        onToggleVoiceMode = actions.onToggleVoiceMode,
-                        onStartVoiceRecording = actions.onStartRecording,
-                        onStopVoiceRecording = actions.onStopRecording,
-                        onToggleThinkDeeply = actions.onToggleThinkDeeply,
-                        onToggleSearchOnline = actions.onToggleSearchOnline,
-                        onToggleWorkingMode = actions.onToggleWorkingMode,
-                        keyboardController = LocalSoftwareKeyboardController.current,
-                        // 确保正确传递isAIResponding状态
-                        isAIResponding = uiState.isReceivingResponse,
-                        onInterrupt = actions.onInterrupt,
-                    )
-                }
-            }
-        },
-        content = { paddingValues ->
-            when (uiState) {
-                is ConversationUiState.Error -> {
-                    ErrorScreen(
-                        message = uiState.message,
+                .windowInsetsPadding(WindowInsets.systemBars),
+            containerColor = Color.Transparent,
+            bottomBar = {
+                // 只有在Success状态且非初始加载时显示底部输入区域
+                if (uiState is ConversationUiState.Success && !uiState.isInitialLoading) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(paddingValues),
-                        onRetry = if (uiState.canRetry) actions.onRetry else null
-                    )
+                            .fillMaxWidth()
+                            .background(Color.Yellow.copy(alpha = 0.3f)) // 添加显眼的背景色
+                            .imePadding() // 添加imePadding修饰符，确保输入框可以被键盘顶起
+                    ) {
+                        BottomInputArea(
+                            messageInput = uiState.messageInput,
+                            isVoiceMode = uiState.isVoiceMode,
+                            thinkDeeplySelected = uiState.thinkDeeplySelected,
+                            searchOnlineSelected = uiState.searchOnlineSelected,
+                            workingModeSelected = uiState.workingModeSelected,
+                            isRecording = uiState.isRecording,
+                            recordingAmplitude = uiState.voiceAmplitude,
+                            onMessageInputChanged = actions.onMessageInputChanged,
+                            onSendMessage = actions.onSendMessage,
+                            onToggleVoiceMode = actions.onToggleVoiceMode,
+                            onStartVoiceRecording = actions.onStartRecording,
+                            onStopVoiceRecording = actions.onStopRecording,
+                            onToggleThinkDeeply = actions.onToggleThinkDeeply,
+                            onToggleSearchOnline = actions.onToggleSearchOnline,
+                            onToggleWorkingMode = actions.onToggleWorkingMode,
+                            keyboardController = LocalSoftwareKeyboardController.current,
+                            // 确保正确传递isAIResponding状态
+                            isAIResponding = uiState.isReceivingResponse,
+                            onInterrupt = actions.onInterrupt,
+                        )
+                    }
                 }
-                
-                is ConversationUiState.Success -> {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        // 显示主要内容
-                        ConversationContent(
+            },
+            content = { paddingValues ->
+                when (uiState) {
+                    is ConversationUiState.Error -> {
+                        ErrorScreen(
+                            message = uiState.message,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(paddingValues),
-                            uiState = uiState,
-                            actions = actions,
+                            onRetry = if (uiState.canRetry) actions.onRetry else null
                         )
-                        
-                        // 初始加载状态显示覆盖层
-                        if (uiState.isInitialLoading) {
-                            Box(
+                    }
+                    
+                    is ConversationUiState.Success -> {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            // 显示主要内容
+                            ConversationContent(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .background(Color.Black.copy(alpha = 0.5f))
-                                    .zIndex(1f),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(48.dp),
-                                    color = Color(0xFF3D4A8E)
-                                )
+                                    .padding(paddingValues),
+                                uiState = uiState,
+                                actions = actions,
+                            )
+                            
+                            // 初始加载状态显示覆盖层
+                            if (uiState.isInitialLoading) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.5f))
+                                        .zIndex(1f),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(48.dp),
+                                        color = Color(0xFF3D4A8E)
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
+        )
+        
+        // Voice Recording Overlay - 移到Scaffold外部，确保能覆盖整个屏幕包括bottomBar
+        if (uiState is ConversationUiState.Success && uiState.isVoiceMode && uiState.isRecording) {
+            VoiceRecordingView(
+                amplitude = uiState.voiceAmplitude,
+                onStopRecording = actions.onStopRecording,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(Float.MAX_VALUE) // 确保在最高层级
+            )
         }
-    )
+    }
 }
-
-// 不再需要单独的LoadingScreen，已集成到Success状态中
 
 @Composable
 fun ErrorScreen(message: String, modifier: Modifier = Modifier, onRetry: (() -> Unit)? = null) {
@@ -425,13 +437,5 @@ fun ConversationContent(
                 }
             }
         }
-    }
-    
-    // Voice Recording Overlay
-    if (uiState.isVoiceMode && uiState.isRecording) {
-        VoiceRecordingView(
-            amplitude = uiState.voiceAmplitude,
-            onStopRecording = actions.onStopRecording
-        )
     }
 }

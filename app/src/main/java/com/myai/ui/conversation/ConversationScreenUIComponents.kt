@@ -267,36 +267,6 @@ private fun ActionButtonPreview() {
     }
 }
 
-/**
- * 加载指示器组件
- */
-@Composable
-fun LoadingIndicator() {
-    // 简单的加载指示器实现
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        // 这里可以实现一个自定义的加载动画
-        Text(text = "Loading...")
-    }
-}
-
-@Preview(showBackground = true, backgroundColor = 0xFFF5F5F5)
-@Composable
-private fun LoadingIndicatorPreview() {
-    Box(
-        modifier = Modifier
-            .padding(16.dp)
-            .fillMaxWidth(),
-        contentAlignment = Alignment.Center
-    ) {
-        LoadingIndicator()
-    }
-}
-
 @Composable
 fun MessageItem(
     message: Message,
@@ -321,7 +291,10 @@ fun MessageItem(
     var emptyAIResponse = !isUserMessage && message.content.isBlank()
     
     // 强制实现: 在打断时绝对使用静态的"..."
-    Log.d("MessageItem", "消息 ${message.id} - 初始化显示, isUserMessage=$isUserMessage, emptyAIResponse=$emptyAIResponse, isInterrupted=$isInterrupted, isGenerating=$isGenerating")
+    Log.d(
+        "MessageItem",
+        "消息 ${message.id} - 初始化显示, isUserMessage=$isUserMessage, emptyAIResponse=$emptyAIResponse, isInterrupted=$isInterrupted, isGenerating=$isGenerating"
+    )
     
     // 静态显示替代动画显示
     // 如果消息被打断，始终显示固定的"..."
@@ -358,7 +331,10 @@ fun MessageItem(
                     
                     // 强制自定义固定的数量
                     dotCount.value = if (isInterrupted) 3 else ((dotCount.value % 3) + 1)
-                    Log.d("MessageItem", "消息 ${message.id} - 更新点的数量: ${dotCount.value}, isInterrupted=$isInterrupted")
+                    Log.d(
+                        "MessageItem",
+                        "消息 ${message.id} - 更新点的数量: ${dotCount.value}, isInterrupted=$isInterrupted"
+                    )
                     delay(300)
                 }
             } catch (e: Exception) {
@@ -374,10 +350,16 @@ fun MessageItem(
         else -> ".".repeat(dotCount.value) // 非打断状态显示动态点数
     }
     
-    Log.d("MessageItem", "消息 ${message.id} - 实际显示内容: '$dotsContent', isInterrupted=$isInterrupted, dotCount=${dotCount.value}")
+    Log.d(
+        "MessageItem",
+        "消息 ${message.id} - 实际显示内容: '$dotsContent', isInterrupted=$isInterrupted, dotCount=${dotCount.value}"
+    )
     
     
-    Log.d("MessageItem", "消息 ${message.id} - 最终显示: dotsContent='$dotsContent', isInterrupted=$isInterrupted")
+    Log.d(
+        "MessageItem",
+        "消息 ${message.id} - 最终显示: dotsContent='$dotsContent', isInterrupted=$isInterrupted"
+    )
     
     
     // 特别添加一个额外的副作用来确保在打断时停止动画
@@ -569,49 +551,23 @@ fun MessageInputField(
                     // 使用基本的点击交互，传入interactionSource来捕获按下事件
                     .clickable(
                         interactionSource = interactionSource,
-                        indication = null,  // 使用Material3默认ripple效果
+                        indication = null,  // 移除ripple效果
                         onClick = { /* 单击不做任何操作 */ }
                     )
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
-                
                 // 录音按钮的文本提示
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    if (isRecording) {
-                        // 录音中显示动态波形
-                        val waves = (1..5).map {
-                            val scale = 0.2f + (it * 0.15f) * min(1f, recordingAmplitude / 50f)
-                            scale
-                        }
-                        
-                        waves.forEach { scale ->
-                            Box(
-                                modifier = Modifier
-                                    .padding(horizontal = 3.dp)
-                                    .size(width = 3.dp, height = (15 * scale).dp)
-                                    .background(Color(0xFF3D4A8E), RoundedCornerShape(1.dp))
-                            )
-                        }
-                        
-                        Spacer(modifier = Modifier.width(8.dp))
-                        
-                        Text(
-                            text = "Recording...",
-                            color = Color(0xFF3D4A8E),
-                            fontSize = 14.sp
-                        )
-                    } else {
-                        Text(
-                            text = "Press and hold to speak",
-                            color = Color(0x80000000),
-                            fontSize = 14.sp
-                        )
-                    }
+                    Text(
+                        text = "Press and hold to speak",
+                        fontSize = 14.sp,
+                        maxLines = 1
+                    )
                 }
             }
         } else {
@@ -684,7 +640,10 @@ fun MessageInputField(
                 )
                 
                 // 根据AI是否正在回答决定显示发送按钮或打断按钮
-                Log.d("MessageInputField", "UI决策点: isAIResponding=$isAIResponding, hasContent=$hasContent")
+                Log.d(
+                    "MessageInputField",
+                    "UI决策点: isAIResponding=$isAIResponding, hasContent=$hasContent"
+                )
                 if (isAIResponding) {
                     Log.d("MessageInputField", "条件满足，应该显示打断按钮")
                     Box(
@@ -775,7 +734,7 @@ fun MessageInputField(
             )
         }
     }
-
+    
     // 文本模式下请求焦点
     DisposableEffect(isVoiceMode) {
         if (!isVoiceMode) {

@@ -608,15 +608,19 @@ class ConversationViewModel(
         val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
         if (!currentState.isRecording) return
         
+        // 立即更新UI状态，将isRecording设置为false，确保录音界面立即消失
+        _uiStateFlow.value = currentState.copy(
+            isRecording = false,  // 录音状态关闭，立即隐藏录音界面
+            voiceAmplitude = 0f,   // 重置振幅值
+            isLoading = true       // 设置为加载状态，表示正在处理
+        )
+        
+        Log.d(TAG, "停止录音: 已立即隐藏录音界面，正在处理录音文件")
+        
         viewModelScope.launch {
             try {
                 // 停止录音
                 val audioFile = voiceRecorder?.stopRecording()
-                
-                // 更新状态 - 设置为加载状态，表示正在转写
-                _uiStateFlow.value = currentState.copy(
-                    isLoading = true,
-                )
                 
                 // 如果没有录音文件，直接返回
                 if (audioFile == null || !audioFile.exists()) {
