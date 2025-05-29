@@ -175,7 +175,7 @@ class ConversationCoordinator(
     }
     
     fun onInterrupt() {
-        //viewModel.onInterrupt() todo
+        viewModel.onInterrupt()
     }
 }
 

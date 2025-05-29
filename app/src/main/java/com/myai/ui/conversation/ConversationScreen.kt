@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -160,13 +161,38 @@ fun ConversationScreen(
             )
             .windowInsetsPadding(WindowInsets.systemBars),
         containerColor = Color.Transparent,
-        topBar = {
-            ConversationTopBar(
-                showBackButton = true,
-                onBackClick = actions.onBack,
-                onCallClick = actions.onVoiceCall,
-                onNewConversationClick = actions.onNewConversation
-            )
+        bottomBar = {
+            // 只有在Success状态且非初始加载时显示底部输入区域
+            if (uiState is ConversationUiState.Success && !uiState.isInitialLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.Yellow.copy(alpha = 0.3f)) // 添加显眼的背景色
+                        .imePadding() // 添加imePadding修饰符，确保输入框可以被键盘顶起
+                ) {
+                    BottomInputArea(
+                        messageInput = uiState.messageInput,
+                        isVoiceMode = uiState.isVoiceMode,
+                        thinkDeeplySelected = uiState.thinkDeeplySelected,
+                        searchOnlineSelected = uiState.searchOnlineSelected,
+                        workingModeSelected = uiState.workingModeSelected,
+                        isRecording = uiState.isRecording,
+                        recordingAmplitude = uiState.voiceAmplitude,
+                        onMessageInputChanged = actions.onMessageInputChanged,
+                        onSendMessage = actions.onSendMessage,
+                        onToggleVoiceMode = actions.onToggleVoiceMode,
+                        onStartVoiceRecording = actions.onStartRecording,
+                        onStopVoiceRecording = actions.onStopRecording,
+                        onToggleThinkDeeply = actions.onToggleThinkDeeply,
+                        onToggleSearchOnline = actions.onToggleSearchOnline,
+                        onToggleWorkingMode = actions.onToggleWorkingMode,
+                        keyboardController = LocalSoftwareKeyboardController.current,
+                        // 确保正确传递isAIResponding状态
+                        isAIResponding = uiState.isReceivingResponse,
+                        onInterrupt = actions.onInterrupt,
+                    )
+                }
+            }
         },
         content = { paddingValues ->
             when (uiState) {
@@ -301,78 +327,88 @@ fun ConversationContent(
         LottieCompositionSpec.Asset("appear.json")
     )
     
-    Box(
+    // 使用Column布局
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .imePadding()
     ) {
-        // AI Character Animation - 根据是否有消息记录显示不同大小和位置的AI形象
-        if (uiState.messages.isEmpty()) {
-            // 无消息时，显示大头像在中央
-            Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(bottom = 80.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // 大头像
-                LottieAnimation(
-                    composition = composition,
-                    iterations = LottieConstants.IterateForever,
-                    isPlaying = true,  // 始终播放动画
-                    modifier = Modifier.size(240.dp)
-                )
-            }
-        } else {
-            // 有消息时，显示小头像在顶部
-            Box(
-                modifier = Modifier
-                    .padding(top = 16.dp)
-                    .align(Alignment.TopCenter),
-                contentAlignment = Alignment.Center
-            ) {
-                // 小头像
-                LottieAnimation(
-                    composition = composition,
-                    iterations = LottieConstants.IterateForever,
-                    isPlaying = true,  // 始终播放动画
-                    modifier = Modifier.size(90.dp)
-                )
-            }
-            
-        }
+        // 在内容区域增加TopBar
+        ConversationTopBar(
+            showBackButton = true,
+            onBackClick = actions.onBack,
+            onCallClick = actions.onVoiceCall,
+            onNewConversationClick = actions.onNewConversation
+        )
         
-        // Message List
-        LazyColumn(
+        // 主要内容区域
+        Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-            state = listState,
-            contentPadding = PaddingValues(vertical = 16.dp)
+                .weight(1f)
+                .fillMaxWidth()
         ) {
-            items(uiState.messages) { message ->
-                // 判断这条消息是否是正在生成中的AI回复
-                val isGeneratingMessage = (
-                        // 非用户消息
-                        !message.isUserMessage &&
-                                // 正在接收响应
-                                uiState.isReceivingResponse &&
-                                // 是最后一条AI消息
-                                message.id == uiState.messages.lastOrNull { !it.isUserMessage }?.id
-                        )
-                
-                MessageItem(
-                    message = message,
-                    isGenerating = isGeneratingMessage
+            // AI Character Animation - 根据是否有消息记录显示不同大小和位置的AI形象
+            if (uiState.messages.isEmpty()) {
+                // 无消息时，显示大头像在中央
+                LottieAnimation(
+                    
+                    composition = composition,
+                    iterations = LottieConstants.IterateForever,
+                    isPlaying = true,  // 始终播放动画
+                    modifier = Modifier
+                        .size(240.dp)
+                        .align(Alignment.Center)
+                        .padding(bottom = 80.dp)
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+            } else {
+                // 有消息时，显示小头像在顶部 - 根据设计图调整到和导航栏重叠的位置
+                Box(
+                    modifier = Modifier
+                        .padding(top = 0.dp)  // 移除顶部填充，让头像上移
+                        .offset(y = (-40).dp)  // 向上偏移，使其部分与TopBar重叠
+                        .align(Alignment.TopCenter),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // 小头像
+                    LottieAnimation(
+                        composition = composition,
+                        iterations = LottieConstants.IterateForever,
+                        isPlaying = true,  // 始终播放动画
+                        modifier = Modifier.size(90.dp)
+                    )
+                }
             }
             
-            if (uiState.isLoading || uiState.isReceivingResponse) {
-                item { LoadingIndicator() }
+            // Message List - 添加顶部填充为AI头像和导航栏留出空间
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+                state = listState,
+                contentPadding = PaddingValues(
+                    top = if (uiState.messages.isNotEmpty()) 60.dp else 16.dp,  // 当有消息时为头像留出更多空间
+                    bottom = 16.dp
+                )
+            ) {
+                items(uiState.messages) { message ->
+                    // 判断这条消息是否是正在生成中的AI回复
+                    val isGeneratingMessage = (
+                            // 非用户消息
+                            !message.isUserMessage &&
+                                    // 正在接收响应
+                                    uiState.isReceivingResponse &&
+                                    // 是最后一条AI消息
+                                    message.id == uiState.messages.lastOrNull { !it.isUserMessage }?.id
+                            )
+                    
+                    MessageItem(
+                        message = message,
+                        isGenerating = isGeneratingMessage,
+                        isInterrupted = !uiState.isReceivingResponse && isGeneratingMessage
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
             }
         }
-        
     }
     
     // Voice Recording Overlay
@@ -382,26 +418,4 @@ fun ConversationContent(
             onStopRecording = actions.onStopRecording
         )
     }
-    
-    // Bottom input area
-    BottomInputArea(
-        messageInput = uiState.messageInput,
-        isVoiceMode = uiState.isVoiceMode,
-        thinkDeeplySelected = uiState.thinkDeeplySelected,
-        searchOnlineSelected = uiState.searchOnlineSelected,
-        workingModeSelected = uiState.workingModeSelected,
-        isRecording = uiState.isRecording,
-        recordingAmplitude = uiState.voiceAmplitude,
-        onMessageInputChanged = actions.onMessageInputChanged,
-        onSendMessage = actions.onSendMessage,
-        onToggleVoiceMode = actions.onToggleVoiceMode,
-        onStartVoiceRecording = actions.onStartRecording,
-        onStopVoiceRecording = actions.onStopRecording,
-        onToggleThinkDeeply = actions.onToggleThinkDeeply,
-        onToggleSearchOnline = actions.onToggleSearchOnline,
-        onToggleWorkingMode = actions.onToggleWorkingMode,
-        keyboardController = keyboardController,
-        isAIResponding = uiState.isReceivingResponse,
-        onInterrupt = actions.onInterrupt,
-    )
 }

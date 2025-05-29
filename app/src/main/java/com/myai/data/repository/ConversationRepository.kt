@@ -240,5 +240,32 @@ class ConversationRepository(private val conversationApi: ConversationApi) {
             Result.failure(e)
         }
     }
+    
+    /**
+     * 取消正在生成的AI消息响应
+     * 
+     * @param conversationId 会话 ID
+     * @return 取消结果
+     */
+    suspend fun cancelMessageGeneration(conversationId: String): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val response = conversationApi.cancelMessageGeneration(conversationId)
+            
+            if (response.isSuccessful) {
+                val body = response.body()
+                if (body != null && body.success) {
+                    Log.d(TAG, "成功取消消息生成: ${body.message}")
+                    Result.success(true)
+                } else {
+                    Result.failure(Exception("Failed to cancel message generation: ${response.message()}"))
+                }
+            } else {
+                Result.failure(Exception("Failed to cancel message generation: ${response.code()} ${response.message()}"))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "取消消息生成异常", e)
+            Result.failure(e)
+        }
+    }
 }
 

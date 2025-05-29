@@ -1,5 +1,6 @@
 package com.myai.ui.conversation
 
+import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -121,6 +122,8 @@ fun BottomInputArea(
     isAIResponding: Boolean = false,
     onInterrupt: () -> Unit = {}
 ) {
+    // 添加日志跟踪isAIResponding状态
+    Log.d("BottomInputArea", "isAIResponding: $isAIResponding")
     // 底部弹性输入区域容器
     Column(
         modifier = Modifier
@@ -297,7 +300,8 @@ private fun LoadingIndicatorPreview() {
 @Composable
 fun MessageItem(
     message: Message,
-    isGenerating: Boolean = false // 新参数，用于标识当前消息是否正在生成中
+    isGenerating: Boolean = false, // 标识当前消息是否正在生成中
+    isInterrupted: Boolean = false // 标识是否已经点击打断按钮
 ) {
     val isUserMessage = message.isUserMessage
     val alignment = if (isUserMessage) Alignment.CenterEnd else Alignment.CenterStart
@@ -314,19 +318,56 @@ fun MessageItem(
     var displayedText by remember(message.id) { mutableStateOf(if (isUserMessage || !isGenerating) message.content else "") }
     
     // 当AI消息为空时，显示加载点
-    var loadingDotsText by remember { mutableStateOf("") }
     var emptyAIResponse = !isUserMessage && message.content.isBlank()
     
-    // 创建定时器，每500ms改变加载点的数量
-    LaunchedEffect(emptyAIResponse) {
-        if (emptyAIResponse) {
+    // 使用静态的点点点或动态的点点点
+    // 直接在Composable函数中判断是否是打断状态
+    val dotsContent = if (isInterrupted && emptyAIResponse) {
+        // 打断状态显示固定的三个点
+        "..."
+    } else if (emptyAIResponse) {
+        // 非打断状态使用动态点点点
+        val animatedDots = remember { mutableStateOf(".") }
+        
+        // 动态点点点动画
+        LaunchedEffect(message.id, isInterrupted) {
+            Log.d("MessageItem", "消息 ${message.id} - 初始化动画, isInterrupted=$isInterrupted")
+            
+            if (isInterrupted) {
+                animatedDots.value = "..."
+                return@LaunchedEffect
+            }
+            
             var dotsCount = 0
-            while (true) {
-                loadingDotsText = "".padEnd(dotsCount + 1, '.')
-                dotsCount = (dotsCount + 1) % 3
-                delay(500)
+            try {
+                while (!isInterrupted) {
+                    dotsCount = (dotsCount + 1) % 4
+                    animatedDots.value = ".".repeat(dotsCount.coerceAtLeast(1))
+                    delay(300)
+                }
+                // 如果循环因为打断而结束，显示固定的三个点
+                if (isInterrupted) {
+                    animatedDots.value = "..."
+                    Log.d("MessageItem", "消息 ${message.id} - 检测到打断，结束动画")
+                }
+            } catch (e: Exception) {
+                Log.e("MessageItem", "消息 ${message.id} - 动画异常: ${e.message}")
             }
         }
+        
+        // 返回当前的点点点状态
+        animatedDots.value
+    } else {
+        // 非空消息不显示点点点
+        ""
+    }
+    
+    // 特别添加一个额外的副作用来确保在打断时停止动画
+    DisposableEffect(isInterrupted) {
+        if (isInterrupted) {
+            Log.d("MessageItem", "消息 ${message.id} - DisposableEffect 检测到打断状态")
+        }
+        onDispose {}
     }
     
     // 只有当消息是AI消息且正在生成时才应用打字机效果
@@ -404,7 +445,7 @@ fun MessageItem(
             if (emptyAIResponse) {
                 // 显示点点点效果
                 Text(
-                    text = loadingDotsText,
+                    text = dotsContent,
                     color = Color.Gray,
                     fontSize = 16.sp,
                     lineHeight = 16.sp
@@ -443,6 +484,8 @@ fun MessageInputField(
     isAIResponding: Boolean,
     onInterrupt: () -> Unit = {}
 ) {
+    // 添加跟踪日志
+    Log.d("MessageInputField", "isAIResponding: $isAIResponding, 应该显示打断按钮: $isAIResponding")
     val focusRequester = remember { FocusRequester() }
     val hasContent = messageInput.isNotBlank()
     
@@ -614,7 +657,9 @@ fun MessageInputField(
                 )
                 
                 // 根据AI是否正在回答决定显示发送按钮或打断按钮
+                Log.d("MessageInputField", "UI决策点: isAIResponding=$isAIResponding, hasContent=$hasContent")
                 if (isAIResponding) {
+                    Log.d("MessageInputField", "条件满足，应该显示打断按钮")
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
@@ -622,7 +667,10 @@ fun MessageInputField(
                         contentAlignment = if (hasMultipleLines) Alignment.BottomEnd else Alignment.CenterEnd
                     ) {
                         IconButton(
-                            onClick = onInterrupt,
+                            onClick = {
+                                Log.d("MessageInputField", "打断按钮被点击")
+                                onInterrupt()
+                            },
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .size(24.dp)
@@ -630,12 +678,13 @@ fun MessageInputField(
                         ) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_stop),
-                                contentDescription = "Send",
+                                contentDescription = "Interrupt",
                                 tint = Color.Unspecified,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(8.dp)
                             )
                         }
                     }
+                    Log.d("MessageInputField", "打断按钮已渲染")
                 } else if (hasContent) {
                     // 显示发送按钮
                     Box(

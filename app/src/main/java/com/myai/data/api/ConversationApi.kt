@@ -1,5 +1,6 @@
 package com.myai.data.api
 
+import com.myai.data.model.CancelMessageResponse
 import com.myai.data.model.ConversationListResponse
 import com.myai.data.model.CreateConversationRequest
 import com.myai.data.model.CreateConversationResponse
@@ -56,4 +57,12 @@ interface ConversationApi {
      */
     @GET("greetings")
     suspend fun getGreetings(): Response<GreetingResponse>
+    
+    /**
+     * 取消正在生成的AI消息响应
+     */
+    @POST("conversations/{id}/messages/cancel")
+    suspend fun cancelMessageGeneration(
+        @Path("id") conversationId: String
+    ): Response<CancelMessageResponse>
 }

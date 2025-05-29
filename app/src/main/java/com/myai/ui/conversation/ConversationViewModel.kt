@@ -13,6 +13,7 @@ import com.myai.data.model.MessageEventType
 import com.myai.data.model.MessageRole
 import com.myai.data.repository.ConversationRepository
 import com.myai.data.repository.SpeechRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,7 +25,9 @@ class ConversationViewModel(
     private val conversationId: String? = null,
     private val conversationRepository: ConversationRepository,
     private val speechRepository: SpeechRepository
-) : ViewModel() {
+) : ViewModel() {    
+    // 标记用户是否已手动打断，避免重新渲染后续消息
+    private var isManuallyInterrupted = false
     
     private val TAG = "ConversationViewModel"
     
@@ -237,33 +240,41 @@ class ConversationViewModel(
                 val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return@launch
                 val conversationId = currentState.conversationId ?: return@launch
                 
-                // 更新状态为正在接收响应
-                _uiStateFlow.value = currentState.copy(
-                    isReceivingResponse = true,
-                    // 清除错误
-                )
-                
                 // 创建用户消息
                 val userMessage = Message(
                     id = UUID.randomUUID().toString(),
                     role = MessageRole.USER,
-                    content = content
+                    content = content,
+                    timestamp = System.currentTimeMillis()
                 )
                 
                 // 创建初始的助手消息
                 currentAssistantMessageId = "temp_${UUID.randomUUID()}"
                 currentAssistantContent.clear()
                 
-                // 更新消息列表
-                val updatedMessages = currentState.messages + userMessage + Message(
+                val assistantMessage = Message(
                     id = currentAssistantMessageId!!,
                     role = MessageRole.ASSISTANT,
-                    content = ""
+                    content = "",
+                    timestamp = System.currentTimeMillis()
                 )
                 
+                // 将用户消息和初始的助手消息添加到UI
+                val updatedMessages = currentState.messages.toMutableList().apply {
+                    add(userMessage)
+                    add(assistantMessage)
+                }
+                
+                // 更新UI状态，立即设置为正在接收响应
+                Log.d(TAG, "设置isReceivingResponse=true, 开始接收AI响应")
                 _uiStateFlow.value = currentState.copy(
+                    messageInput = "",
                     messages = updatedMessages,
+                    isReceivingResponse = true,
+                    error = null // 清除错误
                 )
+                
+                Log.d(TAG, "消息已发送，立即设置isReceivingResponse=true, 初始助手消息已创建")
                 
                 // 发送消息到服务器
                 try {
@@ -306,46 +317,84 @@ class ConversationViewModel(
                             MessageEventType.ASSISTANT_MESSAGE_DELTA -> {
                                 // 收到内容片段
                                 Log.d(TAG, "处理 ASSISTANT_MESSAGE_DELTA 事件, id: ${event.id}")
+                                
+                                // 如果当前没有活跃的助手消息且已请求停止生成，则忽略后续消息
+                                if (currentAssistantMessageId == null) {
+                                    Log.d(TAG, "已打断消息生成，忽略后续 DELTA 事件")
+                                    return@collect
+                                }
+                                
                                 event.content?.let { content ->
                                     Log.d(TAG, "追加内容: ${content.length} 字符")
                                     currentAssistantContent.append(content)
-                                    Log.d(TAG, "更新前 currentAssistantContent 长度: ${currentAssistantContent.length}")
+                                    Log.d(TAG, "当前 currentAssistantContent 长度: ${currentAssistantContent.length}")
+                                    
+                                    // 检查当前状态
+                                    val currentState = _uiStateFlow.value as? ConversationUiState.Success
+                                    Log.d(TAG, "当前状态 - isReceivingResponse: ${currentState?.isReceivingResponse}")
+                                    if (currentState != null && !currentState.isReceivingResponse) {
+                                        Log.d(TAG, "状态不正确，重新设置isReceivingResponse=true")
+                                        _uiStateFlow.value = currentState.copy(isReceivingResponse = true)
+                                    }
+                                    
+                                    // 测试延迟，便于观察打断按钮
+                                    if (currentAssistantContent.length < 200) { // 在前200个字符内延迟更明显
+                                        Log.d(TAG, "添加延迟500ms，便于观察打断按钮")
+                                        delay(500) // 每个片段添加500ms延迟
+                                    }
+                                    
+                                    // 更新当前助手消息内容
                                     updateCurrentAssistantMessage()
                                 } ?: Log.d(TAG, "ASSISTANT_MESSAGE_DELTA 事件内容为空")
                             }
                             MessageEventType.ASSISTANT_MESSAGE_COMPLETE -> {
                                 // 助手消息完成
+                                Log.d(TAG, "收到 ASSISTANT_MESSAGE_COMPLETE 事件")
                                 val successState = _uiStateFlow.value as? ConversationUiState.Success
-                                successState?.let {
-                                    _uiStateFlow.value = it.copy()
-                                }
+                                Log.d(TAG, "当前 isReceivingResponse 状态: ${successState?.isReceivingResponse}")
                                 
                                 // 更新最终消息内容
                                 event.content?.let { finalContent ->
+                                    Log.d(TAG, "助手消息完成，最终内容长度: ${finalContent.length}")
                                     val messages = (_uiStateFlow.value as? ConversationUiState.Success)?.messages?.toMutableList() ?: return@let
                                     val assistantIndex = messages.indexOfLast { it.id == currentAssistantMessageId }
+                                    
                                     if (assistantIndex != -1) {
                                         messages[assistantIndex] = messages[assistantIndex].copy(content = finalContent)
                                         (_uiStateFlow.value as? ConversationUiState.Success)?.let { state ->
-                                            _uiStateFlow.value = state.copy(messages = messages,)
+                                            _uiStateFlow.value = state.copy(messages = messages)
+                                            Log.d(TAG, "更新助手消息最终内容成功")
                                         }
+                                    } else {
+                                        Log.e(TAG, "未找到要更新的助手消息，ID: $currentAssistantMessageId")
                                     }
+                                }
+                                
+                                // 标记响应接收完成
+                                successState?.let {
+                                    _uiStateFlow.value = it.copy(
+                                        isReceivingResponse = false
+                                    )
+                                    Log.d(TAG, "设置 isReceivingResponse = false")
                                 }
                                 
                                 // 重置助手消息状态
                                 currentAssistantMessageId = null
                                 currentAssistantContent.clear()
-                                
-                                Log.d(TAG, "消息发送成功并接收到完整响应")
+                                Log.d(TAG, "重置助手消息状态")
                             }
                             MessageEventType.DONE -> {
                                 // 响应结束事件
-                                Log.d(TAG, "收到DONE事件，消息流结束")
+                                Log.d(TAG, "收到 DONE 事件，消息流结束")
                                 
                                 // 标记响应接收完成
                                 val successState = _uiStateFlow.value as? ConversationUiState.Success
+                                Log.d(TAG, "DONE事件处理前 isReceivingResponse: ${successState?.isReceivingResponse}")
                                 successState?.let {
-                                    _uiStateFlow.value = it.copy()
+                                    _uiStateFlow.value = it.copy(
+                                        isReceivingResponse = false
+                                    )
+                                    Log.d(TAG, "DONE事件后设置 isReceivingResponse = false")
                                 }
                             }
                         }
@@ -663,5 +712,53 @@ class ConversationViewModel(
         _uiStateFlow.value = currentState.copy(messages = updatedMessages,)
         
         Log.d(TAG, "更新助手消息成功，当前长度: ${currentContent.length}")
+    }
+    
+    /**
+     * 取消正在生成的AI消息响应
+     * 在用户点击打断按钮时调用
+     */
+    fun onInterrupt() {
+        viewModelScope.launch {
+            try {
+                val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return@launch
+                val conversationId = currentState.conversationId ?: return@launch
+                
+                Log.d(TAG, "发送取消生成请求: $conversationId")
+                
+                // 获取当前的助手消息 ID
+                val messageToInterrupt = currentAssistantMessageId
+                Log.d(TAG, "准备打断消息 ID: $messageToInterrupt")
+                
+                // 立即更新UI状态，停止接收响应并记录被打断消息
+                _uiStateFlow.value = currentState.copy(
+                    isReceivingResponse = false,
+                    interruptedMessageId = messageToInterrupt // 记录被打断消息的ID
+                )
+                
+                // 立即清理当前助手消息状态，这样后续的消息事件将被忽略
+                Log.d(TAG, "立即清除currentAssistantMessageId: $currentAssistantMessageId")
+                currentAssistantMessageId = null
+                currentAssistantContent.clear()
+                
+                // 调用API取消消息生成
+                conversationRepository.cancelMessageGeneration(conversationId).onSuccess {
+                    Log.d(TAG, "取消生成成功")
+                }.onFailure { error ->
+                    Log.e(TAG, "取消生成失败: ${error.message}")
+                    _uiStateFlow.value = currentState.copy(
+                        error = "取消消息生成失败: ${error.message}",
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "取消生成异常", e)
+                val currentState = _uiStateFlow.value as? ConversationUiState.Success
+                currentState?.let {
+                    _uiStateFlow.value = it.copy(
+                        error = "取消生成异常: ${e.message}",
+                    )
+                }
+            }
+        }
     }
 }
