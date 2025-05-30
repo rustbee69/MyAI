@@ -13,7 +13,6 @@ import com.myai.data.model.MessageEventType
 import com.myai.data.model.MessageRole
 import com.myai.data.repository.ConversationRepository
 import com.myai.data.repository.SpeechRepository
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -335,12 +334,6 @@ class ConversationViewModel(
                                     if (currentState != null && !currentState.isReceivingResponse) {
                                         Log.d(TAG, "状态不正确，重新设置isReceivingResponse=true")
                                         _uiStateFlow.value = currentState.copy(isReceivingResponse = true)
-                                    }
-                                    
-                                    // 测试延迟，便于观察打断按钮
-                                    if (currentAssistantContent.length < 200) { // 在前200个字符内延迟更明显
-                                        Log.d(TAG, "添加延迟500ms，便于观察打断按钮")
-                                        delay(500) // 每个片段添加500ms延迟
                                     }
                                     
                                     // 更新当前助手消息内容

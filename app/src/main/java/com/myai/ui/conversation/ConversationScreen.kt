@@ -170,7 +170,6 @@ fun ConversationScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color.Yellow.copy(alpha = 0.3f)) // 添加显眼的背景色
                             .imePadding() // 添加imePadding修饰符，确保输入框可以被键盘顶起
                     ) {
                         BottomInputArea(
