@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
 import com.myai.data.api.DocumentApi
+import com.myai.data.api.NetworkClient
 import com.myai.data.model.Document
 import com.myai.data.model.DocumentDeleteRequest
 import com.myai.data.model.GcsUploadRequest
@@ -13,17 +14,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.MultipartBody
-import com.myai.data.api.NetworkClient
 import okhttp3.Request
 import okhttp3.RequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
 import okio.BufferedSink
 import okio.source
 import retrofit2.HttpException
-import java.io.File
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 class DocumentRepository(private val documentApi: DocumentApi) {
     
@@ -175,6 +171,7 @@ class DocumentRepository(private val documentApi: DocumentApi) {
             // 4. 通知后端处理已上传的文件
             val importRequest = ImportFromGcsRequest(
                 filename = fileName,
+                contentType = contentType,
                 mimeType = mimeType,
                 size = fileSize,
                 blobName = gcsData.blobName,

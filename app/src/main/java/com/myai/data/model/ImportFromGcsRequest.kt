@@ -9,6 +9,9 @@ data class ImportFromGcsRequest(
     @SerializedName("filename")
     val filename: String,
     
+    @SerializedName("contentType")
+    val contentType: String,
+    
     @SerializedName("mimeType")
     val mimeType: String,
     
