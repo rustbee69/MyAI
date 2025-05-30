@@ -416,10 +416,10 @@ fun ConversationContent(
                     val directInterrupted = message.id == uiState.interruptedMessageId
                     
                     // 特别处理：如果有打断消息但当前消息是空的AI消息，则也认为它被打断
-                    val forceInterrupted = uiState.interruptedMessageId != null && 
-                                          !message.isUserMessage && 
-                                          message.content.isBlank() && 
-                                          !uiState.isReceivingResponse
+                    val forceInterrupted = uiState.interruptedMessageId != null &&
+                            !message.isUserMessage &&
+                            message.content.isBlank() &&
+                            !uiState.isReceivingResponse
                     
                     // 综合打断状态判断
                     val isInterrupted = directInterrupted || forceInterrupted

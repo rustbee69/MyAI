@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,6 +41,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -88,7 +91,7 @@ fun VoiceRecordingView(
 ) {
     // 状态管理
     var isCancelling by remember { mutableStateOf(false) }
-    var dragOffset by remember { mutableStateOf(0f) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
     
     // 上滑取消阈值
@@ -119,7 +122,6 @@ fun VoiceRecordingView(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0x80000000)) // 半透明灰色蒙层
-            .zIndex(10f) // 确保在最上层
             .pointerInput(Unit) {
                 coroutineScope {
                     // 检测上滑手势
@@ -156,7 +158,10 @@ fun VoiceRecordingView(
                                 // 根据拖动距离判断是否达到取消阈值
                                 isCancelling = dragOffset > cancelThresholdPx
                                 
-                                Log.d("VoiceRecordingView", "拖动状态: 偏移=$dragOffset, 阈值=$cancelThresholdPx, 是否取消=$isCancelling")
+                                Log.d(
+                                    "VoiceRecordingView",
+                                    "拖动状态: 偏移=$dragOffset, 阈值=$cancelThresholdPx, 是否取消=$isCancelling"
+                                )
                             }
                         )
                     }
@@ -172,8 +177,7 @@ fun VoiceRecordingView(
             // 1. 顶部提示文本
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
+                    .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -188,84 +192,103 @@ fun VoiceRecordingView(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(220.dp) // 增加高度使弧形更饱满
+                    .height(150.dp) // 增加高度使弧形更饱满
                     .clip(ArchShape)
-                    .background(bgColor) // 根据取消状态变化颜色
-                    .padding(bottom = 60.dp), // 增大底部内边距
-                contentAlignment = Alignment.Center
+                    .background(bgColor),// 根据取消状态变化颜色
+                contentAlignment = Alignment.BottomCenter
             ) {
-                // 波纹状声波指示器 - 使用更紧凑的波形设计
-                // 用更紧凑的波形设计，完全符合设计稿
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth(0.8f) // 根据设计稿调整宽度
-                        .height(30.dp)
-                        .offset(y = (20).dp), // 向下移动，使波形在紫色区域底部
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.Bottom,
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // 使用符合设计稿的波形效果 - 紧凑均匀的线条
-                    for (i in 0 until 32) {
-                        // 应用波形动画和真实振幅数据
-                        val animatedAmplitude = amplitude * waveAnimationValue
-                        
-                        // 计算每个线条的高度，设计稿中的波形是均匀分布的
-                        val percent = if (i % 2 == 0) {
-                            (0.4f + (animatedAmplitude / 100f) * 0.6f).coerceIn(0.4f, 1.0f)
-                        } else {
-                            (0.3f + (animatedAmplitude / 100f) * 0.4f).coerceIn(0.3f, 0.7f)
+                    // 波纹状声波指示器 - 使用更紧凑的波形设计
+                    // 用更紧凑的波形设计，完全符合设计稿
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth(0.8f) // 根据设计稿调整宽度
+                            .height(30.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // 使用符合设计稿的波形效果 - 紧凑均匀的线条
+                        for (i in 0 until 32) {
+                            // 应用波形动画和真实振幅数据
+                            val animatedAmplitude = amplitude * waveAnimationValue
+                            
+                            // 计算每个线条的高度，设计稿中的波形是均匀分布的
+                            val percent = if (i % 2 == 0) {
+                                (0.4f + (animatedAmplitude / 100f) * 0.6f).coerceIn(0.4f, 1.0f)
+                            } else {
+                                (0.3f + (animatedAmplitude / 100f) * 0.4f).coerceIn(0.3f, 0.7f)
+                            }
+                            
+                            Box(
+                                modifier = Modifier
+                                    .padding(horizontal = 2.dp) // 均匀间距
+                                    .width(1.dp) // 更紧凑的线条
+                                    .height((20 * percent).dp) // 调整高度
+                                    .background(
+                                        Color.Black.copy(alpha = 0.7f),
+                                        RoundedCornerShape(0.5.dp)
+                                    ) // 调整颜色
+                            )
                         }
-                        
+                    }
+                    
+                    Spacer(modifier = Modifier.height(30.dp))
+                    
+                    // 3. 底部麦克风按钮 - 使用圆角矩形并将其放在紫色区域内
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        // 圆角矩形按钮
                         Box(
                             modifier = Modifier
-                                .padding(horizontal = 2.dp) // 均匀间距
-                                .width(1.dp) // 更紧凑的线条
-                                .height((20 * percent).dp) // 调整高度
-                                .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(0.5.dp)) // 调整颜色
-                        )
+                                .padding(horizontal = 16.dp)
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .shadow(4.dp, RoundedCornerShape(25.dp))
+                                .clip(RoundedCornerShape(25.dp))
+                                .background(Color.White.copy(alpha = 0.9f))
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                // 声波图标
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_call),
+                                    contentDescription = "Sound Wave",
+                                    tint = Color(0xFF8376FF),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                
+                                // 文本
+                                Text(
+                                    text = "Release to send. Slide up to cancel",
+                                    color = Color.Black.copy(alpha = 0.7f),
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
                     }
+                    
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
             }
             
-            // 3. 底部麦克风按钮 - 使用圆角矩形并将其放在紫色区域内
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .offset(y = (-40).dp), // 位置上移，确保在紫色区域内
-                contentAlignment = Alignment.Center
-            ) {
-                // 圆角矩形按钮
-                Box(
-                    modifier = Modifier
-                        .width(220.dp)
-                        .height(50.dp)
-                        .shadow(4.dp, RoundedCornerShape(25.dp))
-                        .clip(RoundedCornerShape(25.dp))
-                        .background(Color.White.copy(alpha = 0.9f))
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // 声波图标
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_call),
-                            contentDescription = "Sound Wave",
-                            tint = Color(0xFF8376FF),
-                            modifier = Modifier.size(24.dp)
-                        )
-                        
-                        // 文本
-                        Text(
-                            text = "Release to send. Slide up to cancel",
-                            color = Color.Black.copy(alpha = 0.7f),
-                            fontSize = 14.sp
-                        )
-                    }
-                }
-            }
         }
     }
+}
+
+
+@Preview
+@Composable
+fun VoiceRecordingViewPreview() {
+    VoiceRecordingView(1f, onStopRecording = {})
 }
