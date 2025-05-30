@@ -679,6 +679,40 @@ class ConversationViewModel(
     }
     
     /**
+     * 取消语音录制
+     * 在用户上划取消录音时调用此方法
+     */
+    fun cancelVoiceRecording() {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        if (!currentState.isRecording) return
+        
+        // 立即更新UI状态，将isRecording设置为false，确保录音界面立即消失
+        _uiStateFlow.value = currentState.copy(
+            isRecording = false,  // 录音状态关闭，立即隐藏录音界面
+            voiceAmplitude = 0f    // 重置振幅值
+        )
+        
+        Log.d(TAG, "取消录音: 用户上划取消录音")
+        
+        viewModelScope.launch {
+            try {
+                // 停止录音但不处理录音文件
+                val audioFile = voiceRecorder?.stopRecording()
+                
+                // 删除临时文件（如果存在）
+                audioFile?.let {
+                    if (it.exists()) {
+                        it.delete()
+                        Log.d(TAG, "已删除取消的录音文件: ${it.absolutePath}")
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "取消录音异常: ${e.message}", e)
+            }
+        }
+    }
+    
+    /**
      * 停止语音录制并处理录音
      */
     fun stopVoiceRecording() {

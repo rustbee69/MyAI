@@ -7,6 +7,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,6 +43,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,8 +60,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -71,7 +75,9 @@ import com.myai.R
 import com.myai.data.model.Message
 import com.myai.data.model.MessageRole
 import com.myai.data.user.IUserManager
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.koin.java.KoinJavaComponent
 import kotlin.math.max
 import kotlin.math.min
@@ -118,13 +124,14 @@ fun BottomInputArea(
     onMessageInputChanged: (String) -> Unit,
     onSendMessage: (String) -> Unit,
     onToggleVoiceMode: (Boolean) -> Unit,
-    onStartVoiceRecording: () -> Unit = {},
-    onStopVoiceRecording: () -> Unit = {},
+    onStartVoiceRecording: () -> Unit,
+    onStopVoiceRecording: () -> Unit,
+    onCancelVoiceRecording: () -> Unit,
     onToggleThinkDeeply: (Boolean) -> Unit,
     onToggleSearchOnline: (Boolean) -> Unit,
     onToggleWorkingMode: (Boolean) -> Unit,
-    keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?,
-    isAIResponding: Boolean = false,
+    keyboardController: SoftwareKeyboardController?,
+    isAIResponding: Boolean,
     onInterrupt: () -> Unit = {}
 ) {
     // 添加日志跟踪isAIResponding状态
@@ -158,6 +165,7 @@ fun BottomInputArea(
             onToggleVoiceMode = onToggleVoiceMode,
             onStartVoiceRecording = onStartVoiceRecording,
             onStopVoiceRecording = onStopVoiceRecording,
+            onCancelVoiceRecording = onCancelVoiceRecording,
             keyboardController = keyboardController,
             isAIResponding = isAIResponding,
             onInterrupt = onInterrupt
@@ -483,9 +491,10 @@ fun MessageInputField(
     onToggleVoiceMode: (Boolean) -> Unit,
     onStartVoiceRecording: () -> Unit,
     onStopVoiceRecording: () -> Unit,
+    onCancelVoiceRecording: () -> Unit,
     isRecording: Boolean = false,
     recordingAmplitude: Float = 0f,
-    keyboardController: androidx.compose.ui.platform.SoftwareKeyboardController?,
+    keyboardController: SoftwareKeyboardController?,
     isAIResponding: Boolean,
     onInterrupt: () -> Unit = {}
 ) {
@@ -528,57 +537,23 @@ fun MessageInputField(
     ) {
         // 根据模式切换显示文本输入框或语音按钮
         if (isVoiceMode) {
-            // 语音模式 - 显示长按录音按钮
-            val interactionSource = remember { MutableInteractionSource() }
-            var isPressed by remember { mutableStateOf(false) }
-            
-            // 监听按下状态
-            LaunchedEffect(interactionSource) {
-                interactionSource.interactions.collect { interaction ->
-                    when (interaction) {
-                        is PressInteraction.Press -> {
-                            isPressed = true
-                            onStartVoiceRecording()
-                        }
-                        
-                        is PressInteraction.Release, is PressInteraction.Cancel -> {
-                            isPressed = false
-                            onStopVoiceRecording()
-                        }
-                    }
+            // 语音模式 - 使用新的VoiceRecordButton组件
+            VoiceRecordButton(
+                modifier = Modifier.weight(1f),
+                onStartRecording = {
+                    Log.d("MessageInputField", "开始录音")
+                    onStartVoiceRecording()
+                },
+                onSendRecording = {
+                    Log.d("MessageInputField", "发送录音")
+                    onStopVoiceRecording()
+                },
+                onCancelRecording = {
+                    Log.d("MessageInputField", "取消录音")
+                    // 使用cancelVoiceRecording方法处理取消录音
+                    onCancelVoiceRecording()
                 }
-            }
-            
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(
-                        if (isRecording || isPressed) Color(0xFFEEF0FF) else Color(0xFFFFFFFF)
-                    )
-                    // 使用基本的点击交互，传入interactionSource来捕获按下事件
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,  // 移除ripple效果
-                        onClick = { /* 单击不做任何操作 */ }
-                    )
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                // 录音按钮的文本提示
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = "Press and hold to speak",
-                        fontSize = 14.sp,
-                        maxLines = 1
-                    )
-                }
-            }
+            )
         } else {
             // 文本模式 - 显示输入框
             val cornerRadius = if (lineCount <= 1) 20.dp else 12.dp
@@ -601,7 +576,7 @@ fun MessageInputField(
                         .align(Alignment.CenterStart)
                         .focusRequester(focusRequester)
                         .padding(end = if (hasContent) 36.dp else 0.dp), // 为发送按钮留出空间
-                    textStyle = androidx.compose.ui.text.TextStyle(
+                    textStyle = TextStyle(
                         fontSize = 14.sp,
                         color = Color.Black,
                         lineHeight = 18.sp
@@ -889,7 +864,11 @@ private fun BottomInputAreaPreview(
             onToggleThinkDeeply = { /* Handle think deeply toggle */ },
             onToggleSearchOnline = { /* Handle search online toggle */ },
             onToggleWorkingMode = { /* Handle working mode toggle */ },
-            keyboardController = keyboardController
+            keyboardController = keyboardController,
+            onStartVoiceRecording = {},
+            onStopVoiceRecording = {},
+            onCancelVoiceRecording = {},
+            isAIResponding = false,
         )
     }
 }

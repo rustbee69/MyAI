@@ -229,9 +229,9 @@ fun VoiceRecordingView(
                                     .width(1.dp) // 更紧凑的线条
                                     .height((20 * percent).dp) // 调整高度
                                     .background(
-                                        Color.Black.copy(alpha = 0.7f),
+                                        if (isCancelling) Color.Red.copy(alpha = 0.7f) else Color.Black.copy(alpha = 0.7f),
                                         RoundedCornerShape(0.5.dp)
-                                    ) // 调整颜色
+                                    ) // 根据取消状态改变颜色
                             )
                         }
                     }
@@ -252,7 +252,7 @@ fun VoiceRecordingView(
                                 .height(48.dp)
                                 .shadow(4.dp, RoundedCornerShape(25.dp))
                                 .clip(RoundedCornerShape(25.dp))
-                                .background(Color.White.copy(alpha = 0.9f))
+                                .background(if (isCancelling) Color(0xFFFEE6E6) else Color.White.copy(alpha = 0.9f))
                                 .padding(horizontal = 16.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -264,14 +264,14 @@ fun VoiceRecordingView(
                                 Icon(
                                     painter = painterResource(id = R.drawable.ic_call),
                                     contentDescription = "Sound Wave",
-                                    tint = Color(0xFF8376FF),
+                                    tint = if (isCancelling) Color(0xFFF44336) else Color(0xFF8376FF),
                                     modifier = Modifier.size(24.dp)
                                 )
                                 
                                 // 文本
                                 Text(
-                                    text = "Release to send. Slide up to cancel",
-                                    color = Color.Black.copy(alpha = 0.7f),
+                                    text = if (isCancelling) "Release to cancel" else "Release to send. Slide up to cancel",
+                                    color = if (isCancelling) Color(0xFFF44336) else Color.Black.copy(alpha = 0.7f),
                                     fontSize = 14.sp
                                 )
                             }

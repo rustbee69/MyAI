@@ -185,6 +185,7 @@ fun ConversationScreen(
                             onToggleVoiceMode = actions.onToggleVoiceMode,
                             onStartVoiceRecording = actions.onStartRecording,
                             onStopVoiceRecording = actions.onStopRecording,
+                            onCancelVoiceRecording = actions.onCancelRecording,
                             onToggleThinkDeeply = actions.onToggleThinkDeeply,
                             onToggleSearchOnline = actions.onToggleSearchOnline,
                             onToggleWorkingMode = actions.onToggleWorkingMode,

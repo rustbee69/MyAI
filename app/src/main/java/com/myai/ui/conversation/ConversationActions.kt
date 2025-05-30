@@ -13,6 +13,7 @@ data class ConversationActions(
     val onToggleVoiceMode: (Boolean) -> Unit = {},
     val onStartRecording: () -> Unit = {},  // 添加开始录音回调
     val onStopRecording: () -> Unit = {},
+    val onCancelRecording: () -> Unit = {}, // 添加上划取消录音回调
     val onMicPermissionGranted: () -> Unit = {},  // 添加麦克风权限授予回调
     val onEventHandled: () -> Unit = {},  // 添加事件处理完成回调
     val onToggleThinkDeeply: (Boolean) -> Unit = {},
@@ -38,6 +39,7 @@ fun rememberConversationActions(coordinator: ConversationCoordinator): Conversat
             onToggleVoiceMode = coordinator::onToggleVoiceMode,
             onStartRecording = coordinator::onStartRecording,
             onStopRecording = coordinator::onStopRecording,
+            onCancelRecording = coordinator::onCancelRecording,
             onMicPermissionGranted = coordinator::onMicPermissionGranted,
             onEventHandled = coordinator::onEventHandled,
             onToggleThinkDeeply = coordinator::onToggleThinkDeeply,

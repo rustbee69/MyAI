@@ -146,6 +146,14 @@ class ConversationCoordinator(
         viewModel.stopVoiceRecording()
     }
     
+    /**
+     * 取消录音（上划取消）
+     * 当用户上划取消录音时调用
+     */
+    fun onCancelRecording() {
+        viewModel.cancelVoiceRecording()
+    }
+    
     fun onToggleThinkDeeply(selected: Boolean) {
         // 调用ViewModel中实现特定逻辑的toggleThinkDeeply方法
         viewModel.toggleThinkDeeply()
