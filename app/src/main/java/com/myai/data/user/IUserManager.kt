@@ -139,6 +139,13 @@ interface IUserManager {
     fun getActiveRoleName(): String?
     
     /**
+     * 检查用户是否已登录（同步方法）
+     * 通过检查令牌是否存在来判断用户登录状态
+     * @return Boolean 如果用户已登录返回true，否则返回false
+     */
+    fun isUserLoggedIn(): Boolean
+    
+    /**
      * 启用指定角色
      * @param roleId 角色ID
      * @return Result<EnableRoleResponse> 启用结果

@@ -802,7 +802,7 @@ class PreviewUserManager : IUserManager {
     
     override fun getActiveRoleNameFlow(): Flow<String> = flowOf("Est")
     override fun getActiveRoleName(): String? =null
-    
+    override fun isUserLoggedIn(): Boolean =false
     override suspend fun enableRole(roleId: String): Result<EnableRoleResponse> = Result.success(
         EnableRoleResponse(
             success = true,

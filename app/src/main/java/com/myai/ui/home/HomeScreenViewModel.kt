@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.myai.data.model.Conversation
 import com.myai.data.repository.ConversationRepository
 import com.myai.data.user.IUserManager
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -61,6 +62,20 @@ class HomeScreenViewModel(
     init {
         // 监听用户数据变化，直接从UserManager获取
         viewModelScope.launch {
+            // 增加延迟，等待UserManager的初始化完成
+            delay(300)
+            
+            // 先检查令牌是否存在，确认用户登录状态
+            val isLoggedIn = userManager.isUserLoggedIn()
+            Log.d(TAG, "检查用户登录状态: $isLoggedIn")
+            
+            if (!isLoggedIn) {
+                // 确认用户确实未登录
+                _uiState.update { it.copy(isLogoutSuccess = true) }
+                Log.d(TAG, "确认用户未登录：无令牌")
+                return@launch
+            }
+            
             userManager.getUserFlow().collect { user ->
                 user?.let { userData ->
                     _uiState.update {
@@ -78,9 +93,9 @@ class HomeScreenViewModel(
                         "从UserManager更新了用户数据: 用户名=${userData.name}, 头像=${userData.avatar}"
                     )
                 } ?: run {
-                    // 如果user为null，可能是已经登出
-                    _uiState.update { it.copy(isLogoutSuccess = true) }
-                    Log.d(TAG, "用户数据为空，可能已登出")
+                    // 如果有令牌但用户数据为null，可能是数据尚未加载完成
+                    Log.d(TAG, "用户数据为空但令牌存在，尝试刷新用户资料")
+                    refreshUserProfile()
                 }
             }
         }

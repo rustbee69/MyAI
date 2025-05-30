@@ -520,6 +520,24 @@ class UserManagerImpl(
     }
     
     /**
+     * 检查用户是否已登录（同步方法）
+     * 通过检查令牌是否存在来判断用户登录状态
+     * @return Boolean 如果用户已登录返回true，否则返回false
+     */
+    override fun isUserLoggedIn(): Boolean {
+        return runBlocking {
+            try {
+                val token = getTokenFlow().first()
+                // 如果令牌存在且非空，则认为用户已登录
+                !token.isNullOrEmpty()
+            } catch (e: Exception) {
+                Log.e(TAG, "检查用户登录状态失败", e)
+                false // 出现异常时安全返回false
+            }
+        }
+    }
+    
+    /**
      * 启用指定角色
      * @param roleId 角色ID
      * @return Result<EnableRoleResponse> 启用结果
