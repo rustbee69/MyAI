@@ -35,6 +35,8 @@ class ConversationCoordinator(
             uiStateFlow.collectLatest { state ->
                 if (state is ConversationUiState.Success && state.error != null) {
                     showToast(state.error)
+                    // 显示Toast后立即清除错误状态，防止重复显示
+                    viewModel.clearErrorState()
                 } else if (state is ConversationUiState.Error) {
                     showToast(state.message)
                 }

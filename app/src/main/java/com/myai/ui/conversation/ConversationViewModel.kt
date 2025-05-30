@@ -569,8 +569,21 @@ class ConversationViewModel(
     fun clearUiEvent() {
         val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
         if (currentState.uiEvent != ConversationUiEvent.NONE) {
-            _uiStateFlow.value = currentState.copy()
-            Log.d(TAG, "已清除UI事件")
+            _uiStateFlow.value = currentState.copy(
+                uiEvent = ConversationUiEvent.NONE
+            )
+        }
+    }
+    
+    /**
+     * 清除错误状态
+     */
+    fun clearErrorState() {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        if (currentState.error != null) {
+            _uiStateFlow.value = currentState.copy(
+                error = null
+            )
         }
     }
     

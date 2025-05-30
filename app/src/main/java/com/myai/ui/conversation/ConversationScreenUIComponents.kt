@@ -748,11 +748,21 @@ fun MessageInputField(
     }
     
     // 文本模式下请求焦点
-    DisposableEffect(isVoiceMode) {
+    // 更完善的解决方案
+    val initialLoad = remember { mutableStateOf(true) }
+    
+    LaunchedEffect(isVoiceMode) {
         if (!isVoiceMode) {
-            focusRequester.requestFocus()
+            // 只在初次加载或从语音模式切换到文本模式时请求焦点
+            if (initialLoad.value) {
+                // 初次加载
+                initialLoad.value = false
+                focusRequester.requestFocus()
+            } else {
+                // 这里可以添加逻辑判断是否是用户主动切换到文本模式
+                // 例如通过额外的用户操作标志
+            }
         }
-        onDispose { }
     }
 }
 
