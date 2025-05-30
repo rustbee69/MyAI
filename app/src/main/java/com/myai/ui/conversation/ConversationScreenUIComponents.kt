@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextLayoutResult
@@ -492,6 +493,7 @@ fun MessageInputField(
     Log.d("MessageInputField", "isAIResponding: $isAIResponding, 应该显示打断按钮: $isAIResponding")
     val focusRequester = remember { FocusRequester() }
     val hasContent = messageInput.isNotBlank()
+    val focusManager = LocalFocusManager.current
     
     // 计算文本内容高度和行数
     val textLayoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -689,7 +691,10 @@ fun MessageInputField(
                         IconButton(
                             onClick = {
                                 onSendMessage(messageInput)
+                                // 隐藏键盘并清除焦点，确保键盘不会再次自动弹出
                                 keyboardController?.hide()
+                                // 请求清除当前焦点
+                                focusManager.clearFocus()
                             },
                             modifier = Modifier
                                 .clip(CircleShape)
