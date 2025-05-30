@@ -35,7 +35,10 @@ data class Conversation(
  */
 data class SendMessageRequest(
     @SerializedName("content") val content: String,
-    @SerializedName("contentTypes") val contentTypes: List<String>? = null // 新格式使用contentTypes而非documentIds
+    @SerializedName("contentTypes") val contentTypes: List<String>? = null, // 新格式使用contentTypes而非documentIds
+    @SerializedName("isWorkingMode") val isWorkingMode: Boolean = false,
+    @SerializedName("isThinkDeepMode") val isThinkDeepMode: Boolean = false,
+    @SerializedName("isSearchMode") val isSearchMode: Boolean = false
 )
 
 /**

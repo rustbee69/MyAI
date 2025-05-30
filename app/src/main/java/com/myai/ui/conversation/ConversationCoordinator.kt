@@ -145,15 +145,18 @@ class ConversationCoordinator(
     }
     
     fun onToggleThinkDeeply(selected: Boolean) {
-        viewModel.updateThinkDeeplyMode(selected)
+        // 调用ViewModel中实现特定逻辑的toggleThinkDeeply方法
+        viewModel.toggleThinkDeeply()
     }
     
     fun onToggleSearchOnline(selected: Boolean) {
-        viewModel.updateSearchOnlineMode(selected)
+        // 调用ViewModel中实现特定逻辑的toggleSearchOnline方法
+        viewModel.toggleSearchOnline()
     }
     
     fun onToggleWorkingMode(selected: Boolean) {
-        viewModel.updateWorkingMode(selected)
+        // 调用ViewModel中实现特定逻辑的toggleWorkingMode方法
+        viewModel.toggleWorkingMode()
     }
     
     fun onNewConversation() {

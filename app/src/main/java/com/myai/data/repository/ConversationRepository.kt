@@ -104,16 +104,28 @@ class ConversationRepository(private val conversationApi: ConversationApi) {
      * @param conversationId 会话 ID
      * @param content 消息内容
      * @param contentTypes 内容类型过滤，可选值：["file", "text", "image"]
+     * @param isWorkingMode 工作模式开关
+     * @param isThinkDeepMode 深度思考模式开关
+     * @param isSearchMode 搜索模式开关
      * @return 消息事件流
      */
     suspend fun sendMessage(
         conversationId: String, 
         content: String,
-        contentTypes: List<String>? = null
+        contentTypes: List<String>? = null,
+        isWorkingMode: Boolean = false,
+        isThinkDeepMode: Boolean = false,
+        isSearchMode: Boolean = false
     ): Flow<MessageEvent> = flow {
         try {
             // 使用新的API格式请求
-            val request = SendMessageRequest(content, contentTypes)
+            val request = SendMessageRequest(
+                content = content,
+                contentTypes = contentTypes,
+                isWorkingMode = isWorkingMode,
+                isThinkDeepMode = isThinkDeepMode,
+                isSearchMode = isSearchMode
+            )
             val response = conversationApi.sendMessage(conversationId, request)
             
             if (response.isSuccessful && response.body() != null) {

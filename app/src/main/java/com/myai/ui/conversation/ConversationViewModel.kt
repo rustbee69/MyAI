@@ -225,6 +225,73 @@ class ConversationViewModel(
     }
     
     /**
+     * 切换工作模式 (Working Mode)
+     * 1. 如果关闭，同时关闭 Think Deeply 和 Search Online
+     * 2. 如果开启，仅开启工作模式
+     */
+    fun toggleWorkingMode() {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        
+        if (currentState.workingModeSelected) {
+            // 如果当前已经开启，则关闭所有模式
+            _uiStateFlow.value = currentState.copy(
+                workingModeSelected = false,
+                thinkDeeplySelected = false,
+                searchOnlineSelected = false
+            )
+            Log.d(TAG, "关闭工作模式及相关模式")
+        } else {
+            // 如果当前关闭，则只开启工作模式
+            _uiStateFlow.value = currentState.copy(workingModeSelected = true)
+            Log.d(TAG, "开启工作模式")
+        }
+    }
+    
+    /**
+     * 切换深度思考模式 (Think Deeply)
+     * 1. 如果开启，同时开启 Working Mode
+     * 2. 如果关闭，仅关闭 Think Deeply，保持 Working Mode 开启
+     */
+    fun toggleThinkDeeply() {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        
+        if (currentState.thinkDeeplySelected) {
+            // 如果当前已经开启，则只关闭深度思考模式
+            _uiStateFlow.value = currentState.copy(thinkDeeplySelected = false)
+            Log.d(TAG, "关闭深度思考模式")
+        } else {
+            // 如果当前关闭，则开启深度思考模式和工作模式
+            _uiStateFlow.value = currentState.copy(
+                thinkDeeplySelected = true,
+                workingModeSelected = true
+            )
+            Log.d(TAG, "开启深度思考模式和工作模式")
+        }
+    }
+    
+    /**
+     * 切换搜索模式 (Search Online)
+     * 1. 如果开启，同时开启 Working Mode
+     * 2. 如果关闭，仅关闭 Search Online，保持 Working Mode 开启
+     */
+    fun toggleSearchOnline() {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        
+        if (currentState.searchOnlineSelected) {
+            // 如果当前已经开启，则只关闭搜索模式
+            _uiStateFlow.value = currentState.copy(searchOnlineSelected = false)
+            Log.d(TAG, "关闭搜索模式")
+        } else {
+            // 如果当前关闭，则开启搜索模式和工作模式
+            _uiStateFlow.value = currentState.copy(
+                searchOnlineSelected = true,
+                workingModeSelected = true
+            )
+            Log.d(TAG, "开启搜索模式和工作模式")
+        }
+    }
+    
+    /**
      * 发送消息
      * 
      * @param content 消息内容
@@ -275,14 +342,18 @@ class ConversationViewModel(
                 
                 Log.d(TAG, "消息已发送，立即设置isReceivingResponse=true, 初始助手消息已创建")
                 
-                // 发送消息到服务器
+                // 发送消息到服务器，并传递三个模式状态
                 try {
                     // 直接收集流式响应
                     Log.d(TAG, "开始收集消息事件流...")
+                    Log.d(TAG, "发送模式状态: workingMode=${currentState.workingModeSelected}, 思考模式=${currentState.thinkDeeplySelected}, 搜索模式=${currentState.searchOnlineSelected}")
                     conversationRepository.sendMessage(
                         conversationId = conversationId,
                         content = content,
-                        contentTypes = contentTypes
+                        contentTypes = contentTypes,
+                        isWorkingMode = currentState.workingModeSelected,
+                        isThinkDeepMode = currentState.thinkDeeplySelected,
+                        isSearchMode = currentState.searchOnlineSelected
                     ).collect { event ->
                         Log.d(TAG, "收到消息事件: type=${event.type}, id=${event.id}, content_length=${event.content?.length ?: 0}")
                         when (event.type) {
