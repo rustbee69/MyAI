@@ -84,16 +84,16 @@ interface IUserManager {
     /**
      * 切换历史会话上下文功能
      * @param enable 是否启用历史会话上下文
-     * @return Result<User> 更新后的用户信息
+     * @return Result<Boolean> 设置结果，返回true表示开启，false表示关闭
      */
-    suspend fun toggleHistoryContext(enable: Boolean): Result<User>
+    suspend fun toggleHistoryContext(enable: Boolean): Result<Boolean>
     
     /**
      * 切换知识库功能
      * @param enable 是否启用知识库
-     * @return Result<User> 更新后的用户信息
+     * @return Result<Boolean> 设置结果，返回true表示开启，false表示关闭
      */
-    suspend fun toggleKnowledgeBase(enable: Boolean): Result<User>
+    suspend fun toggleKnowledgeBase(enable: Boolean): Result<Boolean>
     
     /**
      * 获取当前语言设置

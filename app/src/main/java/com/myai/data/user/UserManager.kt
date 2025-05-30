@@ -347,22 +347,28 @@ class UserManagerImpl(
     /**
      * 切换历史会话上下文功能
      * @param enable 是否启用历史会话上下文
-     * @return Result<User> 更新后的用户信息
+     * @return Result<Boolean> 设置结果，返回true表示开启，false表示关闭
      */
-    override suspend fun toggleHistoryContext(enable: Boolean): Result<User> = withContext(Dispatchers.IO) {
+    override suspend fun toggleHistoryContext(enable: Boolean): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
             Log.d(TAG, "调用切换历史会话上下文API: enable=$enable")
             val result = authRepository.toggleHistoryContext(enable)
             
-            result.onSuccess { user ->
-                // 获取成功后保存到本地
-                persistUserData(user)
-                Log.d(TAG, "历史会话上下文功能更新成功: $enable")
+            result.onSuccess { response ->
+                // 获取成功后更新本地用户数据
+                val currentUser = _userData.value
+                if (currentUser != null) {
+                    val updatedUser = currentUser.copy(enableHistoryContext = response.enableHistoryContext)
+                    persistUserData(updatedUser)
+                    Log.d(TAG, "历史会话上下文功能更新成功: ${response.enableHistoryContext}")
+                }
+                // 返回开关状态
+                return@withContext Result.success(response.enableHistoryContext)
             }.onFailure { exception ->
                 Log.e(TAG, "切换历史会话上下文失败", exception)
             }
             
-            return@withContext result
+            return@withContext Result.failure(Exception("切换历史会话上下文失败"))
         } catch (e: Exception) {
             Log.e(TAG, "切换历史会话上下文出现异常", e)
             return@withContext Result.failure(e)
@@ -372,22 +378,28 @@ class UserManagerImpl(
     /**
      * 切换知识库功能
      * @param enable 是否启用知识库
-     * @return Result<User> 更新后的用户信息
+     * @return Result<Boolean> 设置结果，返回true表示开启，false表示关闭
      */
-    override suspend fun toggleKnowledgeBase(enable: Boolean): Result<User> = withContext(Dispatchers.IO) {
+    override suspend fun toggleKnowledgeBase(enable: Boolean): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
             Log.d(TAG, "调用切换知识库API: enable=$enable")
             val result = authRepository.toggleKnowledgeBase(enable)
             
-            result.onSuccess { user ->
-                // 获取成功后保存到本地
-                persistUserData(user)
-                Log.d(TAG, "知识库功能更新成功: $enable")
+            result.onSuccess { response ->
+                // 获取成功后更新本地用户数据
+                val currentUser = _userData.value
+                if (currentUser != null) {
+                    val updatedUser = currentUser.copy(enableKnowledgeBase = response.enableKnowledgeBase)
+                    persistUserData(updatedUser)
+                    Log.d(TAG, "知识库功能更新成功: ${response.enableKnowledgeBase}")
+                }
+                // 返回开关状态
+                return@withContext Result.success(response.enableKnowledgeBase)
             }.onFailure { exception ->
                 Log.e(TAG, "切换知识库失败", exception)
             }
             
-            return@withContext result
+            return@withContext Result.failure(Exception("切换知识库失败"))
         } catch (e: Exception) {
             Log.e(TAG, "切换知识库出现异常", e)
             return@withContext Result.failure(e)

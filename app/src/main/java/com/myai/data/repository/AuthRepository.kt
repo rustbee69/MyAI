@@ -12,7 +12,9 @@ import com.myai.data.model.Role
 import com.myai.data.model.RequestCodeRequest
 import com.myai.data.model.RequestCodeResponse
 import com.myai.data.model.ToggleHistoryContextRequest
+import com.myai.data.model.ToggleHistoryContextResponse
 import com.myai.data.model.ToggleKnowledgeBaseRequest
+import com.myai.data.model.ToggleKnowledgeBaseResponse
 import com.myai.data.model.UpdateAvatarRequest
 import com.myai.data.model.UpdateProfileRequest
 import com.myai.data.model.User
@@ -153,13 +155,13 @@ class AuthRepository(private val authApi: AuthApi) {
     /**
      * 切换历史会话上下文功能
      * @param enable 是否启用历史会话上下文
-     * @return Result<User> 更新后的用户信息
+     * @return Result<ToggleHistoryContextResponse> 开关状态响应
      */
-    suspend fun toggleHistoryContext(enable: Boolean): Result<User> = withContext(Dispatchers.IO) {
+    suspend fun toggleHistoryContext(enable: Boolean): Result<ToggleHistoryContextResponse> = withContext(Dispatchers.IO) {
         try {
             val response = authApi.toggleHistoryContext(ToggleHistoryContextRequest(enable))
             if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!.user)
+                Result.success(response.body()!!)
             } else {
                 Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
             }
@@ -171,13 +173,13 @@ class AuthRepository(private val authApi: AuthApi) {
     /**
      * 切换知识库功能
      * @param enable 是否启用知识库
-     * @return Result<User> 更新后的用户信息
+     * @return Result<ToggleKnowledgeBaseResponse> 开关状态响应
      */
-    suspend fun toggleKnowledgeBase(enable: Boolean): Result<User> = withContext(Dispatchers.IO) {
+    suspend fun toggleKnowledgeBase(enable: Boolean): Result<ToggleKnowledgeBaseResponse> = withContext(Dispatchers.IO) {
         try {
             val response = authApi.toggleKnowledgeBase(ToggleKnowledgeBaseRequest(enable))
             if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!.user)
+                Result.success(response.body()!!)
             } else {
                 Result.failure(Exception(response.errorBody()?.string() ?: "Unknown error"))
             }

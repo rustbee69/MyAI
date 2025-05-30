@@ -223,10 +223,10 @@ fun SettingsScreen(
                     coroutineScope.launch {
                         try {
                             val result = userManager.toggleKnowledgeBase(newValue)
-                            result.onSuccess { updatedUser ->
+                            result.onSuccess { enabled ->
                                 // API调用成功，更新本地状态
-                                startKnowledgeBase = updatedUser.enableKnowledgeBase == true
-                                Log.d("SettingsScreen", "知识库设置已更新为: ${updatedUser.enableKnowledgeBase}")
+                                startKnowledgeBase = enabled
+                                Log.d("SettingsScreen", "知识库设置已更新为: $enabled")
                             }.onFailure { error ->
                                 // API调用失败，保持原来的开关状态
                                 Log.e("SettingsScreen", "知识库设置更新失败", error)
@@ -256,10 +256,10 @@ fun SettingsScreen(
                     coroutineScope.launch {
                         try {
                             val result = userManager.toggleHistoryContext(newValue)
-                            result.onSuccess { updatedUser ->
+                            result.onSuccess { enabled ->
                                 // API调用成功，更新本地状态
-                                enableHistoricalConversations = updatedUser.enableHistoryContext == true
-                                Log.d("SettingsScreen", "历史对话作为知识库设置已更新为: ${updatedUser.enableHistoryContext}")
+                                enableHistoricalConversations = enabled
+                                Log.d("SettingsScreen", "历史对话作为知识库设置已更新为: $enabled")
                             }.onFailure { error ->
                                 // API调用失败，保持原来的开关状态
                                 Log.e("SettingsScreen", "历史对话作为知识库设置更新失败", error)
@@ -701,11 +701,11 @@ class PreviewUserManager : IUserManager {
     
     override suspend fun deleteAccount(): Result<Unit> = Result.success(Unit)
     
-    override suspend fun toggleHistoryContext(enable: Boolean): Result<User> = 
-        Result.success(previewUser.copy(enableHistoryContext = enable))
+    override suspend fun toggleHistoryContext(enable: Boolean): Result<Boolean> = 
+        Result.success(enable)
     
-    override suspend fun toggleKnowledgeBase(enable: Boolean): Result<User> = 
-        Result.success(previewUser.copy(enableKnowledgeBase = enable))
+    override suspend fun toggleKnowledgeBase(enable: Boolean): Result<Boolean> = 
+        Result.success(enable)
     
     // 语言相关方法
     override suspend fun getCurrentLanguage(): Result<LanguageResponse> = Result.success(

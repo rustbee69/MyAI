@@ -84,7 +84,7 @@ interface AuthApi {
     @POST("protected/user/toggle-history-context")
     suspend fun toggleHistoryContext(
         @Body request: ToggleHistoryContextRequest
-    ): Response<UserProfileResponse>
+    ): Response<ToggleHistoryContextResponse>
     
     /**
      * 切换知识库功能
@@ -92,5 +92,5 @@ interface AuthApi {
     @POST("protected/user/toggle-knowledge-base")
     suspend fun toggleKnowledgeBase(
         @Body request: ToggleKnowledgeBaseRequest
-    ): Response<UserProfileResponse>
+    ): Response<ToggleKnowledgeBaseResponse>
 }
