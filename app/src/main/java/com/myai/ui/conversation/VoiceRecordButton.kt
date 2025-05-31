@@ -13,7 +13,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -24,52 +23,57 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * 上划取消录音按钮组件
- * 处理按住开始录音、上划取消录音的手势
+ * 语音录制按钮组件 - 重新设计
+ * 功能：
+ * 1. 显示"Press and hold to speak"文本
+ * 2. 长按开始录音并显示浮层
+ * 3. 上划到阈值变红表示取消，下划回来恢复
+ * 4. 在红色状态抬起手指取消录音，否则发送录音
  */
 @Composable
 fun VoiceRecordButton(
+    modifier: Modifier = Modifier,
     onStartRecording: () -> Unit,
     onSendRecording: () -> Unit,
     onCancelRecording: () -> Unit,
-    modifier: Modifier = Modifier
+    onCancellingChange: (Boolean) -> Unit = {}
 ) {
     // 状态管理
-    var isRecording by remember { mutableStateOf(false) }
-    var isCancelling by remember { mutableStateOf(false) }
+    var isPressed by remember { mutableStateOf(false) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var isCancelling by remember { mutableStateOf(false) }
     val density = LocalDensity.current
 
-    // 上滑取消阈值（超过此值视为取消录音）
+    // 上滑取消阈值 - 设置合适的阈值
     val cancelThresholdPx = with(density) { 80.dp.toPx() }
     
-    // 根据取消状态动画过渡颜色
-    val backgroundColor by animateFloatAsState(
-        targetValue = if (isCancelling) 1f else 0f,
-        animationSpec = androidx.compose.animation.core.tween(
-            durationMillis = 200,
-            easing = FastOutSlowInEasing
-        ),
-        label = "backgroundColorAnimation"
-    )
+    // 通知外部取消状态变化
+    LaunchedEffect(isCancelling) {
+        Log.d("VoiceRecordButton", "=== 取消状态变化通知外部: $isCancelling ===")
+        onCancellingChange(isCancelling)
+    }
     
-    // 混合颜色：从紫色到红色
-    val currentBgColor = androidx.compose.ui.graphics.lerp(
-        Color(0xFFEEF0FF), // 紫色
-        Color(0xFFFEE6E6), // 红色
-        backgroundColor
-    )
+    // 重置状态的函数
+    fun resetState() {
+        Log.d("VoiceRecordButton", "=== 重置状态开始 ===")
+        isPressed = false
+        dragOffsetY = 0f
+        isCancelling = false
+        Log.d("VoiceRecordButton", "=== 重置状态完成 ===")
+    }
+
+    // 按钮背景颜色 - 根据状态变化
+    val buttonColor = when {
+        !isPressed -> Color(0xFFFFFFFF) // 未按下时白色
+        isCancelling -> Color(0xFFFFEBEB) // 取消状态红色背景
+        else -> Color(0xFFEEF0FF) // 正常录音状态紫色背景
+    }
     
     // 文本颜色
-    val textColor = if (isCancelling) Color(0xFFF44336) else Color(0xFF000000)
-    
-    // 当前显示的文本
-    val buttonText = if (!isRecording) {
-        "Press and hold to speak"
-    } else if (isCancelling) {
-        "Release to cancel"
-    } else {
-        "Slide up to cancel"
+    val textColor = when {
+        !isPressed -> Color(0xFF666666) // 未按下时灰色
+        isCancelling -> Color(0xFFDC2626) // 取消状态红色文字
+        else -> Color(0xFF333333) // 正常录音状态深色文字
     }
 
     // 按钮容器
@@ -78,94 +82,74 @@ fun VoiceRecordButton(
             .fillMaxWidth()
             .height(45.dp)
             .clip(RoundedCornerShape(22.5.dp))
-            .background(
-                if (isRecording) currentBgColor else Color(0xFFFFFFFF)
-            )
-            // 使用pointerInput处理按压和拖动
+            .background(buttonColor)
             .pointerInput(Unit) {
                 coroutineScope {
-                    var wasRecordingOnPress = false
-                    
-                    // 监听按下和松开事件
                     while (true) {
                         // 等待按下事件
                         val downEvent = awaitPointerEventScope {
                             awaitFirstDown(requireUnconsumed = false)
                         }
                         
-                        // 记录按下时刻是否已在录音
-                        wasRecordingOnPress = isRecording
+                        Log.d("VoiceRecordButton", "=== 按下检测到，初始位置: ${downEvent.position} ===")
                         
-                        // 按下时开始录音（如果尚未开始）
-                        if (!isRecording) {
-                            isRecording = true
-                            onStartRecording()
-                            Log.d("VoiceRecordButton", "开始录音")
-                        }
+                        // 按下时开始录音
+                        isPressed = true
+                        onStartRecording()
+                        Log.d("VoiceRecordButton", "=== 开始录音 ===")
                         
-                        // 重置拖动状态
-                        dragOffsetY = 0f
-                        isCancelling = false
+                        val initialY = downEvent.position.y
                         
-                        // 启动拖动检测协程
-                        launch {
-                            // 检测拖动
-                            var currentPosition = downEvent.position
-                            awaitPointerEventScope {
-                                // 持续检测手指移动
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val dragEvent = event.changes.firstOrNull()
-                                    
-                                    if (dragEvent != null && dragEvent.pressed) {
-                                        // 计算垂直拖动距离
-                                        val newY = dragEvent.position.y
-                                        val deltaY = currentPosition.y - newY // 向上为正
+                        // 统一的手势检测逻辑
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull()
+                                
+                                if (change != null) {
+                                    if (change.pressed) {
+                                        // 手指按住状态，继续跟踪拖动
+                                        val currentY = change.position.y
+                                        val upwardDrag = initialY - currentY // 向上拖动为正值
                                         
-                                        dragOffsetY += deltaY
-                                        currentPosition = dragEvent.position
+                                        Log.d("VoiceRecordButton", "拖动跟踪: 初始Y=$initialY, 当前Y=$currentY, 向上拖动距离=${upwardDrag}px, 阈值=${cancelThresholdPx}px")
                                         
-                                        // 判断是否达到取消阈值
-                                        isCancelling = dragOffsetY > cancelThresholdPx
+                                        // 根据向上拖动距离判断是否进入取消状态
+                                        val shouldCancel = upwardDrag > cancelThresholdPx
                                         
-                                        // 记录日志
-                                        Log.d(
-                                            "VoiceRecordButton",
-                                            "拖动：deltaY=$deltaY, 总偏移=$dragOffsetY, 阈值=$cancelThresholdPx, 取消=$isCancelling"
-                                        )
+                                        // 状态变化时更新
+                                        if (shouldCancel != isCancelling) {
+                                            isCancelling = shouldCancel
+                                            Log.d("VoiceRecordButton", "=== 取消状态变更: $isCancelling, 向上拖动距离: ${upwardDrag}px ===")
+                                        }
                                         
-                                        dragEvent.consume()
+                                        change.consume()
                                     } else {
-                                        // 手指抬起或取消，退出循环
+                                        // 手指抬起，退出循环
+                                        Log.d("VoiceRecordButton", "=== 检测到手指抬起 ===")
                                         break
                                     }
                                 }
                             }
                         }
                         
-                        // 等待手指抬起
-                        awaitPointerEventScope {
-                            waitForUpOrCancellation()
-                        }
+                        Log.d("VoiceRecordButton", "=== 手指抬起，当前状态 - isPressed: $isPressed, isCancelling: $isCancelling ===")
                         
-                        // 手指抬起时处理录音结果
-                        if (isRecording) {
-                            isRecording = false
-                            
+                        // 处理录音结果
+                        if (isPressed) {
                             if (isCancelling) {
-                                // 取消录音
-                                Log.d("VoiceRecordButton", "取消录音")
+                                // 在取消状态下抬起手指 - 取消录音
+                                Log.d("VoiceRecordButton", "=== 执行取消录音 ===")
                                 onCancelRecording()
                             } else {
-                                // 发送录音
-                                Log.d("VoiceRecordButton", "发送录音")
+                                // 正常状态下抬起手指 - 发送录音
+                                Log.d("VoiceRecordButton", "=== 执行发送录音 ===")
                                 onSendRecording()
                             }
-                            
-                            // 重置状态
-                            dragOffsetY = 0f
-                            isCancelling = false
                         }
+                        
+                        // 重置所有状态
+                        resetState()
                     }
                 }
             },
@@ -173,10 +157,10 @@ fun VoiceRecordButton(
     ) {
         // 按钮文本
         Text(
-            text = buttonText,
+            text = "Press and hold to speak",
             color = textColor,
             fontSize = 14.sp,
-            fontWeight = if (isCancelling) FontWeight.Bold else FontWeight.Normal
+            fontWeight = FontWeight.Normal
         )
     }
 }

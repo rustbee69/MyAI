@@ -78,6 +78,14 @@ fun ConversationScreen(
     // 添加麦克风权限请求逻辑
     var showPermissionDialog by remember { mutableStateOf(false) }
     
+    // 记录取消录音状态 - 用于控制浮层显示
+    var isCancelling by remember { mutableStateOf(false) }
+    
+    // 添加日志跟踪isCancelling状态变化
+    LaunchedEffect(isCancelling) {
+        Log.d("ConversationScreen", "isCancelling状态变化: $isCancelling")
+    }
+    
     // 监听 UI 事件以显示相应对话框
     LaunchedEffect(uiState) {
         if (uiState is ConversationUiState.Success) {
@@ -186,6 +194,7 @@ fun ConversationScreen(
                             onStartVoiceRecording = actions.onStartRecording,
                             onStopVoiceRecording = actions.onStopRecording,
                             onCancelVoiceRecording = actions.onCancelRecording,
+                            onCancellingChange = { newCancelling -> isCancelling = newCancelling },
                             onToggleThinkDeeply = actions.onToggleThinkDeeply,
                             onToggleSearchOnline = actions.onToggleSearchOnline,
                             onToggleWorkingMode = actions.onToggleWorkingMode,
@@ -242,14 +251,18 @@ fun ConversationScreen(
         )
         
         // Voice Recording Overlay - 移到Scaffold外部，确保能覆盖整个屏幕包括bottomBar
+        // 改进显示条件：只要在语音模式下且正在录音就显示，不管取消状态如何
         if (uiState is ConversationUiState.Success && uiState.isVoiceMode && uiState.isRecording) {
-            VoiceRecordingView(
+            Log.d("ConversationScreen", "=== 显示录音浮层 === isVoiceMode: ${uiState.isVoiceMode}, isRecording: ${uiState.isRecording}, isCancelling: $isCancelling, amplitude: ${uiState.voiceAmplitude}")
+            VoiceRecordingOverlay(
                 amplitude = uiState.voiceAmplitude,
-                onStopRecording = actions.onStopRecording,
+                isCancelling = isCancelling,
                 modifier = Modifier
                     .fillMaxSize()
                     .zIndex(Float.MAX_VALUE) // 确保在最高层级
             )
+        } else {
+            Log.d("ConversationScreen", "=== 浮层隐藏 === uiState: ${uiState::class.simpleName}, isVoiceMode: ${if(uiState is ConversationUiState.Success) uiState.isVoiceMode else "N/A"}, isRecording: ${if(uiState is ConversationUiState.Success) uiState.isRecording else "N/A"}, isCancelling: $isCancelling")
         }
     }
 }

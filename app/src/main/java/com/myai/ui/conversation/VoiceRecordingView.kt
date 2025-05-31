@@ -286,9 +286,3 @@ fun VoiceRecordingView(
     }
 }
 
-
-@Preview
-@Composable
-fun VoiceRecordingViewPreview() {
-    VoiceRecordingView(1f, onStopRecording = {})
-}

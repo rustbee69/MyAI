@@ -127,6 +127,7 @@ fun BottomInputArea(
     onStartVoiceRecording: () -> Unit,
     onStopVoiceRecording: () -> Unit,
     onCancelVoiceRecording: () -> Unit,
+    onCancellingChange: (Boolean) -> Unit = {},
     onToggleThinkDeeply: (Boolean) -> Unit,
     onToggleSearchOnline: (Boolean) -> Unit,
     onToggleWorkingMode: (Boolean) -> Unit,
@@ -166,6 +167,7 @@ fun BottomInputArea(
             onStartVoiceRecording = onStartVoiceRecording,
             onStopVoiceRecording = onStopVoiceRecording,
             onCancelVoiceRecording = onCancelVoiceRecording,
+            onCancellingChange = onCancellingChange,
             keyboardController = keyboardController,
             isAIResponding = isAIResponding,
             onInterrupt = onInterrupt
@@ -492,6 +494,7 @@ fun MessageInputField(
     onStartVoiceRecording: () -> Unit,
     onStopVoiceRecording: () -> Unit,
     onCancelVoiceRecording: () -> Unit,
+    onCancellingChange: (Boolean) -> Unit = {},
     isRecording: Boolean = false,
     recordingAmplitude: Float = 0f,
     keyboardController: SoftwareKeyboardController?,
@@ -552,7 +555,8 @@ fun MessageInputField(
                     Log.d("MessageInputField", "取消录音")
                     // 使用cancelVoiceRecording方法处理取消录音
                     onCancelVoiceRecording()
-                }
+                },
+                onCancellingChange = onCancellingChange
             )
         } else {
             // 文本模式 - 显示输入框
