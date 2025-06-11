@@ -23,6 +23,7 @@ sealed interface ConversationUiState {
         val isLoading: Boolean = false,        // 消息加载中
         val isInitialLoading: Boolean = false, // 首次加载页面内容时的加载状态
         val isReceivingResponse: Boolean = false,
+        val isProcessingVoice: Boolean = false, // 语音处理中（转文字+发送消息阶段）
         val voiceAmplitude: Float = 0f,
         val thinkDeeplySelected: Boolean = false,
         val searchOnlineSelected: Boolean = false,

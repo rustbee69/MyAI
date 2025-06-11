@@ -33,6 +33,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun VoiceRecordButton(
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    isAIResponding: Boolean = false,     // 添加AI响应状态参数
+    isProcessingVoice: Boolean = false,  // 添加语音处理状态参数
     onStartRecording: () -> Unit,
     onSendRecording: () -> Unit,
     onCancelRecording: () -> Unit,
@@ -64,6 +67,7 @@ fun VoiceRecordButton(
 
     // 按钮背景颜色 - 根据状态变化
     val buttonColor = when {
+        !enabled -> Color(0xFFE5E5E5) // 禁用状态灰色
         !isPressed -> Color(0xFFFFFFFF) // 未按下时白色
         isCancelling -> Color(0xFFFFEBEB) // 取消状态红色背景
         else -> Color(0xFFEEF0FF) // 正常录音状态紫色背景
@@ -71,6 +75,7 @@ fun VoiceRecordButton(
     
     // 文本颜色
     val textColor = when {
+        !enabled -> Color(0xFFAAAAAA) // 禁用状态更浅的灰色
         !isPressed -> Color(0xFF666666) // 未按下时灰色
         isCancelling -> Color(0xFFDC2626) // 取消状态红色文字
         else -> Color(0xFF333333) // 正常录音状态深色文字
@@ -83,7 +88,9 @@ fun VoiceRecordButton(
             .height(45.dp)
             .clip(RoundedCornerShape(22.5.dp))
             .background(buttonColor)
-            .pointerInput(Unit) {
+            .pointerInput(enabled) {
+                if (!enabled) return@pointerInput // 禁用状态下不处理手势
+                
                 coroutineScope {
                     while (true) {
                         // 等待按下事件
@@ -156,8 +163,15 @@ fun VoiceRecordButton(
         contentAlignment = Alignment.Center
     ) {
         // 按钮文本
+        val buttonText = when {
+            !enabled && isProcessingVoice -> "Processing voice..."
+            !enabled && isAIResponding -> "AI is responding..."
+            !enabled -> "Disabled"
+            else -> "Press and hold to speak"
+        }
+        
         Text(
-            text = "Press and hold to speak",
+            text = buttonText,
             color = textColor,
             fontSize = 14.sp,
             fontWeight = FontWeight.Normal

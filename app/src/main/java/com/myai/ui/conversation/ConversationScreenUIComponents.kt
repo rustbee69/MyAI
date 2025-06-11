@@ -133,10 +133,11 @@ fun BottomInputArea(
     onToggleWorkingMode: (Boolean) -> Unit,
     keyboardController: SoftwareKeyboardController?,
     isAIResponding: Boolean,
+    isProcessingVoice: Boolean = false,  // 新增语音处理状态参数
     onInterrupt: () -> Unit = {}
 ) {
-    // 添加日志跟踪isAIResponding状态
-    Log.d("BottomInputArea", "isAIResponding: $isAIResponding")
+    // 添加日志跟踪状态
+    Log.d("BottomInputArea", "isAIResponding: $isAIResponding, isProcessingVoice: $isProcessingVoice")
     // 底部弹性输入区域容器
     Column(
         modifier = Modifier
@@ -170,6 +171,7 @@ fun BottomInputArea(
             onCancellingChange = onCancellingChange,
             keyboardController = keyboardController,
             isAIResponding = isAIResponding,
+            isProcessingVoice = isProcessingVoice,  // 传递语音处理状态
             onInterrupt = onInterrupt
         )
         
@@ -505,10 +507,11 @@ fun MessageInputField(
     recordingAmplitude: Float = 0f,
     keyboardController: SoftwareKeyboardController?,
     isAIResponding: Boolean,
+    isProcessingVoice: Boolean = false,  // 新增语音处理状态参数
     onInterrupt: () -> Unit = {}
 ) {
     // 添加跟踪日志
-    Log.d("MessageInputField", "isAIResponding: $isAIResponding, 应该显示打断按钮: $isAIResponding")
+    Log.d("MessageInputField", "isAIResponding: $isAIResponding, isProcessingVoice: $isProcessingVoice")
     val focusRequester = remember { FocusRequester() }
     val hasContent = messageInput.isNotBlank()
     val focusManager = LocalFocusManager.current
@@ -549,6 +552,9 @@ fun MessageInputField(
             // 语音模式 - 使用新的VoiceRecordButton组件
             VoiceRecordButton(
                 modifier = Modifier.weight(1f),
+                enabled = !isAIResponding && !isProcessingVoice, // 完整的禁用逻辑：AI响应时或语音处理时都禁用
+                isAIResponding = isAIResponding,       // 传递AI响应状态
+                isProcessingVoice = isProcessingVoice, // 传递语音处理状态
                 onStartRecording = {
                     Log.d("MessageInputField", "开始录音")
                     onStartVoiceRecording()

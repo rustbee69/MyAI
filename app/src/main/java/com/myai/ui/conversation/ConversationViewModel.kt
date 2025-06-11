@@ -444,12 +444,13 @@ class ConversationViewModel(
                                     }
                                 }
                                 
-                                // 标记响应接收完成
+                                // 标记响应接收完成并重置语音处理状态
                                 successState?.let {
                                     _uiStateFlow.value = it.copy(
-                                        isReceivingResponse = false
+                                        isReceivingResponse = false,
+                                        isProcessingVoice = false  // 重置语音处理状态
                                     )
-                                    Log.d(TAG, "设置 isReceivingResponse = false")
+                                    Log.d(TAG, "设置 isReceivingResponse = false, isProcessingVoice = false")
                                 }
                                 
                                 // 重置助手消息状态
@@ -461,14 +462,15 @@ class ConversationViewModel(
                                 // 响应结束事件
                                 Log.d(TAG, "收到 DONE 事件，消息流结束")
                                 
-                                // 标记响应接收完成
+                                // 标记响应接收完成并重置语音处理状态
                                 val successState = _uiStateFlow.value as? ConversationUiState.Success
-                                Log.d(TAG, "DONE事件处理前 isReceivingResponse: ${successState?.isReceivingResponse}")
+                                Log.d(TAG, "DONE事件处理前 isReceivingResponse: ${successState?.isReceivingResponse}, isProcessingVoice: ${successState?.isProcessingVoice}")
                                 successState?.let {
                                     _uiStateFlow.value = it.copy(
-                                        isReceivingResponse = false
+                                        isReceivingResponse = false,
+                                        isProcessingVoice = false  // 重置语音处理状态
                                     )
-                                    Log.d(TAG, "DONE事件后设置 isReceivingResponse = false")
+                                    Log.d(TAG, "DONE事件后设置 isReceivingResponse = false, isProcessingVoice = false")
                                 }
                             }
                         }
@@ -733,12 +735,14 @@ class ConversationViewModel(
         if (!currentState.isRecording) return
         
         // 立即更新UI状态，将isRecording设置为false，确保录音界面立即消失
+        // 同时设置isProcessingVoice为true，开始语音处理流程
         _uiStateFlow.value = currentState.copy(
-            isRecording = false,  // 录音状态关闭，立即隐藏录音界面
-            voiceAmplitude = 0f    // 重置振幅值
+            isRecording = false,       // 录音状态关闭，立即隐藏录音界面
+            voiceAmplitude = 0f,      // 重置振幅值
+            isProcessingVoice = true  // 开始语音处理流程（转录+发送消息）
         )
         
-        Log.d(TAG, "停止录音: 已立即隐藏录音界面，正在处理录音文件")
+        Log.d(TAG, "停止录音: 已立即隐藏录音界面，开始语音处理流程")
         
         // 1. 立即显示一条带有加载状态的用户消息（三个点）
         addTemporaryUserMessage("...")
@@ -782,33 +786,43 @@ class ConversationViewModel(
                             // 2. 当转写完成后，更新临时消息内容
                             updateTemporaryUserMessage(transcribedText)
                             
-                            // 3. 自动发送转写的消息（标记为来自语音录音）
+                            // 3. 转录成功，重置语音处理状态（因为即将开始AI响应阶段）
+                            val currentState = _uiStateFlow.value as? ConversationUiState.Success
+                            currentState?.let {
+                                _uiStateFlow.value = it.copy(isProcessingVoice = false)
+                                Log.d(TAG, "转录成功，重置isProcessingVoice状态")
+                            }
+                            
+                            // 4. 自动发送转写的消息（标记为来自语音录音）
                             sendMessage(transcribedText, fromVoiceRecording = true)
                         } else {
-                            // 转写结果为空，删除临时消息
+                            // 转写结果为空，删除临时消息并重置语音处理状态
                             removeTemporaryUserMessage()
                             _uiStateFlow.value = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
                                 error = "Could not recognize voice content, please try again",
+                                isProcessingVoice = false  // 重置语音处理状态
                             ) ?: return@fold
                         }
                     },
                     onFailure = { error ->
                         Log.e(TAG, "Voice transcription failed: ${error.message}")
-                        // 删除临时消息并显示错误
+                        // 删除临时消息并显示错误，重置语音处理状态
                         removeTemporaryUserMessage()
                         _uiStateFlow.value = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
                             error = "Voice transcription failed: ${error.message}",
+                            isProcessingVoice = false  // 重置语音处理状态
                         ) ?: return@fold
                     }
                 )
             } catch (e: Exception) {
                 Log.e(TAG, "停止录音异常: ${e.message}", e)
-                // 删除临时消息
+                // 删除临时消息并重置语音处理状态
                 removeTemporaryUserMessage()
                 val errorState = _uiStateFlow.value as? ConversationUiState.Success
                 errorState?.let {
                     _uiStateFlow.value = it.copy(
                         error = "Exception stopping recording: ${e.message}",
+                        isProcessingVoice = false  // 重置语音处理状态
                     )
                 }
             }

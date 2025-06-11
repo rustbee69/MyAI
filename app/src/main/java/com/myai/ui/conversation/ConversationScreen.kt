@@ -199,8 +199,9 @@ fun ConversationScreen(
                             onToggleSearchOnline = actions.onToggleSearchOnline,
                             onToggleWorkingMode = actions.onToggleWorkingMode,
                             keyboardController = LocalSoftwareKeyboardController.current,
-                            // 确保正确传递isAIResponding状态
+                            // 完整的禁用逻辑：AI响应时或语音处理时都禁用
                             isAIResponding = uiState.isReceivingResponse,
+                            isProcessingVoice = uiState.isProcessingVoice,
                             onInterrupt = actions.onInterrupt,
                         )
                     }
