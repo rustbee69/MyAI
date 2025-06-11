@@ -65,12 +65,14 @@ private val ArchShape = GenericShape { size, _ ->
  * 录音浮层UI - 重新设计以完全符合设计稿需求
  * @param amplitude 音频振幅，用于驱动波形动画
  * @param isCancelling 是否处于取消状态（上划红色状态）
+ * @param onRecordingComplete 录音完成回调，用于立即显示占位消息
  * @param modifier 修饰符
  */
 @Composable
 fun VoiceRecordingOverlay(
     amplitude: Float,
     isCancelling: Boolean = false,
+    onRecordingComplete: (Boolean) -> Unit = { _ -> }, // 添加录音完成回调，参数表示是否取消
     modifier: Modifier = Modifier
 ) {
     // 添加状态变化日志
@@ -279,6 +281,23 @@ private fun RecordingIndicatorButton(
         )
     }
 }
+
+/**
+ * 在ConversationScreen中使用的示例:
+ * 
+ * VoiceRecordingOverlay(
+ *     amplitude = amplitude,
+ *     isCancelling = isCancelling,
+ *     onRecordingComplete = { isCancelled ->
+ *         if (!isCancelled) {
+ *             // 录音完成后的处理已在ConversationViewModel.stopVoiceRecording()中实现：
+ *             // 1. 立即显示一条带有加载状态的用户消息（三个点）
+ *             // 2. 发送录音到后端进行转写
+ *             // 3. 当转写完成后，更新消息内容并自动发送
+ *         }
+ *     }
+ * )
+ */
 
 // 预览
 @Preview(showBackground = true)

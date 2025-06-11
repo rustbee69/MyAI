@@ -296,8 +296,9 @@ class ConversationViewModel(
      * 
      * @param content 消息内容
      * @param contentTypes 内容类型过滤，可选值：["file", "text", "image"]
+     * @param fromVoiceRecording 是否来自语音录音（如果是，则不重复添加用户消息）
      */
-    fun sendMessage(content: String, contentTypes: List<String>? = null) {
+    fun sendMessage(content: String, contentTypes: List<String>? = null, fromVoiceRecording: Boolean = false) {
         if (content.isBlank()) return
         
         viewModelScope.launch {
@@ -306,13 +307,22 @@ class ConversationViewModel(
                 val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return@launch
                 val conversationId = currentState.conversationId ?: return@launch
                 
-                // 创建用户消息
-                val userMessage = Message(
-                    id = UUID.randomUUID().toString(),
-                    role = MessageRole.USER,
-                    content = content,
-                    timestamp = System.currentTimeMillis()
-                )
+                val updatedMessages = if (fromVoiceRecording && temporaryUserMessageId != null) {
+                    // 如果是语音录音且存在临时消息，直接使用当前消息列表（临时消息已经被更新）
+                    currentState.messages.toMutableList()
+                } else {
+                    // 普通文本输入，创建新的用户消息
+                    val userMessage = Message(
+                        id = UUID.randomUUID().toString(),
+                        role = MessageRole.USER,
+                        content = content,
+                        timestamp = System.currentTimeMillis()
+                    )
+                    
+                    currentState.messages.toMutableList().apply {
+                        add(userMessage)
+                    }
+                }
                 
                 // 创建初始的助手消息
                 currentAssistantMessageId = "temp_${UUID.randomUUID()}"
@@ -325,11 +335,8 @@ class ConversationViewModel(
                     timestamp = System.currentTimeMillis()
                 )
                 
-                // 将用户消息和初始的助手消息添加到UI
-                val updatedMessages = currentState.messages.toMutableList().apply {
-                    add(userMessage)
-                    add(assistantMessage)
-                }
+                // 添加助手消息到消息列表
+                updatedMessages.add(assistantMessage)
                 
                 // 更新UI状态，立即设置为正在接收响应
                 Log.d(TAG, "设置isReceivingResponse=true, 开始接收AI响应")
@@ -341,6 +348,9 @@ class ConversationViewModel(
                 )
                 
                 Log.d(TAG, "消息已发送，立即设置isReceivingResponse=true, 初始助手消息已创建")
+                
+                // 清理临时消息ID（如果存在）
+                temporaryUserMessageId = null
                 
                 // 发送消息到服务器，并传递三个模式状态
                 try {
@@ -712,6 +722,9 @@ class ConversationViewModel(
         }
     }
     
+    // 保存临时用户消息的ID，用于后续更新
+    private var temporaryUserMessageId: String? = null
+    
     /**
      * 停止语音录制并处理录音
      */
@@ -722,11 +735,13 @@ class ConversationViewModel(
         // 立即更新UI状态，将isRecording设置为false，确保录音界面立即消失
         _uiStateFlow.value = currentState.copy(
             isRecording = false,  // 录音状态关闭，立即隐藏录音界面
-            voiceAmplitude = 0f,   // 重置振幅值
-            isLoading = true       // 设置为加载状态，表示正在处理
+            voiceAmplitude = 0f    // 重置振幅值
         )
         
         Log.d(TAG, "停止录音: 已立即隐藏录音界面，正在处理录音文件")
+        
+        // 1. 立即显示一条带有加载状态的用户消息（三个点）
+        addTemporaryUserMessage("...")
         
         viewModelScope.launch {
             try {
@@ -736,6 +751,8 @@ class ConversationViewModel(
                 // 如果没有录音文件，直接返回
                 if (audioFile == null || !audioFile.exists()) {
                     Log.e(TAG, "录音文件不存在")
+                    // 删除临时消息并显示错误
+                    removeTemporaryUserMessage()
                     _uiStateFlow.value = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
                         error = "Recording time too short or file lost",
                     ) ?: return@launch
@@ -762,17 +779,14 @@ class ConversationViewModel(
                 result.fold(
                     onSuccess = { transcribedText ->
                         if (transcribedText.isNotBlank()) {
-                            // 更新UI状态，显示转写结果
-                            val updatedState = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
-                                messageInput = transcribedText,
-                            ) ?: return@fold
+                            // 2. 当转写完成后，更新临时消息内容
+                            updateTemporaryUserMessage(transcribedText)
                             
-                            _uiStateFlow.value = updatedState
-                            
-                            // 自动发送转写的消息
-                            sendMessage(transcribedText)
+                            // 3. 自动发送转写的消息（标记为来自语音录音）
+                            sendMessage(transcribedText, fromVoiceRecording = true)
                         } else {
-                            // 转写结果为空
+                            // 转写结果为空，删除临时消息
+                            removeTemporaryUserMessage()
                             _uiStateFlow.value = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
                                 error = "Could not recognize voice content, please try again",
                             ) ?: return@fold
@@ -780,6 +794,8 @@ class ConversationViewModel(
                     },
                     onFailure = { error ->
                         Log.e(TAG, "Voice transcription failed: ${error.message}")
+                        // 删除临时消息并显示错误
+                        removeTemporaryUserMessage()
                         _uiStateFlow.value = (_uiStateFlow.value as? ConversationUiState.Success)?.copy(
                             error = "Voice transcription failed: ${error.message}",
                         ) ?: return@fold
@@ -787,6 +803,8 @@ class ConversationViewModel(
                 )
             } catch (e: Exception) {
                 Log.e(TAG, "停止录音异常: ${e.message}", e)
+                // 删除临时消息
+                removeTemporaryUserMessage()
                 val errorState = _uiStateFlow.value as? ConversationUiState.Success
                 errorState?.let {
                     _uiStateFlow.value = it.copy(
@@ -795,6 +813,73 @@ class ConversationViewModel(
                 }
             }
         }
+    }
+    
+    /**
+     * 添加临时用户消息（显示加载状态）
+     */
+    fun addTemporaryUserMessage(content: String) {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        
+        // 创建临时用户消息
+        temporaryUserMessageId = "temp_user_${UUID.randomUUID()}"
+        val temporaryMessage = Message(
+            id = temporaryUserMessageId!!,
+            role = MessageRole.USER,
+            content = content,
+            timestamp = System.currentTimeMillis()
+        )
+        
+        // 将临时消息添加到消息列表
+        val updatedMessages = currentState.messages.toMutableList().apply {
+            add(temporaryMessage)
+        }
+        
+        _uiStateFlow.value = currentState.copy(messages = updatedMessages)
+        
+        Log.d(TAG, "添加临时用户消息: $content, ID: $temporaryUserMessageId")
+    }
+    
+    /**
+     * 更新临时用户消息的内容
+     */
+    fun updateTemporaryUserMessage(newContent: String) {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        val tempId = temporaryUserMessageId ?: return
+        
+        // 找到并更新临时消息
+        val updatedMessages = currentState.messages.map { message ->
+            if (message.id == tempId) {
+                message.copy(content = newContent)
+            } else {
+                message
+            }
+        }
+        
+        _uiStateFlow.value = currentState.copy(messages = updatedMessages)
+        
+        Log.d(TAG, "更新临时用户消息: $newContent, ID: $tempId")
+        
+        // 清理临时消息ID，因为消息已经被更新
+        temporaryUserMessageId = null
+    }
+    
+    /**
+     * 删除临时用户消息
+     */
+    private fun removeTemporaryUserMessage() {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        val tempId = temporaryUserMessageId ?: return
+        
+        // 从消息列表中删除临时消息
+        val updatedMessages = currentState.messages.filter { it.id != tempId }
+        
+        _uiStateFlow.value = currentState.copy(messages = updatedMessages)
+        
+        Log.d(TAG, "删除临时用户消息, ID: $tempId")
+        
+        // 清理临时消息ID
+        temporaryUserMessageId = null
     }
     
     /**

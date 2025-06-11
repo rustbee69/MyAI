@@ -305,10 +305,16 @@ fun MessageItem(
     // 当AI消息为空时，显示加载点
     var emptyAIResponse = !isUserMessage && message.content.isBlank()
     
+    // 当用户消息内容为"..."时，也显示加载点（用于语音录音转写中）
+    var userLoadingMessage = isUserMessage && message.content == "..."
+    
+    // 需要显示加载点的情况：AI消息为空 或 用户消息为"..."
+    val shouldShowLoadingDots = emptyAIResponse || userLoadingMessage
+    
     // 强制实现: 在打断时绝对使用静态的"..."
     Log.d(
         "MessageItem",
-        "消息 ${message.id} - 初始化显示, isUserMessage=$isUserMessage, emptyAIResponse=$emptyAIResponse, isInterrupted=$isInterrupted, isGenerating=$isGenerating"
+        "消息 ${message.id} - 初始化显示, isUserMessage=$isUserMessage, shouldShowLoadingDots=$shouldShowLoadingDots, isInterrupted=$isInterrupted, isGenerating=$isGenerating"
     )
     
     // 静态显示替代动画显示
@@ -326,7 +332,7 @@ fun MessageItem(
     }
     
     // 如果没有打断且需要动画，才使用动画
-    if (!isInterrupted && emptyAIResponse) {
+    if (!isInterrupted && shouldShowLoadingDots) {
         LaunchedEffect(key1 = Unit) {
             try {
                 // 检查打断状态
@@ -360,7 +366,7 @@ fun MessageItem(
     
     // 确定最终显示的内容
     val dotsContent = when {
-        !emptyAIResponse -> "" // 非空消息不显示点
+        !shouldShowLoadingDots -> "" // 非加载状态不显示点
         isInterrupted -> "..." // 打断状态始终显示三个点
         else -> ".".repeat(dotCount.value) // 非打断状态显示动态点数
     }
@@ -457,11 +463,11 @@ fun MessageItem(
                 .padding(12.dp)
         ) {
             // 根据情况显示不同内容
-            if (emptyAIResponse) {
+            if (shouldShowLoadingDots) {
                 // 显示点点点效果
                 Text(
                     text = dotsContent,
-                    color = Color.Gray,
+                    color = if (isUserMessage) Color.White.copy(alpha = 0.8f) else Color.Gray,
                     fontSize = 16.sp,
                     lineHeight = 16.sp
                 )
