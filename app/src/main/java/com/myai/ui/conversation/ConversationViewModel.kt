@@ -860,8 +860,7 @@ class ConversationViewModel(
         
         Log.d(TAG, "更新临时用户消息: $newContent, ID: $tempId")
         
-        // 清理临时消息ID，因为消息已经被更新
-        temporaryUserMessageId = null
+        // 注意：不在这里清理临时消息ID，要在sendMessage中清理，避免重复消息问题
     }
     
     /**
