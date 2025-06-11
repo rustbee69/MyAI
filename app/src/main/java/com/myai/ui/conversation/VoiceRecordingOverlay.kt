@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -93,16 +94,12 @@ fun VoiceRecordingOverlay(
     }
     
     val waveColor = if (isCancelling) {
-        Color.White // 取消状态：纯白色波形，更明显
+        Color( 0xFFFF4D72) // 取消状态：红色波形，更明显
     } else {
-        Color.Black.copy(alpha = 0.7f) // 正常状态：深色波形
+        Color.Black // 正常状态：深色波形
     }
     
-    val backgroundColor = if (isCancelling) {
-        Color(0xFFDC2626) // 红色背景
-    } else {
-        Color(0xFF8376FF) // 紫色背景
-    }
+    val backgroundColor = Color(0xFFF0F5FA) // 紫色背景
     
     Log.d("VoiceRecordingOverlay", "=== 渲染浮层 - isCancelling: $isCancelling, primaryColor: $primaryColor ===")
     
@@ -119,20 +116,22 @@ fun VoiceRecordingOverlay(
     )
     
     Box(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.5f)), // Add semi-transparent background scrim
         contentAlignment = Alignment.BottomCenter
     ) {
         // 顶部提示文本 - 在拱形外部显示
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 100.dp),
-            contentAlignment = Alignment.TopCenter
+                .padding(bottom = 180.dp),
+            contentAlignment = Alignment.BottomCenter
         ) {
             Text(
                 text = if (isCancelling) "Release to cancel" else "Release to send. Slide up to cancel",
                 color = Color.White,
-                fontSize = 16.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -149,7 +148,7 @@ fun VoiceRecordingOverlay(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp), // 减少底部间距
+                    .padding(bottom = 8.dp), // 减少底部间距
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp) // 减少间距
             ) {
@@ -160,7 +159,7 @@ fun VoiceRecordingOverlay(
                     waveColor = waveColor,
                     modifier = Modifier
                         .fillMaxWidth(0.7f) // 减少宽度让波形更集中
-                        .height(40.dp) // 调整高度适应新的容器
+                        .height(12.dp) // 调整高度适应新的容器
                 )
                 
                 // 底部提示按钮
@@ -168,7 +167,7 @@ fun VoiceRecordingOverlay(
                     isCancelling = isCancelling,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
+                        .padding(16.dp)
                 )
             }
         }
@@ -237,12 +236,6 @@ private fun RecordingIndicatorButton(
     isCancelling: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val buttonColor = if (isCancelling) {
-        Color(0xFFFFEBEB) // 红色背景 - 更明显
-    } else {
-        Color.White.copy(alpha = 0.95f) // 白色背景
-    }
-    
     val contentColor = if (isCancelling) {
         Color(0xFFDC2626) // 红色内容 - 更鲜艳，与主色调一致
     } else {
@@ -257,32 +250,33 @@ private fun RecordingIndicatorButton(
     
     Box(
         modifier = modifier
-            .height(56.dp)
+            .height(48.dp)
             .shadow(8.dp, RoundedCornerShape(28.dp))
             .clip(RoundedCornerShape(28.dp))
-            .background(buttonColor),
+            .then(
+                if (isCancelling) {
+                    Modifier.background(Color(0xFFFF4D72))
+                } else {
+                    Modifier.background(
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                Color(0xFFD49FFF),
+                                Color(0xFFC3C8FF)
+                            )
+                        )
+                    )
+                }
+            
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // 声波图标
-            Icon(
-                painter = painterResource(id = R.drawable.ic_call), // 使用合适的声波图标
-                contentDescription = "Recording",
-                tint = contentColor,
-                modifier = Modifier.size(24.dp)
-            )
-            
-            // 文本提示
-            Text(
-                text = text,
-                color = contentColor.copy(alpha = 0.9f),
-                fontSize = 16.sp,
-                fontWeight = if (isCancelling) FontWeight.Bold else FontWeight.Medium
-            )
-        }
+        // 声波图标
+        Icon(
+            painter = painterResource(id = R.drawable.ic_recording),
+            contentDescription = "Recording",
+            tint = Color.Unspecified,
+            modifier = Modifier.size(24.dp)
+        )
     }
 }
 
