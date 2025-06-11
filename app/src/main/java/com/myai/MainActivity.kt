@@ -107,9 +107,8 @@ class MainActivity : ComponentActivity() {
                     // Handle session expiration globally
                     LaunchedEffect(Unit) {
                         SessionManager.sessionExpiredFlow.collect {
-                            // 清除用户数据和令牌
-                            userManager.clearLocalUserData()
-                            NetworkClient.setToken(null)
+                            // 退出登录
+                            userManager.logout()
                             // Navigate to login screen
                             initialScreen = LoginScreenDestination()
                             Toast.makeText(
