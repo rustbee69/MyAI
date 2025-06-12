@@ -67,6 +67,7 @@ class ConversationViewModel(
     // 当前正在构建的助手消息
     private var currentAssistantMessageId: String? = null
     private val currentAssistantContent = StringBuilder()
+    private val currentThinkingContent = StringBuilder()
     
     init {
         viewModelScope.launch {
@@ -344,6 +345,7 @@ class ConversationViewModel(
                     messageInput = "",
                     messages = updatedMessages,
                     isReceivingResponse = true,
+                    currentGeneratingMessageId = currentAssistantMessageId, // 设置当前正在生成的消息ID
                     error = null // 清除错误
                 )
                 
@@ -370,6 +372,31 @@ class ConversationViewModel(
                             MessageEventType.USER_MESSAGE -> {
                                 // 用户消息确认，不需要特殊处理
                                 Log.d(TAG, "用户消息确认: ${event.id}")
+                            }
+                            MessageEventType.THINKING_START -> {
+                                // 思考开始
+                                Log.d(TAG, "思考开始: ${event.id}")
+                                currentThinkingContent.clear()
+                                
+                                // 更新UI状态以显示思考开始
+                                val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return@collect
+                                if (!currentState.isReceivingResponse) {
+                                    _uiStateFlow.value = currentState.copy(isReceivingResponse = true)
+                                }
+                            }
+                            MessageEventType.THINKING_DELTA -> {
+                                // 思考内容增量更新
+                                Log.d(TAG, "思考内容增量: ${event.thinkingContent?.length ?: 0} 字符")
+                                
+                                event.thinkingContent?.let { thinkingDelta ->
+                                    currentThinkingContent.append(thinkingDelta)
+                                    updateCurrentAssistantMessageWithThinking()
+                                }
+                            }
+                            MessageEventType.THINKING_END -> {
+                                // 思考结束
+                                Log.d(TAG, "思考结束: ${event.id}")
+                                // 思考内容保留在消息中，等待后续的答案内容
                             }
                             MessageEventType.ASSISTANT_MESSAGE_START -> {
                                 // 助手消息开始
@@ -434,10 +461,14 @@ class ConversationViewModel(
                                     val assistantIndex = messages.indexOfLast { it.id == currentAssistantMessageId }
                                     
                                     if (assistantIndex != -1) {
-                                        messages[assistantIndex] = messages[assistantIndex].copy(content = finalContent)
+                                        val finalThinkingContent = if (currentThinkingContent.isNotEmpty()) currentThinkingContent.toString() else event.thinkingContent
+                                        messages[assistantIndex] = messages[assistantIndex].copy(
+                                            content = finalContent,
+                                            thinkingContent = finalThinkingContent
+                                        )
                                         (_uiStateFlow.value as? ConversationUiState.Success)?.let { state ->
                                             _uiStateFlow.value = state.copy(messages = messages)
-                                            Log.d(TAG, "更新助手消息最终内容成功")
+                                            Log.d(TAG, "更新助手消息最终内容成功，思考内容: ${finalThinkingContent?.length ?: 0} 字符")
                                         }
                                     } else {
                                         Log.e(TAG, "未找到要更新的助手消息，ID: $currentAssistantMessageId")
@@ -448,19 +479,42 @@ class ConversationViewModel(
                                 successState?.let {
                                     _uiStateFlow.value = it.copy(
                                         isReceivingResponse = false,
-                                        isProcessingVoice = false  // 重置语音处理状态
+                                        isProcessingVoice = false,  // 重置语音处理状态
+                                        currentGeneratingMessageId = null // 清除当前生成消息ID
                                     )
-                                    Log.d(TAG, "设置 isReceivingResponse = false, isProcessingVoice = false")
+                                    Log.d(TAG, "设置 isReceivingResponse = false, isProcessingVoice = false, currentGeneratingMessageId = null")
                                 }
                                 
                                 // 重置助手消息状态
                                 currentAssistantMessageId = null
                                 currentAssistantContent.clear()
+                                currentThinkingContent.clear()
                                 Log.d(TAG, "重置助手消息状态")
                             }
                             MessageEventType.DONE -> {
                                 // 响应结束事件
                                 Log.d(TAG, "收到 DONE 事件，消息流结束")
+                                
+                                // 如果当前有活跃的助手消息但内容为空，说明接口直接返回了DONE而没有实际内容
+                                // 这种情况下需要移除这个空的助手消息
+                                currentAssistantMessageId?.let { assistantId ->
+                                    val currentState = _uiStateFlow.value as? ConversationUiState.Success
+                                    currentState?.let { state ->
+                                        val messages = state.messages.toMutableList()
+                                        val assistantIndex = messages.indexOfLast { it.id == assistantId }
+                                        
+                                        if (assistantIndex != -1) {
+                                            val assistantMessage = messages[assistantIndex]
+                                            if (assistantMessage.content.isBlank() && assistantMessage.thinkingContent.isNullOrBlank()) {
+                                                // 移除空的助手消息
+                                                messages.removeAt(assistantIndex)
+                                                Log.d(TAG, "移除空的助手消息: $assistantId")
+                                                
+                                                _uiStateFlow.value = state.copy(messages = messages)
+                                            }
+                                        }
+                                    }
+                                }
                                 
                                 // 标记响应接收完成并重置语音处理状态
                                 val successState = _uiStateFlow.value as? ConversationUiState.Success
@@ -468,10 +522,17 @@ class ConversationViewModel(
                                 successState?.let {
                                     _uiStateFlow.value = it.copy(
                                         isReceivingResponse = false,
-                                        isProcessingVoice = false  // 重置语音处理状态
+                                        isProcessingVoice = false,  // 重置语音处理状态
+                                        currentGeneratingMessageId = null // 清除当前生成消息ID
                                     )
-                                    Log.d(TAG, "DONE事件后设置 isReceivingResponse = false, isProcessingVoice = false")
+                                    Log.d(TAG, "DONE事件后设置 isReceivingResponse = false, isProcessingVoice = false, currentGeneratingMessageId = null")
                                 }
+                                
+                                // 重置助手消息状态
+                                currentAssistantMessageId = null
+                                currentAssistantContent.clear()
+                                currentThinkingContent.clear()
+                                Log.d(TAG, "DONE事件重置助手消息状态")
                             }
                         }
                     }
@@ -928,6 +989,33 @@ class ConversationViewModel(
     }
     
     /**
+     * 更新当前正在构建的助手消息内容（包含思考内容）
+     */
+    private fun updateCurrentAssistantMessageWithThinking() {
+        val currentState = _uiStateFlow.value as? ConversationUiState.Success ?: return
+        val messageId = currentAssistantMessageId ?: return
+        val currentContent = currentAssistantContent.toString()
+        val thinkingContent = if (currentThinkingContent.isNotEmpty()) currentThinkingContent.toString() else null
+        
+        // 创建新的消息列表
+        val updatedMessages = currentState.messages.map { message ->
+            if (message.id == messageId) {
+                message.copy(
+                    content = currentContent,
+                    thinkingContent = thinkingContent
+                )
+            } else {
+                message
+            }
+        }
+        
+        // 更新UI状态
+        _uiStateFlow.value = currentState.copy(messages = updatedMessages,)
+        
+        Log.d(TAG, "更新助手消息（含思考）成功，内容长度: ${currentContent.length}，思考长度: ${thinkingContent?.length ?: 0}")
+    }
+    
+    /**
      * 取消正在生成的AI消息响应
      * 在用户点击打断按钮时调用
      */
@@ -953,6 +1041,7 @@ class ConversationViewModel(
                 Log.d(TAG, "立即清除currentAssistantMessageId: $currentAssistantMessageId")
                 currentAssistantMessageId = null
                 currentAssistantContent.clear()
+                currentThinkingContent.clear()
                 
                 // 调用API取消消息生成
                 conversationRepository.cancelMessageGeneration(conversationId).onSuccess {

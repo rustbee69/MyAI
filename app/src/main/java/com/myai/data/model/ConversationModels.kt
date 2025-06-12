@@ -49,6 +49,9 @@ enum class MessageEventType {
     ASSISTANT_MESSAGE_START,  // 助手回复开始
     ASSISTANT_MESSAGE_DELTA,  // 助手回复增量更新
     ASSISTANT_MESSAGE_COMPLETE, // 助手回复完成
+    THINKING_START,        // 思考开始
+    THINKING_DELTA,        // 思考内容增量更新
+    THINKING_END,          // 思考结束
     DONE                   // 响应结束
 }
 
@@ -67,9 +70,11 @@ data class Message(
     val id: String,
     val role: MessageRole,
     val content: String,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    val thinkingContent: String? = null  // 思考内容
 ) {
     val isUserMessage = role == MessageRole.USER
+    val hasThinkingContent = !thinkingContent.isNullOrEmpty()
 }
 
 /**
@@ -79,7 +84,8 @@ data class MessageEvent(
     val type: MessageEventType,
     val id: String? = null,
     val role: MessageRole? = null,
-    val content: String? = null
+    val content: String? = null,
+    val thinkingContent: String? = null  // 思考内容
 )
 
 /**
@@ -97,7 +103,8 @@ data class ApiMessage(
     @SerializedName("conversationId") val conversationId: String,
     @SerializedName("role") val role: String,
     @SerializedName("content") val content: String,
-    @SerializedName("createdAt") val createdAt: String
+    @SerializedName("createdAt") val createdAt: String,
+    @SerializedName("thinkingContent") val thinkingContent: String? = null
 ) {
     fun toMessage(): Message {
         return Message(
@@ -111,7 +118,8 @@ data class ApiMessage(
                     .parse(createdAt)?.time ?: System.currentTimeMillis()
             } catch (e: Exception) {
                 System.currentTimeMillis()
-            }
+            },
+            thinkingContent = thinkingContent
         )
     }
 }
@@ -143,4 +151,26 @@ data class OpenAIChoice(
 
 data class OpenAIDelta(
     val content: String?
+)
+
+/**
+ * 思考模式响应数据模型
+ */
+data class ThinkingModeStreamResponse(
+    val id: String,
+    @SerializedName("object") val `object`: String,
+    val created: Long,
+    val model: String,
+    val choices: List<ThinkingModeChoice>?,
+    val thinking_mode: ThinkingModeNode?
+)
+
+data class ThinkingModeChoice(
+    val index: Int,
+    val delta: OpenAIDelta,
+    val finish_reason: String?
+)
+
+data class ThinkingModeNode(
+    val status: String  // "thinking_start", "thinking", "thinking_end", "answer"
 )

@@ -421,10 +421,8 @@ fun ConversationContent(
                     val isGeneratingMessage = (
                             // 非用户消息
                             !message.isUserMessage &&
-                                    // 正在接收响应
-                                    uiState.isReceivingResponse &&
-                                    // 是最后一条AI消息
-                                    message.id == uiState.messages.lastOrNull { !it.isUserMessage }?.id
+                                    // 是当前正在生成的消息
+                                    message.id == uiState.currentGeneratingMessageId
                             )
                     
                     // 判断这条消息是否是被打断的消息

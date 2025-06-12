@@ -195,6 +195,22 @@ class VoiceCallViewModel(
                                 Log.d(TAG, "用户消息确认: ${event.id}")
                             }
                             
+                            MessageEventType.THINKING_START -> {
+                                // 思考开始 - 在语音通话中可以显示思考状态
+                                Log.d(TAG, "AI开始思考: ${event.id}")
+                                // 在语音通话中，思考过程不需要特殊处理，继续等待最终回答
+                            }
+                            
+                            MessageEventType.THINKING_DELTA -> {
+                                // 思考内容增量 - 在语音通话中不需要显示思考内容
+                                Log.d(TAG, "AI思考中...")
+                            }
+                            
+                            MessageEventType.THINKING_END -> {
+                                // 思考结束 - 准备接收答案
+                                Log.d(TAG, "AI思考结束，准备回答")
+                            }
+                            
                             MessageEventType.ASSISTANT_MESSAGE_START -> {
                                 // 助手消息开始
                                 Log.d(TAG, "助手消息开始: ${event.id}")

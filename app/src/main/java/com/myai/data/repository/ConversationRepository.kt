@@ -139,6 +139,7 @@ class ConversationRepository(private val conversationApi: ConversationApi) {
                 emit(userMessageEvent)
                 
                 var assistantContent = ""
+                var thinkingContent = ""
                 var messageId: String? = null
                 var isFirstChunk = true
                 
@@ -152,12 +153,13 @@ class ConversationRepository(private val conversationApi: ConversationApi) {
                         Log.d(TAG, "收到流式响应结束标记: $line")
                         
                         // 发送助手回复完成事件
-                        if (messageId != null && assistantContent.isNotEmpty()) {
+                        if (messageId != null && (assistantContent.isNotEmpty() || thinkingContent.isNotEmpty())) {
                             emit(MessageEvent(
                                 type = MessageEventType.ASSISTANT_MESSAGE_COMPLETE,
                                 id = messageId,
                                 role = MessageRole.ASSISTANT,
-                                content = assistantContent
+                                content = assistantContent,
+                                thinkingContent = if (thinkingContent.isNotEmpty()) thinkingContent else null
                             ))
                         }
                         
@@ -170,45 +172,119 @@ class ConversationRepository(private val conversationApi: ConversationApi) {
                     
                     val jsonData = line.substringAfter("data:").trim()
                     try {
-                        val streamResponse = gson.fromJson(jsonData, OpenAIStreamResponse::class.java)
-                        
-                        // 从首个消息块获取ID
-                        if (isFirstChunk) {
-                            messageId = streamResponse.id
-                            // 发送助手回复开始事件
-                            emit(MessageEvent(
-                                type = MessageEventType.ASSISTANT_MESSAGE_START,
-                                id = messageId,
-                                role = MessageRole.ASSISTANT
-                            ))
-                            isFirstChunk = false
+                        // 首先尝试解析思考模式响应
+                        val thinkingResponse = try {
+                            gson.fromJson(jsonData, ThinkingModeStreamResponse::class.java)
+                        } catch (e: Exception) {
+                            null
                         }
                         
-                        // 获取内容增量
-                        val contentDelta = streamResponse.choices.firstOrNull()?.delta?.content
-                        if (!contentDelta.isNullOrEmpty()) {
-                            assistantContent += contentDelta
-                            // 发送增量更新事件
-                            val deltaEvent = MessageEvent(
-                                type = MessageEventType.ASSISTANT_MESSAGE_DELTA,
-                                id = messageId,
-                                role = MessageRole.ASSISTANT,
-                                content = contentDelta
-                            )
-                            Log.d(TAG, "发送增量更新事件: id=$messageId, 内容长度=${contentDelta.length}")
-                            emit(deltaEvent)
-                        }
-                        
-                        // 检查是否完成
-                        val finishReason = streamResponse.choices.firstOrNull()?.finish_reason
-                        if (finishReason != null) {
-                            // 发送助手回复完成事件
-                            emit(MessageEvent(
-                                type = MessageEventType.ASSISTANT_MESSAGE_COMPLETE,
-                                id = messageId,
-                                role = MessageRole.ASSISTANT,
-                                content = assistantContent
-                            ))
+                        if (thinkingResponse?.thinking_mode != null) {
+                            // 处理思考模式响应
+                            val thinkingMode = thinkingResponse.thinking_mode
+                            
+                            // 从首个消息块获取ID
+                            if (isFirstChunk) {
+                                messageId = thinkingResponse.id
+                                isFirstChunk = false
+                            }
+                            
+                            when (thinkingMode.status) {
+                                "thinking_start" -> {
+                                    Log.d(TAG, "思考开始")
+                                    emit(MessageEvent(
+                                        type = MessageEventType.THINKING_START,
+                                        id = messageId,
+                                        role = MessageRole.ASSISTANT
+                                    ))
+                                }
+                                "thinking" -> {
+                                    val contentDelta = thinkingResponse.choices?.firstOrNull()?.delta?.content
+                                    if (!contentDelta.isNullOrEmpty()) {
+                                        thinkingContent += contentDelta
+                                        Log.d(TAG, "思考内容增量: ${contentDelta.length} 字符")
+                                        emit(MessageEvent(
+                                            type = MessageEventType.THINKING_DELTA,
+                                            id = messageId,
+                                            role = MessageRole.ASSISTANT,
+                                            thinkingContent = contentDelta
+                                        ))
+                                    }
+                                }
+                                "thinking_end" -> {
+                                    Log.d(TAG, "思考结束")
+                                    emit(MessageEvent(
+                                        type = MessageEventType.THINKING_END,
+                                        id = messageId,
+                                        role = MessageRole.ASSISTANT
+                                    ))
+                                }
+                                "answer" -> {
+                                    // 开始正常回答，发送助手回复开始事件
+                                    if (assistantContent.isEmpty()) {
+                                        emit(MessageEvent(
+                                            type = MessageEventType.ASSISTANT_MESSAGE_START,
+                                            id = messageId,
+                                            role = MessageRole.ASSISTANT
+                                        ))
+                                    }
+                                    
+                                    // 如果answer状态下有content delta，也要处理
+                                    val contentDelta = thinkingResponse.choices?.firstOrNull()?.delta?.content
+                                    if (!contentDelta.isNullOrEmpty()) {
+                                        assistantContent += contentDelta
+                                        emit(MessageEvent(
+                                            type = MessageEventType.ASSISTANT_MESSAGE_DELTA,
+                                            id = messageId,
+                                            role = MessageRole.ASSISTANT,
+                                            content = contentDelta
+                                        ))
+                                    }
+                                }
+                            }
+                        } else {
+                            // 处理常规OpenAI响应
+                            val streamResponse = gson.fromJson(jsonData, OpenAIStreamResponse::class.java)
+                            
+                            // 从首个消息块获取ID
+                            if (isFirstChunk) {
+                                messageId = streamResponse.id
+                                // 发送助手回复开始事件
+                                emit(MessageEvent(
+                                    type = MessageEventType.ASSISTANT_MESSAGE_START,
+                                    id = messageId,
+                                    role = MessageRole.ASSISTANT
+                                ))
+                                isFirstChunk = false
+                            }
+                            
+                            // 获取内容增量
+                            val contentDelta = streamResponse.choices.firstOrNull()?.delta?.content
+                            if (!contentDelta.isNullOrEmpty()) {
+                                assistantContent += contentDelta
+                                // 发送增量更新事件
+                                val deltaEvent = MessageEvent(
+                                    type = MessageEventType.ASSISTANT_MESSAGE_DELTA,
+                                    id = messageId,
+                                    role = MessageRole.ASSISTANT,
+                                    content = contentDelta
+                                )
+                                Log.d(TAG, "发送增量更新事件: id=$messageId, 内容长度=${contentDelta.length}")
+                                emit(deltaEvent)
+                            }
+                            
+                            // 检查是否完成
+                            val finishReason = streamResponse.choices.firstOrNull()?.finish_reason
+                            if (finishReason != null) {
+                                // 发送助手回复完成事件
+                                emit(MessageEvent(
+                                    type = MessageEventType.ASSISTANT_MESSAGE_COMPLETE,
+                                    id = messageId,
+                                    role = MessageRole.ASSISTANT,
+                                    content = assistantContent,
+                                    thinkingContent = if (thinkingContent.isNotEmpty()) thinkingContent else null
+                                ))
+                            }
                         }
                     } catch (e: Exception) {
                         Log.e(TAG, "解析SSE流式数据异常", e)

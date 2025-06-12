@@ -32,6 +32,7 @@ sealed interface ConversationUiState {
         val uiEvent: ConversationUiEvent = ConversationUiEvent.NONE, // 新增事件类型字段
         val conversationId: String? = null,
         val interruptedMessageId: String? = null, // 标记被打断的消息 ID
+        val currentGeneratingMessageId: String? = null, // 当前正在生成的消息ID
     ) : ConversationUiState
     
     data class Error(val message: String, val canRetry: Boolean = true) : ConversationUiState

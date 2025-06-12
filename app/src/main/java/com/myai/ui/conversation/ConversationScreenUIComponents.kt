@@ -1,20 +1,14 @@
 package com.myai.ui.conversation
 
-import android.R.attr.maxLines
 import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -23,17 +17,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.ripple.rememberRipple
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,9 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,7 +43,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -75,9 +61,7 @@ import com.myai.R
 import com.myai.data.model.Message
 import com.myai.data.model.MessageRole
 import com.myai.data.user.IUserManager
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import org.koin.java.KoinJavaComponent
 import kotlin.math.max
 import kotlin.math.min
@@ -284,6 +268,66 @@ private fun ActionButtonPreview() {
     }
 }
 
+/**
+ * 思考内容显示组件
+ * 用于显示AI的思考过程，带有特殊的样式和动画
+ */
+@Composable
+fun ThinkingContentDisplay(
+    thinkingContent: String,
+    isGenerating: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    // 使用Column包装整个思考内容，确保适当的间距
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+    ) {
+        // 思考内容区域
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                //.padding(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.height(IntrinsicSize.Min)
+            ) {
+                // 左侧装饰线 - 高度自适应内容
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(
+                            color = Color(0xFFD9D9D9),
+                            //shape = RoundedCornerShape(1.5.dp)
+                        )
+                )
+                
+                Spacer(modifier = Modifier.width(12.dp))
+                
+                // 思考内容
+                if (thinkingContent.isNotEmpty()) {
+                    Text(
+                        text = thinkingContent,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        color = Color(0x990000000),
+                        modifier = Modifier.weight(1f)
+                    )
+                } else if (isGenerating) {
+                    // 显示思考中的动画点
+                    Text(
+                        text = "...",
+                        fontSize = 12.sp,
+                        color = Color(0x990000000)
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun MessageItem(
     message: Message,
@@ -464,23 +508,34 @@ fun MessageItem(
                 )
                 .padding(12.dp)
         ) {
-            // 根据情况显示不同内容
-            if (shouldShowLoadingDots) {
-                // 显示点点点效果
-                Text(
-                    text = dotsContent,
-                    color = if (isUserMessage) Color.White.copy(alpha = 0.8f) else Color.Gray,
-                    fontSize = 16.sp,
-                    lineHeight = 16.sp
-                )
-            } else {
-                // 显示实际消息内容
-                Text(
-                    text = if (isUserMessage) message.content else displayedText,
-                    color = if (isUserMessage) Color.White else Color.Black,
-                    fontSize = 13.sp,
-                    lineHeight = 16.sp
-                )
+            Column {
+                // 如果是AI消息且有思考内容，先显示思考内容
+                if (!isUserMessage && message.hasThinkingContent) {
+                    ThinkingContentDisplay(
+                        thinkingContent = message.thinkingContent ?: "",
+                        isGenerating = isGenerating && message.content.isBlank(),
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
+                
+                // 根据情况显示不同内容
+                if (shouldShowLoadingDots) {
+                    // 显示点点点效果
+                    Text(
+                        text = dotsContent,
+                        color = if (isUserMessage) Color.White.copy(alpha = 0.8f) else Color.Gray,
+                        fontSize = 16.sp,
+                        lineHeight = 16.sp
+                    )
+                } else {
+                    // 显示实际消息内容
+                    Text(
+                        text = if (isUserMessage) message.content else displayedText,
+                        color = if (isUserMessage) Color.White else Color.Black,
+                        fontSize = 13.sp,
+                        lineHeight = 16.sp
+                    )
+                }
             }
         }
     }
@@ -795,6 +850,47 @@ fun MessageItemPreviews() {
                 content = "This is a longer message that should wrap to multiple lines to test how the UI handles longer content. It's important to ensure that the layout remains clean and readable even with extensive text.",
                 timestamp = System.currentTimeMillis(),
             )
+        )
+        
+        // AI message with thinking content
+        MessageItem(
+            message = Message(
+                id = "4",
+                role = MessageRole.ASSISTANT,
+                content = "Based on my analysis, I believe the best approach would be to implement a gradual transition strategy.",
+                timestamp = System.currentTimeMillis(),
+                thinkingContent = "Let me think about this carefully. The user is asking about implementation strategies. I need to consider the complexity, timeline, and resources available. A gradual approach would minimize risk while ensuring proper testing at each stage."
+            )
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFFFFFFF)
+@Composable
+fun ThinkingContentDisplayPreviews() {
+    Column(
+        modifier = Modifier
+            .padding(16.dp)
+            .fillMaxWidth()
+            .background(Color.White),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Thinking with content
+        ThinkingContentDisplay(
+            thinkingContent = "Let me think about this carefully. The user is asking about implementation strategies. I need to consider the complexity, timeline, and resources available.",
+            isGenerating = false
+        )
+        
+        // Thinking in progress (generating)
+        ThinkingContentDisplay(
+            thinkingContent = "",
+            isGenerating = true
+        )
+        
+        // Long thinking content
+        ThinkingContentDisplay(
+            thinkingContent = "This is a complex problem that requires careful analysis. Let me break it down into several components: first, we need to consider the technical feasibility, second, the resource requirements, and third, the timeline constraints. Each of these factors will influence the final decision.",
+            isGenerating = false
         )
     }
 }
