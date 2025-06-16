@@ -140,7 +140,8 @@ data class OpenAIStreamResponse(
     @SerializedName("object") val `object`: String,
     val created: Long,
     val model: String,
-    val choices: List<OpenAIChoice>
+    val choices: List<OpenAIChoice>,
+    val original_type: String? = null  // 新增字段，用于区分思考模式的不同状态
 )
 
 data class OpenAIChoice(
