@@ -190,6 +190,10 @@ class ConversationCoordinator(
     fun onInterrupt() {
         viewModel.onInterrupt()
     }
+    
+    fun onLoadMoreMessages() {
+        viewModel.loadMoreMessages()
+    }
 }
 
 /**

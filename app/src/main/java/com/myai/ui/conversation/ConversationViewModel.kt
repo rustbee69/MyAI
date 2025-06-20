@@ -96,14 +96,19 @@ class ConversationViewModel(
                     // 更新会话列表
                     _conversations.value = listOf(conversation) + _conversations.value
                     
-                    // 更新UI状态
+                    // 新创建的会话直接设置为空消息列表，不需要加载历史消息
                     _uiStateFlow.value = ConversationUiState.Success(
                         messages = emptyList(),
                         conversationId = conversation.id,
+                        isLoading = false
                     )
                     
-                    // 加载消息
-                    loadMessages(conversation.id)
+                    // 重置分页状态
+                    currentOffset = 0
+                    lastMessageId = null
+                    hasMoreMessages = false
+                    
+                    Log.d(TAG, "新会话创建完成，设置空消息列表")
                 }.onFailure { exception ->
                     Log.e(TAG, "创建会话失败", exception)
                     _uiStateFlow.value = ConversationUiState.Error("Failed to create conversation: ${exception.message}")
@@ -136,7 +141,7 @@ class ConversationViewModel(
     }
     
     /**
-     * 加载当前会话的消息
+     * 加载当前会话的消息（只加载一页）
      */
     private fun loadMessages(conversationId: String) {
         viewModelScope.launch {
@@ -146,17 +151,21 @@ class ConversationViewModel(
                 
                 // 如果当前是成功状态，则更新为加载中
                 if (currentState is ConversationUiState.Success) {
-                    _uiStateFlow.value = currentState.copy(isLoading = true,)
+                    _uiStateFlow.value = currentState.copy(isLoading = true)
                 }
                 
+                // 只加载第一页消息
                 val result = conversationRepository.getMessages(conversationId, pageSize, null)
                 
                 result.onSuccess { pair ->
                     val messages = pair.first
                     val hasMore = pair.second
                     
+                    Log.d(TAG, "加载历史消息: ${messages.size}条, 还有更多: $hasMore")
+                    
+                    // 设置分页状态
                     currentOffset = messages.size
-                    lastMessageId = messages.lastOrNull()?.id
+                    lastMessageId = messages.minByOrNull { it.timestamp }?.id  // 最早的消息ID用于分页，空列表时为null
                     hasMoreMessages = hasMore
                     
                     // 更新UI状态
@@ -166,11 +175,13 @@ class ConversationViewModel(
                         isLoading = false
                     )
                     
-                    Log.d(TAG, "加载消息成功: ${messages.size} 条, 是否有更多: $hasMore")
+                    Log.d(TAG, "完成加载消息: 总共${messages.size}条消息，hasMore=$hasMore")
+                    
                 }.onFailure { exception ->
                     Log.e(TAG, "加载消息失败", exception)
                     _uiStateFlow.value = ConversationUiState.Error("Failed to load messages: ${exception.message}")
                 }
+                
             } catch (e: Exception) {
                 Log.e(TAG, "加载消息异常", e)
                 _uiStateFlow.value = ConversationUiState.Error("Exception loading messages: ${e.message}")

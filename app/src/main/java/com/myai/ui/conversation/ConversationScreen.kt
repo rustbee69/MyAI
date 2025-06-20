@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -446,6 +447,22 @@ fun ConversationContent(
                         isInterrupted = isInterrupted // 直接传递综合打断状态
                     )
                     Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
+            
+            // 检测滚动到顶部时自动加载更多历史消息
+            LaunchedEffect(listState, uiState.messages.size) {
+                snapshotFlow { 
+                    listState.firstVisibleItemIndex to listState.layoutInfo.totalItemsCount 
+                }.collect { (firstVisibleItemIndex, totalItemsCount) ->
+                    // 当滚动到前3条消息时，且还有更多消息可加载时，触发加载更多历史消息
+                    if (firstVisibleItemIndex <= 2 && 
+                        uiState.messages.isNotEmpty() && 
+                        totalItemsCount > 0 &&
+                        !uiState.isLoading) {
+                        Log.d("ConversationScreen", "检测到滚动到顶部，触发加载更多历史消息。firstVisibleItemIndex=$firstVisibleItemIndex, totalItems=$totalItemsCount")
+                        actions.onLoadMoreMessages()
+                    }
                 }
             }
         }
