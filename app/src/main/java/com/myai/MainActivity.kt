@@ -95,9 +95,13 @@ class MainActivity : ComponentActivity() {
                         userManager.clearLocalUserData()
                         // UserPreferences的清除已经包含在userManager.clearLocalUserData()中
                         NetworkClient.setToken(null)
+                        // 重置session过期状态
+                        SessionManager.resetSessionExpiredState()
                         initialScreen = LoginScreenDestination()
                     } else {
                         NetworkClient.setToken(token)
+                        // 重置session过期状态，因为有有效token
+                        SessionManager.resetSessionExpiredState()
                         initialScreen = HomeScreenDestination()
                     }
                     startupComplete = true
@@ -109,6 +113,8 @@ class MainActivity : ComponentActivity() {
                         SessionManager.sessionExpiredFlow.collect {
                             // 退出登录
                             userManager.logout()
+                            // 重置session过期状态，防止重复触发
+                            SessionManager.resetSessionExpiredState()
                             // Navigate to login screen
                             initialScreen = LoginScreenDestination()
                             Toast.makeText(

@@ -18,6 +18,7 @@ import com.google.android.gms.common.api.ApiException
 import com.myai.ui.auth.AuthUiState
 import com.myai.ui.auth.AuthViewModel
 import com.myai.ui.auth.GoogleAuthHelper
+import com.myai.data.session.SessionManager
 import com.myai.ui.auth.LoginScreen
 import org.koin.androidx.compose.koinViewModel
 
@@ -73,6 +74,8 @@ class LoginScreenDestination : Screen {
         when (val state = uiState) {
             is AuthUiState.Authenticated -> {
                 Log.d(TAG, "UI State: Authenticated - Navigating to Home")
+                // 重置session过期状态
+                SessionManager.resetSessionExpiredState()
                 navigator.replaceAll(HomeScreenDestination())
             }
             is AuthUiState.Error -> {

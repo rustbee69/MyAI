@@ -14,6 +14,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import com.myai.ui.auth.VerificationCodeViewModel
 import com.myai.ui.auth.VerificationCodeScreen
 import com.myai.ui.auth.VerificationUiState
+import com.myai.data.session.SessionManager
 import org.koin.androidx.compose.koinViewModel
 
 class VerificationCodeScreenDestination(val email: String) : Screen {
@@ -45,6 +46,8 @@ class VerificationCodeScreenDestination(val email: String) : Screen {
                 is VerificationUiState.Authenticated -> {
                     isLoading = false
                     errorMessage = null
+                    // 重置session过期状态
+                    SessionManager.resetSessionExpiredState()
                     // Navigate to home screen
                     navigator.replaceAll(HomeScreenDestination())
                 }
