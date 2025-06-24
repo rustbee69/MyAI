@@ -1,15 +1,6 @@
 package com.myai.data.model
 
 /**
- * 角色提示词
- */
-data class Prompt(
-    val id: String,
-    val name: String,
-    val content: String
-)
-
-/**
  * AI角色
  */
 data class Role(
@@ -17,12 +8,11 @@ data class Role(
     val name: String,
     val description: String,
     val voice: String,
-    val promptId: String,
+    val prompt: String,  // 直接包含提示词内容，不再是ID
     val isActive: Boolean,
     val isEnabled: Boolean,
     val createdAt: String,
-    val updatedAt: String,
-    val prompt: Prompt
+    val updatedAt: String
 )
 
 /**

@@ -736,64 +736,44 @@ class PreviewUserManager : IUserManager {
                 name = "mock role",
                 description = "Calm and firm",
                 voice = "alloy",
-                promptId = "prompt1",
+                prompt = "You are mock role...",
                 isActive = true,
                 isEnabled = true,
                 createdAt = "2023-01-01T00:00:00.000Z",
-                updatedAt = "2023-01-01T00:00:00.000Z",
-                prompt = com.myai.data.model.Prompt(
-                    id = "prompt1",
-                    name = "mock role prompt",
-                    content = "You are mock role..."
-                )
+                updatedAt = "2023-01-01T00:00:00.000Z"
             ),
             Role(
                 id = "role2",
                 name = "Nova",
                 description = "Energetic and cheerful",
                 voice = "nova",
-                promptId = "prompt2",
+                prompt = "You are Nova...",
                 isActive = true,
                 isEnabled = false,
                 createdAt = "2023-01-01T00:00:00.000Z",
-                updatedAt = "2023-01-01T00:00:00.000Z",
-                prompt = com.myai.data.model.Prompt(
-                    id = "prompt2",
-                    name = "Nova prompt",
-                    content = "You are Nova..."
-                )
+                updatedAt = "2023-01-01T00:00:00.000Z"
             ),
             Role(
                 id = "role3",
                 name = "Max",
                 description = "Analytical and precise",
                 voice = "onyx",
-                promptId = "prompt3",
+                prompt = "You are Max...",
                 isActive = true,
                 isEnabled = false,
                 createdAt = "2023-01-01T00:00:00.000Z",
-                updatedAt = "2023-01-01T00:00:00.000Z",
-                prompt = com.myai.data.model.Prompt(
-                    id = "prompt3",
-                    name = "Max prompt",
-                    content = "You are Max..."
-                )
+                updatedAt = "2023-01-01T00:00:00.000Z"
             ),
             Role(
                 id = "role4",
                 name = "Echo",
                 description = "Kind and helpful",
                 voice = "shimmer",
-                promptId = "prompt4",
+                prompt = "You are Echo...",
                 isActive = true,
                 isEnabled = false,
                 createdAt = "2023-01-01T00:00:00.000Z",
-                updatedAt = "2023-01-01T00:00:00.000Z",
-                prompt = com.myai.data.model.Prompt(
-                    id = "prompt4",
-                    name = "Echo prompt",
-                    content = "You are Echo..."
-                )
+                updatedAt = "2023-01-01T00:00:00.000Z"
             )
         )
     )
