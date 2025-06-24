@@ -243,7 +243,7 @@ class ConversationRepository(private val conversationApi: ConversationApi) {
                         // 打印解析后的关键信息
                         Log.d(
                             TAG,
-                            "解析响应: id=${streamResponse.id}, original_type=${streamResponse.original_type}, model=${streamResponse.model}"
+                            "解析响应: id=${streamResponse.id}, thinking_mode=${streamResponse.thinking_mode?.status}, model=${streamResponse.model}"
                         )
                         
                         // 从首个消息块获取ID
@@ -253,23 +253,25 @@ class ConversationRepository(private val conversationApi: ConversationApi) {
                             isFirstChunk = false
                         }
                         
-                        // 根据 original_type 字段判断响应类型
-                        when (streamResponse.original_type) {
-                            "thinking_start" -> {
-                                Log.d(TAG, "思考开始")
-                                emit(
-                                    MessageEvent(
-                                        type = MessageEventType.THINKING_START,
-                                        id = messageId,
-                                        role = MessageRole.ASSISTANT
-                                    )
-                                )
-                            }
-                            
+                        // 根据 thinking_mode 字段判断响应类型
+                        val thinkingMode = streamResponse.thinking_mode
+                        when (thinkingMode?.status) {
                             "thinking" -> {
-                                val contentDelta =
-                                    streamResponse.choices.firstOrNull()?.delta?.content
+                                // 思考阶段
+                                val contentDelta = streamResponse.choices.firstOrNull()?.delta?.content
                                 if (!contentDelta.isNullOrEmpty()) {
+                                    if (thinkingContent.isEmpty()) {
+                                        // 第一次接收思考内容，发送思考开始事件
+                                        Log.d(TAG, "思考开始")
+                                        emit(
+                                            MessageEvent(
+                                                type = MessageEventType.THINKING_START,
+                                                id = messageId,
+                                                role = MessageRole.ASSISTANT
+                                            )
+                                        )
+                                    }
+                                    
                                     thinkingContent += contentDelta
                                     logLongMessage(
                                         TAG,
@@ -290,32 +292,35 @@ class ConversationRepository(private val conversationApi: ConversationApi) {
                                 }
                             }
                             
-                            "thinking_end" -> {
-                                Log.d(TAG, "思考结束")
-                                emit(
-                                    MessageEvent(
-                                        type = MessageEventType.THINKING_END,
-                                        id = messageId,
-                                        role = MessageRole.ASSISTANT
-                                    )
-                                )
-                            }
-                            
-                            "answer_start" -> {
-                                Log.d(TAG, "开始正常回答")
-                                emit(
-                                    MessageEvent(
-                                        type = MessageEventType.ASSISTANT_MESSAGE_START,
-                                        id = messageId,
-                                        role = MessageRole.ASSISTANT
-                                    )
-                                )
-                            }
-                            
                             "answer" -> {
-                                val contentDelta =
-                                    streamResponse.choices.firstOrNull()?.delta?.content
+                                // 回答阶段
+                                val contentDelta = streamResponse.choices.firstOrNull()?.delta?.content
                                 if (!contentDelta.isNullOrEmpty()) {
+                                    if (assistantContent.isEmpty()) {
+                                        // 第一次接收回答内容
+                                        if (thinkingContent.isNotEmpty()) {
+                                            // 如果之前有思考内容，先发送思考结束事件
+                                            Log.d(TAG, "思考结束")
+                                            emit(
+                                                MessageEvent(
+                                                    type = MessageEventType.THINKING_END,
+                                                    id = messageId,
+                                                    role = MessageRole.ASSISTANT
+                                                )
+                                            )
+                                        }
+                                        
+                                        // 发送回答开始事件
+                                        Log.d(TAG, "开始正常回答")
+                                        emit(
+                                            MessageEvent(
+                                                type = MessageEventType.ASSISTANT_MESSAGE_START,
+                                                id = messageId,
+                                                role = MessageRole.ASSISTANT
+                                            )
+                                        )
+                                    }
+                                    
                                     assistantContent += contentDelta
                                     logLongMessage(
                                         TAG,
@@ -334,18 +339,6 @@ class ConversationRepository(private val conversationApi: ConversationApi) {
                                         )
                                     )
                                 }
-                            }
-                            
-                            "answer_end" -> {
-                                Log.d(TAG, "回答结束")
-                                emit(
-                                    MessageEvent(
-                                        type = MessageEventType.ASSISTANT_MESSAGE_COMPLETE,
-                                        id = messageId,
-                                        role = MessageRole.ASSISTANT,
-                                        content = assistantContent,
-                                        thinkingContent = thinkingContent.ifEmpty { null }
-                                    ))
                             }
                             
                             null -> {

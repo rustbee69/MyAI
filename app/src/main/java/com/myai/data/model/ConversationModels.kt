@@ -38,7 +38,8 @@ data class SendMessageRequest(
     @SerializedName("contentTypes") val contentTypes: List<String>? = null, // 新格式使用contentTypes而非documentIds
     @SerializedName("isWorkingMode") val isWorkingMode: Boolean = false,
     @SerializedName("isThinkDeepMode") val isThinkDeepMode: Boolean = false,
-    @SerializedName("isSearchMode") val isSearchMode: Boolean = false
+    @SerializedName("isSearchMode") val isSearchMode: Boolean = false,
+    @SerializedName("streamOutput") val streamOutput: Boolean = true  // 流式输出开关
 )
 
 /**
@@ -141,7 +142,7 @@ data class OpenAIStreamResponse(
     val created: Long,
     val model: String,
     val choices: List<OpenAIChoice>,
-    val original_type: String? = null  // 新增字段，用于区分思考模式的不同状态
+    val thinking_mode: ThinkingMode? = null  // 深度思考模式字段
 )
 
 data class OpenAIChoice(
@@ -155,23 +156,8 @@ data class OpenAIDelta(
 )
 
 /**
- * 思考模式响应数据模型
+ * 深度思考模式节点
  */
-data class ThinkingModeStreamResponse(
-    val id: String,
-    @SerializedName("object") val `object`: String,
-    val created: Long,
-    val model: String,
-    val choices: List<ThinkingModeChoice>?,
-    val thinking_mode: ThinkingModeNode?
-)
-
-data class ThinkingModeChoice(
-    val index: Int,
-    val delta: OpenAIDelta,
-    val finish_reason: String?
-)
-
-data class ThinkingModeNode(
-    val status: String  // "thinking_start", "thinking", "thinking_end", "answer"
+data class ThinkingMode(
+    val status: String  // "thinking" 或 "answer"
 )
