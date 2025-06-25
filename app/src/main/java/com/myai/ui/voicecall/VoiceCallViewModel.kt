@@ -187,7 +187,7 @@ class VoiceCallViewModel(
         viewModelScope.launch {
             try {
                 // 发送消息并收集流式响应
-                conversationRepository.sendMessage(convId, content)
+                conversationRepository.sendMessageWithEventSource(convId, content)
                     .collect { event ->
                         when (event.type) {
                             MessageEventType.USER_MESSAGE -> {
@@ -264,13 +264,13 @@ class VoiceCallViewModel(
                                 // 响应结束事件
                                 Log.d(TAG, "收到DONE事件，消息流结束")
                             }
-                            //MessageEventType.ERROR -> {
-                            //    // 错误事件
-                            //    val errorMessage = event.content ?: "发生错误，请重试"
-                            //    Log.e(TAG, "消息事件错误: $errorMessage")
-                            //    _callState.value = VoiceCallState.Error(errorMessage)
-                            //    onUserSpeaking()
-                            //}
+                            MessageEventType.ERROR -> {
+                                // 错误事件
+                                val errorMessage = event.content ?: "发生错误，请重试"
+                                Log.e(TAG, "消息事件错误: $errorMessage")
+                                _callState.value = VoiceCallState.Error(errorMessage)
+                                onUserSpeaking()
+                            }
                         }
                     }
             } catch (e: Exception) {

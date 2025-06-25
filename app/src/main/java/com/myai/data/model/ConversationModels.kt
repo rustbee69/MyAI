@@ -53,7 +53,8 @@ enum class MessageEventType {
     THINKING_START,        // 思考开始
     THINKING_DELTA,        // 思考内容增量更新
     THINKING_END,          // 思考结束
-    DONE                   // 响应结束
+    DONE,                  // 响应结束
+    ERROR                  // 错误事件
 }
 
 /**

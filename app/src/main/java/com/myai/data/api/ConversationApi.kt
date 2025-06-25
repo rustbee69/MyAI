@@ -14,6 +14,7 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 
 interface ConversationApi {
     /**
@@ -27,6 +28,7 @@ interface ConversationApi {
     /**
      * 发送消息（流式响应）
      */
+    @Streaming
     @POST("conversations/{id}/messages")
     suspend fun sendMessage(
         @Path("id") conversationId: String,

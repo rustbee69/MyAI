@@ -3,15 +3,26 @@ package com.myai.data.api
 import com.google.gson.GsonBuilder
 import okhttp3.OkHttpClient
 import okhttp3.Interceptor
+import okhttp3.Protocol
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 import android.util.Log
 import com.myai.data.session.SessionManager
+import com.myai.debug.SSEPerformanceAnalyzer
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import okio.Buffer
 
 object NetworkClient {
-    private const val BASE_URL = "https://myai-backend3.vercel.app/api/"
+    const val BASE_URL = "https://myai-backend3.vercel.app/api/"
+    
+    // 网络日志配置
+    private const val ENABLE_NETWORK_FILE_LOGGING = true
+    private const val NETWORK_LOG_FILE_PATH = "/sdcard/Download/network_debug.log"
     
     // Cached token (should be set from app after loading from DataStore)
     @Volatile
@@ -20,13 +31,53 @@ object NetworkClient {
     fun setToken(token: String?) {
         jwtToken = token
     }
+    
+    /**
+     * 写入网络日志到文件
+     */
+    fun writeToNetworkLog(message: String) {
+        if (!ENABLE_NETWORK_FILE_LOGGING) return
+        
+        try {
+            val file = File(NETWORK_LOG_FILE_PATH)
+            file.parentFile?.mkdirs()
+            
+            val timestamp = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault()).format(Date())
+            val logEntry = "[$timestamp] $message\n"
+            
+            file.appendText(logEntry)
+        } catch (e: Exception) {
+            Log.e("NetworkClient", "写入网络日志文件失败", e)
+        }
+    }
+    
+    /**
+     * 清理网络日志文件
+     */
+    private fun clearNetworkLog() {
+        if (!ENABLE_NETWORK_FILE_LOGGING) return
+        
+        try {
+            val file = File(NETWORK_LOG_FILE_PATH)
+            if (file.exists()) {
+                file.delete()
+            }
+        } catch (e: Exception) {
+            Log.e("NetworkClient", "清理网络日志文件失败", e)
+        }
+    }
 
-    private val loggingInterceptor = HttpLoggingInterceptor().apply {
+    private val loggingInterceptor = HttpLoggingInterceptor { message ->
+        // 原始HttpLoggingInterceptor输出到logcat
+        Log.d("OkHttp", message)
+        // 同时写入文件
+        writeToNetworkLog("OkHttp: $message")
+    }.apply {
         level = HttpLoggingInterceptor.Level.BODY
     }
 
     // JWT Interceptor
-    private val jwtInterceptor = Interceptor { chain ->
+    val jwtInterceptor = Interceptor { chain ->
         val requestBuilder = chain.request().newBuilder()
         jwtToken?.let { token ->
             requestBuilder.addHeader("Authorization", "Bearer $token")
@@ -59,10 +110,10 @@ object NetworkClient {
     private val httpClient = OkHttpClient.Builder()
         .addInterceptor(headerInterceptor)
         .addInterceptor(jwtInterceptor)
-        .addInterceptor(loggingInterceptor)
-        .connectTimeout(60, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
+        .addInterceptor(loggingInterceptor)     // 通用日志拦截器，放在最后
+        .connectTimeout(30, TimeUnit.SECONDS)   // 连接超时缩短
+        .readTimeout(30, TimeUnit.SECONDS)       // 禁用读取超时，允许无限期等待流式数据
+        .writeTimeout(30, TimeUnit.SECONDS)     // 写入超时缩短
         .retryOnConnectionFailure(true)
         .build()
 
@@ -98,5 +149,16 @@ object NetworkClient {
      */
     fun getHttpClient(): OkHttpClient {
         return httpClient
+    }
+    
+    /**
+     * 初始化网络调试，清理历史日志
+     */
+    fun initNetworkDebugging() {
+        clearNetworkLog()
+        writeToNetworkLog("=== 网络调试开始 ===")
+        writeToNetworkLog("时间: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())}")
+        writeToNetworkLog("文件日志: ${if (ENABLE_NETWORK_FILE_LOGGING) "启用($NETWORK_LOG_FILE_PATH)" else "禁用"}")
+        writeToNetworkLog("================")
     }
 }

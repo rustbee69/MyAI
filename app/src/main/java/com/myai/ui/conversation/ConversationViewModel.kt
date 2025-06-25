@@ -367,10 +367,10 @@ class ConversationViewModel(
                 
                 // 发送消息到服务器，并传递三个模式状态
                 try {
-                    // 直接收集流式响应
+                    // 使用EventSource流式响应处理（真正实时SSE）
                     Log.d(TAG, "开始收集消息事件流...")
                     Log.d(TAG, "发送模式状态: workingMode=${currentState.workingModeSelected}, 思考模式=${currentState.thinkDeeplySelected}, 搜索模式=${currentState.searchOnlineSelected}")
-                    conversationRepository.sendMessage(
+                    conversationRepository.sendMessageWithEventSource(
                         conversationId = conversationId,
                         content = content,
                         contentTypes = contentTypes,
@@ -544,6 +544,26 @@ class ConversationViewModel(
                                 currentAssistantContent.clear()
                                 currentThinkingContent.clear()
                                 Log.d(TAG, "DONE事件重置助手消息状态")
+                            }
+                            MessageEventType.ERROR -> {
+                                // 错误事件处理
+                                Log.e(TAG, "收到错误事件: ${event.content}")
+                                
+                                val errorState = _uiStateFlow.value as? ConversationUiState.Success
+                                errorState?.let {
+                                    _uiStateFlow.value = it.copy(
+                                        error = event.content ?: "未知错误",
+                                        isReceivingResponse = false,
+                                        isProcessingVoice = false,
+                                        currentGeneratingMessageId = null
+                                    )
+                                }
+                                
+                                // 重置助手消息状态
+                                currentAssistantMessageId = null
+                                currentAssistantContent.clear()
+                                currentThinkingContent.clear()
+                                Log.d(TAG, "错误事件重置助手消息状态")
                             }
                         }
                     }
