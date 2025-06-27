@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -89,6 +90,27 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 var startupComplete by remember { mutableStateOf(false) }
                 
+                // 全局Session过期监听 - 始终运行，不依赖于startupComplete
+                LaunchedEffect(Unit) {
+                    SessionManager.sessionExpiredFlow.collect {
+                        Log.w("MainActivity", "Session expired detected, logging out user")
+                        // 退出登录
+                        userManager.logout()
+                        // 清除网络客户端token
+                        NetworkClient.setToken(null)
+                        // 重置session过期状态，防止重复触发
+                        SessionManager.resetSessionExpiredState()
+                        // Navigate to login screen
+                        initialScreen = LoginScreenDestination()
+                        Toast.makeText(
+                            context,
+                            "Session expired. Please log in again.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+                
+                // 启动时检查token状态
                 LaunchedEffect(Unit) {
                     val token = userManager.getTokenFlow().first()
                     if (token.isNullOrBlank()) {
@@ -108,22 +130,6 @@ class MainActivity : ComponentActivity() {
                 }
                 
                 if (startupComplete) {
-                    // Handle session expiration globally
-                    LaunchedEffect(Unit) {
-                        SessionManager.sessionExpiredFlow.collect {
-                            // 退出登录
-                            userManager.logout()
-                            // 重置session过期状态，防止重复触发
-                            SessionManager.resetSessionExpiredState()
-                            // Navigate to login screen
-                            initialScreen = LoginScreenDestination()
-                            Toast.makeText(
-                                context,
-                                "Session expired. Please log in again.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
                     Navigator(initialScreen) { navigator ->
                         // 捕获并处理系统返回键
                         BackHandler {
@@ -141,6 +147,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
 // 主页面内容，将由Voyager导航到此页面
 @Composable
 fun MainScreen(modifier: Modifier = Modifier) {
@@ -211,7 +218,8 @@ fun MainScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState()) // 添加垂直滚动
-            .padding(16.dp).windowInsetsPadding(WindowInsets.systemBars),
+            .padding(16.dp)
+            .windowInsetsPadding(WindowInsets.systemBars),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
