@@ -125,14 +125,16 @@ class ConversationRepository(
         contentTypes: List<String>? = null,
         isWorkingMode: Boolean = false,
         isThinkDeepMode: Boolean = false,
-        isSearchMode: Boolean = false
+        isSearchMode: Boolean = false,
+        streamOutput: Boolean = true,
     ): Flow<MessageEvent> {
         val request = SendMessageRequest(
             content = content,
             contentTypes = contentTypes,
             isWorkingMode = isWorkingMode,
             isThinkDeepMode = isThinkDeepMode,
-            isSearchMode = isSearchMode
+            isSearchMode = isSearchMode,
+            streamOutput = streamOutput,
         )
         
         return okHttpSSEClient.sendMessage(conversationId, request)

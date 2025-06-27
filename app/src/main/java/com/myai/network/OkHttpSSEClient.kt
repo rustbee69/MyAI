@@ -2,6 +2,7 @@ package com.myai.network
 
 import android.util.Log
 import com.google.gson.Gson
+import com.google.gson.JsonObject
 import com.myai.data.api.NetworkClient
 import com.myai.data.model.MessageEvent
 import com.myai.data.model.MessageEventType
@@ -9,9 +10,13 @@ import com.myai.data.model.MessageRole
 import com.myai.data.model.OpenAIStreamResponse
 import com.myai.data.model.SendMessageRequest
 import com.myai.debug.SSEPerformanceAnalyzer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -73,7 +78,7 @@ class OkHttpSSEClient(
     }
     
     /**
-     * 发送消息并接收流式响应
+     * 发送消息并接收响应（自适应SSE/JSON）
      *
      * @param conversationId 会话ID
      * @param request 发送消息请求
@@ -83,45 +88,62 @@ class OkHttpSSEClient(
         conversationId: String,
         request: SendMessageRequest
     ): Flow<MessageEvent> = callbackFlow {
-        
-        // 清理并初始化SSE日志文件
         clearSseLog()
-        writeToSseLog("=== OkHttp-SSE流式响应开始 ===")
+        writeToSseLog("=== 响应处理开始 ===")
         writeToSseLog("会话ID: $conversationId")
         writeToSseLog("请求内容: ${request.content}")
         writeToSseLog("深度思考模式: ${request.isThinkDeepMode}")
         writeToSseLog("工作模式: ${request.isWorkingMode}")
         writeToSseLog("搜索模式: ${request.isSearchMode}")
-        writeToSseLog("=== 开始接收SSE数据 ===")
-        
-        // 开始性能分析
+        writeToSseLog("流式输出: ${request.streamOutput}")
         SSEPerformanceAnalyzer.startAnalysis()
+        trySend(MessageEvent(
+            type = MessageEventType.USER_MESSAGE,
+            role = MessageRole.USER,
+            content = request.content
+        ))
+        val jsonBody = gson.toJson(request)
+        val requestBody = jsonBody.toRequestBody("application/json".toMediaType())
+        val httpRequest = Request.Builder()
+            .url("${baseUrl}conversations/$conversationId/messages")
+            .post(requestBody)
+            .build()
+        writeToSseLog("发送HTTP请求: ${httpRequest.url}")
+        writeToSseLog("请求头: ${httpRequest.headers}")
+        writeToSseLog("请求体: $jsonBody")
+        if (request.streamOutput) {
+            // 直接SSE
+            handleSseResponse(httpRequest)
+        } else {
+            // 直接普通JSON
+            try {
+                val response = withContext(Dispatchers.IO) {
+                    sseHttpClient.newCall(httpRequest).execute()
+                }
+                handleJsonResponse(response)
+            } catch (e: Exception) {
+                writeToSseLog("请求异常: ${e.message}")
+                Log.e(TAG, "发送消息请求异常", e)
+                trySend(MessageEvent(
+                    type = MessageEventType.ERROR,
+                    content = "请求异常: ${e.message}"
+                ))
+                close(e)
+            }
+        }
+    }.flowOn(Dispatchers.IO)
+    
+    /**
+     * 处理SSE流式响应
+     */
+    private suspend fun ProducerScope<MessageEvent>.handleSseResponse(httpRequest: Request) {
+        writeToSseLog("=== 开始SSE流式处理 ===")
         
         var assistantContent = ""
         var thinkingContent = ""
         var messageId: String? = null
         var chunkCount = 0
         val startTime = System.currentTimeMillis()
-        
-        // 发送用户消息事件
-        trySend(MessageEvent(
-            type = MessageEventType.USER_MESSAGE,
-            role = MessageRole.USER,
-            content = request.content
-        ))
-        
-        // 构建HTTP请求
-        val jsonBody = gson.toJson(request)
-        val requestBody = jsonBody.toRequestBody("application/json".toMediaType())
-        
-        val httpRequest = Request.Builder()
-            .url("${baseUrl}conversations/$conversationId/messages")
-            .post(requestBody)
-            .build()
-        
-        writeToSseLog("发送HTTP请求: ${httpRequest.url}")
-        writeToSseLog("请求头: ${httpRequest.headers}")
-        writeToSseLog("请求体: $jsonBody")
         
         // 创建EventSourceListener
         val eventSourceListener = object : EventSourceListener() {
@@ -135,7 +157,7 @@ class OkHttpSSEClient(
                 chunkCount++
                 val totalTime = System.currentTimeMillis() - startTime
                 writeToSseLog("SSE[$chunkCount] 实时接收 总耗时${totalTime}ms: data=$data")
-                Log.d(TAG, "SSE实时[$chunkCount] +${totalTime}ms: ${data.take(100)}${if (data.length > 100) "..." else ""}")
+                Log.d(TAG, "SSE实时[$chunkCount] +${totalTime}ms: $data")
                 
                 // 检测是否是结束标记
                 if (data.trim() == "[DONE]") {
@@ -294,11 +316,118 @@ class OkHttpSSEClient(
         // 创建并启动EventSource
         val eventSource = EventSources.createFactory(sseHttpClient).newEventSource(httpRequest, eventSourceListener)
         
-        // 等待流关闭
+        // 等待EventSource关闭
         awaitClose {
-            Log.d(TAG, "Flow关闭，取消EventSource")
+            Log.d(TAG, "SSE Flow关闭，取消EventSource")
             eventSource.cancel()
             SSEPerformanceAnalyzer.finishAnalysis()
+        }
+    }
+    
+    /**
+     * 处理普通JSON响应
+     */
+    private suspend fun ProducerScope<MessageEvent>.handleJsonResponse(response: Response) {
+        writeToSseLog("=== 开始JSON响应处理 ===")
+        
+        try {
+            val responseBody = response.body?.string()
+            writeToSseLog("JSON响应体: $responseBody")
+            
+            if (responseBody.isNullOrEmpty()) {
+                writeToSseLog("JSON响应体为空")
+                trySend(MessageEvent(
+                    type = MessageEventType.ERROR,
+                    content = "响应体为空"
+                ))
+                close()
+                return
+            }
+            
+            // 解析JSON响应
+            val jsonResponse = gson.fromJson(responseBody, JsonObject::class.java)
+            
+            // 根据实际返回格式解析消息内容
+            var messageContent = ""
+            var thinkingContent: String? = null
+            var messageId: String? = null
+            
+            // 检查是否有message字段（新格式）
+            if (jsonResponse.has("message")) {
+                val messageObj = jsonResponse.getAsJsonObject("message")
+                messageContent = messageObj.get("content")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
+                thinkingContent = messageObj.get("thinkingContent")?.takeIf { !it.isJsonNull }?.asString
+                messageId = messageObj.get("id")?.takeIf { !it.isJsonNull }?.asString
+                
+                writeToSseLog("解析新格式: content=$messageContent, thinkingContent=$thinkingContent, id=$messageId")
+            }
+            
+            // 如果有思考内容，先发送思考事件
+            if (!thinkingContent.isNullOrEmpty()) {
+                trySend(MessageEvent(
+                    type = MessageEventType.THINKING_START,
+                    id = messageId,
+                    role = MessageRole.ASSISTANT
+                ))
+                
+                trySend(MessageEvent(
+                    type = MessageEventType.THINKING_DELTA,
+                    id = messageId,
+                    role = MessageRole.ASSISTANT,
+                    thinkingContent = thinkingContent
+                ))
+                
+                trySend(MessageEvent(
+                    type = MessageEventType.THINKING_END,
+                    id = messageId,
+                    role = MessageRole.ASSISTANT,
+                    thinkingContent = thinkingContent
+                ))
+            }
+            
+            // 发送助手消息事件序列
+            trySend(MessageEvent(
+                type = MessageEventType.ASSISTANT_MESSAGE_START,
+                id = messageId,
+                role = MessageRole.ASSISTANT
+            ))
+            
+            if (messageContent.isNotEmpty()) {
+                // 发送内容增量事件（一次性发送全部内容）
+                trySend(MessageEvent(
+                    type = MessageEventType.ASSISTANT_MESSAGE_DELTA,
+                    id = messageId,
+                    role = MessageRole.ASSISTANT,
+                    content = messageContent
+                ))
+                
+                // 发送完成事件
+                trySend(MessageEvent(
+                    type = MessageEventType.ASSISTANT_MESSAGE_COMPLETE,
+                    id = messageId,
+                    role = MessageRole.ASSISTANT,
+                    content = messageContent,
+                    thinkingContent = thinkingContent
+                ))
+            }
+            
+            // 发送结束事件
+            trySend(MessageEvent(type = MessageEventType.DONE))
+            
+            writeToSseLog("=== JSON响应处理完成 ===")
+            SSEPerformanceAnalyzer.finishAnalysis()
+            close()
+            
+        } catch (e: Exception) {
+            writeToSseLog("JSON响应解析异常: ${e.message}")
+            Log.e(TAG, "JSON响应解析异常", e)
+            trySend(MessageEvent(
+                type = MessageEventType.ERROR,
+                content = "响应解析失败: ${e.message}"
+            ))
+            close(e)
+        } finally {
+            response.close()
         }
     }
 }

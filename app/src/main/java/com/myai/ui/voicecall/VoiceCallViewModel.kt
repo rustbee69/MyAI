@@ -61,8 +61,6 @@ class VoiceCallViewModel(
     // 当前会话ID
     private var conversationId: String? = null
     
-
-    
     // 初始化
     init {
         createConversation()
@@ -80,8 +78,6 @@ class VoiceCallViewModel(
             }
         }
     }
-    
-
     
     /**
      * 创建新的会话
@@ -187,7 +183,11 @@ class VoiceCallViewModel(
         viewModelScope.launch {
             try {
                 // 发送消息并收集流式响应
-                conversationRepository.sendMessageWithEventSource(convId, content)
+                conversationRepository.sendMessageWithEventSource(
+                    convId,
+                    content = content,
+                    streamOutput = false
+                )
                     .collect { event ->
                         when (event.type) {
                             MessageEventType.USER_MESSAGE -> {
@@ -240,11 +240,12 @@ class VoiceCallViewModel(
                                 
                                 // 更新最终消息内容
                                 // 保留用户的静音状态
-                                val userMuted = if (_callState.value is VoiceCallState.AIAnswering) {
-                                    (_callState.value as VoiceCallState.AIAnswering).isUserMuted
-                                } else {
-                                    _callState.value is VoiceCallState.Muted
-                                }
+                                val userMuted =
+                                    if (_callState.value is VoiceCallState.AIAnswering) {
+                                        (_callState.value as VoiceCallState.AIAnswering).isUserMuted
+                                    } else {
+                                        _callState.value is VoiceCallState.Muted
+                                    }
                                 _callState.value = VoiceCallState.AIAnswering(
                                     text = finalContent,
                                     isUserMuted = userMuted
@@ -264,6 +265,7 @@ class VoiceCallViewModel(
                                 // 响应结束事件
                                 Log.d(TAG, "收到DONE事件，消息流结束")
                             }
+                            
                             MessageEventType.ERROR -> {
                                 // 错误事件
                                 val errorMessage = event.content ?: "发生错误，请重试"
@@ -382,6 +384,7 @@ class VoiceCallViewModel(
                 _callState.value = VoiceCallState.UserSpeaking
                 onUserSpeaking()
             }
+            
             else -> {
                 // 设置静音
                 _callState.value = VoiceCallState.Muted
