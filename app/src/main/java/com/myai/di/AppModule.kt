@@ -47,12 +47,21 @@ val appModule = module {
         OkHttpClient.Builder()
             .addInterceptor(sseLoggingInterceptor)
             .addInterceptor(NetworkClient.jwtInterceptor) // 复用JWT拦截器
+            .addNetworkInterceptor { chain -> // Add network interceptor for headers
+                val request = chain.request()
+                val newRequest = request.newBuilder()
+                    .addHeader("Accept", "text/event-stream")
+                    .addHeader("Cache-Control", "no-cache, no-store, must-revalidate")
+                    .addHeader("Pragma", "no-cache")
+                    .build()
+                chain.proceed(newRequest)
+            }
             .connectTimeout(30, TimeUnit.SECONDS)   
             .readTimeout(0, TimeUnit.SECONDS)       // 禁用读取超时，允许无限期等待流式数据
             .writeTimeout(30, TimeUnit.SECONDS)     
             .retryOnConnectionFailure(true)
             .cache(null)                            // 禁用缓存，避免流式响应被缓存
-            .protocols(listOf(Protocol.HTTP_1_1))   // 强制使用HTTP/1.1，避免HTTP/2的多路复用缓冲
+            //.protocols(listOf(Protocol.HTTP_1_1))   // 强制使用HTTP/1.1，避免HTTP/2的多路复用缓冲
             .build()
     }
     

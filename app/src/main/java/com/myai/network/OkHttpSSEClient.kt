@@ -294,6 +294,7 @@ class OkHttpSSEClient(
             override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
                 writeToSseLog("SSE连接失败: ${t?.message}, 响应码: ${response?.code}")
                 Log.e(TAG, "SSE连接失败，响应码: ${response?.code}", t)
+                response?.close() // Close response properly
                 
                 // 检查是否是401未授权错误
                 if (response?.code == 401) {
