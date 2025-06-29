@@ -186,7 +186,8 @@ class VoiceCallViewModel(
                 conversationRepository.sendMessageWithEventSource(
                     convId,
                     content = content,
-                    streamOutput = false
+                    streamOutput = false,
+                    useFastModel = true  // 语音通话场景使用快速模型
                 )
                     .collect { event ->
                         when (event.type) {

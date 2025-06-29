@@ -117,6 +117,8 @@ class ConversationRepository(
      * @param isWorkingMode 是否工作模式
      * @param isThinkDeepMode 是否深度思考模式
      * @param isSearchMode 是否搜索模式
+     * @param streamOutput 是否流式输出
+     * @param useFastModel 是否使用快速模型（语音通话场景）
      * @return 消息事件流
      */
     suspend fun sendMessageWithEventSource(
@@ -127,6 +129,7 @@ class ConversationRepository(
         isThinkDeepMode: Boolean = false,
         isSearchMode: Boolean = false,
         streamOutput: Boolean = true,
+        useFastModel: Boolean = false,
     ): Flow<MessageEvent> {
         val request = SendMessageRequest(
             content = content,
@@ -135,6 +138,7 @@ class ConversationRepository(
             isThinkDeepMode = isThinkDeepMode,
             isSearchMode = isSearchMode,
             streamOutput = streamOutput,
+            useFastModel = useFastModel,
         )
         
         return okHttpSSEClient.sendMessage(conversationId, request)

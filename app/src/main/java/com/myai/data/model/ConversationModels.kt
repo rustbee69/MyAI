@@ -39,7 +39,8 @@ data class SendMessageRequest(
     @SerializedName("isWorkingMode") val isWorkingMode: Boolean = false,
     @SerializedName("isThinkDeepMode") val isThinkDeepMode: Boolean = false,
     @SerializedName("isSearchMode") val isSearchMode: Boolean = false,
-    @SerializedName("streamOutput") val streamOutput: Boolean = true  // 流式输出开关
+    @SerializedName("streamOutput") val streamOutput: Boolean = true,  // 流式输出开关
+    @SerializedName("useFastModel") val useFastModel: Boolean = false  // 使用快速模型（语音通话场景）
 )
 
 /**

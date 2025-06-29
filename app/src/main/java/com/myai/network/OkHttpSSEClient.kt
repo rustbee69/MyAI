@@ -96,6 +96,7 @@ class OkHttpSSEClient(
         writeToSseLog("工作模式: ${request.isWorkingMode}")
         writeToSseLog("搜索模式: ${request.isSearchMode}")
         writeToSseLog("流式输出: ${request.streamOutput}")
+        writeToSseLog("快速模型: ${request.useFastModel}")
         SSEPerformanceAnalyzer.startAnalysis()
         trySend(MessageEvent(
             type = MessageEventType.USER_MESSAGE,
