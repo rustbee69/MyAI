@@ -344,10 +344,54 @@ fun ConversationContent(
     val keyboardController = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
     
-    // 自动滚动到底部
-    LaunchedEffect(uiState.messages) {
+    // 记录用户是否正在手动滚动
+    var isUserScrolling by remember { mutableStateOf(false) }
+    var lastMessageCount by remember { mutableStateOf(0) }
+    
+    // 监听用户滚动状态
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) {
+            isUserScrolling = true
+        }
+    }
+    
+    // 智能自动滚动逻辑
+    LaunchedEffect(uiState.messages.size, uiState.isReceivingResponse) {
+        val currentMessageCount = uiState.messages.size
+        val isNewMessage = currentMessageCount > lastMessageCount
+        
+        // 只在以下情况自动滚动到底部：
+        // 1. 有新消息添加（不是内容更新）
+        // 2. 用户没有正在手动滚动
+        // 3. 用户当前位置接近底部（或者是新消息）
+        if (uiState.messages.isNotEmpty() && isNewMessage && !isUserScrolling) {
+            try {
+                listState.animateScrollToItem(uiState.messages.size - 1)
+            } catch (e: Exception) {
+                // 如果动画滚动失败，使用普通滚动
+                listState.scrollToItem(uiState.messages.size - 1)
+            }
+        }
+        
+        // 当AI停止响应时，重置用户滚动状态，允许下次新消息时自动滚动
+        if (!uiState.isReceivingResponse) {
+            isUserScrolling = false
+        }
+        
+        lastMessageCount = currentMessageCount
+    }
+    
+    // 检测用户是否滚动到接近底部，如果是则重置滚动状态
+    LaunchedEffect(listState.firstVisibleItemIndex, listState.layoutInfo.totalItemsCount) {
         if (uiState.messages.isNotEmpty()) {
-            listState.animateScrollToItem(uiState.messages.size - 1)
+            val totalItems = listState.layoutInfo.totalItemsCount
+            val firstVisible = listState.firstVisibleItemIndex
+            val visibleItems = listState.layoutInfo.visibleItemsInfo.size
+            
+            // 如果用户滚动到最后几条消息，认为用户想要看最新消息，重置滚动状态
+            if (firstVisible + visibleItems >= totalItems - 2) {
+                isUserScrolling = false
+            }
         }
     }
     
