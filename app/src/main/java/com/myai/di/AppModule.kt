@@ -45,7 +45,7 @@ val appModule = module {
         }
         
         OkHttpClient.Builder()
-            .addInterceptor(sseLoggingInterceptor)
+            //.addInterceptor(sseLoggingInterceptor)
             .addInterceptor(NetworkClient.jwtInterceptor) // 复用JWT拦截器
             .addNetworkInterceptor { chain -> // Add network interceptor for headers
                 val request = chain.request()
@@ -61,7 +61,6 @@ val appModule = module {
             .writeTimeout(30, TimeUnit.SECONDS)     
             .retryOnConnectionFailure(true)
             .cache(null)                            // 禁用缓存，避免流式响应被缓存
-            //.protocols(listOf(Protocol.HTTP_1_1))   // 强制使用HTTP/1.1，避免HTTP/2的多路复用缓冲
             .build()
     }
     
