@@ -113,4 +113,10 @@ dependencies {
     
     // Google Sign-In
     implementation(libs.google.auth)
+    
+    // 腾讯实时TTS SDK
+    implementation(files("libs/realtime_tts-release-v2.0.14-20250630-38abef8.aar"))
+    
+    // 腾讯实时ASR SDK
+    implementation(files("libs/asr-realtime-release.aar"))
 }

@@ -1,6 +1,8 @@
 package com.myai.network
 
+import android.R.attr.data
 import android.util.Log
+import android.util.Log.e
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.myai.data.api.NetworkClient
@@ -40,6 +42,7 @@ class OkHttpSSEClient(
 ) {
     companion object {
         private const val TAG = "OkHttpSSEClient"
+        
         // SSE日志文件路径
         private const val SSE_LOG_FILE_PATH = "/sdcard/Download/sse_eventsource_debug.log"
     }
@@ -97,12 +100,23 @@ class OkHttpSSEClient(
         writeToSseLog("搜索模式: ${request.isSearchMode}")
         writeToSseLog("流式输出: ${request.streamOutput}")
         writeToSseLog("快速模型: ${request.useFastModel}")
+        
+        // Enhanced console logging for message sending
+        Log.i(TAG, "=== MESSAGE API REQUEST START ===")
+        Log.i(TAG, "Conversation ID: $conversationId")
+        Log.i(TAG, "Message Content: ${request.content}")
+        Log.i(TAG, "Stream Output: ${request.streamOutput}")
+        Log.i(TAG, "Use Fast Model: ${request.useFastModel}")
+        Log.i(TAG, "=== MESSAGE API REQUEST END ===")
+        
         SSEPerformanceAnalyzer.startAnalysis()
-        trySend(MessageEvent(
-            type = MessageEventType.USER_MESSAGE,
-            role = MessageRole.USER,
-            content = request.content
-        ))
+        trySend(
+            MessageEvent(
+                type = MessageEventType.USER_MESSAGE,
+                role = MessageRole.USER,
+                content = request.content
+            )
+        )
         val jsonBody = gson.toJson(request)
         val requestBody = jsonBody.toRequestBody("application/json".toMediaType())
         val httpRequest = Request.Builder()
@@ -112,6 +126,15 @@ class OkHttpSSEClient(
         writeToSseLog("发送HTTP请求: ${httpRequest.url}")
         writeToSseLog("请求头: ${httpRequest.headers}")
         writeToSseLog("请求体: $jsonBody")
+        
+        // Enhanced console logging for HTTP request
+        Log.i(TAG, "=== HTTP REQUEST DETAILS ===")
+        Log.i(TAG, "URL: ${httpRequest.url}")
+        Log.i(TAG, "Method: ${httpRequest.method}")
+        Log.i(TAG, "Headers: ${httpRequest.headers}")
+        Log.i(TAG, "Request Body: $jsonBody")
+        Log.i(TAG, "=== END HTTP REQUEST DETAILS ===")
+        
         if (request.streamOutput) {
             // 直接SSE
             handleSseResponse(httpRequest)
@@ -125,20 +148,22 @@ class OkHttpSSEClient(
             } catch (e: Exception) {
                 writeToSseLog("请求异常: ${e.message}")
                 Log.e(TAG, "发送消息请求异常", e)
-                trySend(MessageEvent(
-                    type = MessageEventType.ERROR,
-                    content = "请求异常: ${e.message}"
-                ))
+                trySend(
+                    MessageEvent(
+                        type = MessageEventType.ERROR,
+                        content = "请求异常: ${e.message}"
+                    )
+                )
                 close(e)
             }
         }
     }.flowOn(Dispatchers.IO)
     
     /**
-     * 处理SSE流式响应
+     * 处理SSE流式响应 - 使用原生OkHttp SSE
      */
     private suspend fun ProducerScope<MessageEvent>.handleSseResponse(httpRequest: Request) {
-        writeToSseLog("=== 开始SSE流式处理 ===")
+        writeToSseLog("=== 开始SSE流式处理（原生OkHttp SSE）===")
         
         var assistantContent = ""
         var thinkingContent = ""
@@ -154,11 +179,20 @@ class OkHttpSSEClient(
                 Log.d(TAG, "SSE连接已打开，响应时间: ${responseTime}ms")
             }
             
-            override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) {
+            override fun onEvent(
+                eventSource: EventSource,
+                id: String?,
+                type: String?,
+                data: String
+            ) {
                 chunkCount++
                 val totalTime = System.currentTimeMillis() - startTime
                 writeToSseLog("SSE[$chunkCount] 实时接收 总耗时${totalTime}ms: data=$data")
                 Log.d(TAG, "SSE实时[$chunkCount] +${totalTime}ms: $data")
+                // Additional console logging for debugging SSE response body
+                Log.i(TAG, "=== SSE RAW RESPONSE BODY ===")
+                Log.i(TAG, "SSE Chunk #$chunkCount: $data")
+                Log.i(TAG, "=== END SSE RAW RESPONSE ===")
                 
                 // 检测是否是结束标记
                 if (data.trim() == "[DONE]") {
@@ -172,13 +206,15 @@ class OkHttpSSEClient(
                     
                     // 发送助手回复完成事件
                     if (messageId != null && (assistantContent.isNotEmpty() || thinkingContent.isNotEmpty())) {
-                        trySend(MessageEvent(
-                            type = MessageEventType.ASSISTANT_MESSAGE_COMPLETE,
-                            id = messageId,
-                            role = MessageRole.ASSISTANT,
-                            content = assistantContent,
-                            thinkingContent = if (thinkingContent.isNotEmpty()) thinkingContent else null
-                        ))
+                        trySend(
+                            MessageEvent(
+                                type = MessageEventType.ASSISTANT_MESSAGE_COMPLETE,
+                                id = messageId,
+                                role = MessageRole.ASSISTANT,
+                                content = assistantContent,
+                                thinkingContent = if (thinkingContent.isNotEmpty()) thinkingContent else null
+                            )
+                        )
                     }
                     
                     // 发送完成事件
@@ -194,6 +230,17 @@ class OkHttpSSEClient(
                 try {
                     val streamResponse = gson.fromJson(data, OpenAIStreamResponse::class.java)
                     
+                    // Enhanced console logging for parsed response
+                    Log.d(TAG, "=== SSE PARSED RESPONSE ===")
+                    Log.d(TAG, "Response ID: ${streamResponse.id}")
+                    Log.d(TAG, "Model: ${streamResponse.model}")
+                    Log.d(TAG, "Thinking Mode Status: ${streamResponse.thinking_mode?.status}")
+                    Log.d(TAG, "Choices Count: ${streamResponse.choices.size}")
+                    streamResponse.choices.firstOrNull()?.delta?.content?.let { content ->
+                        Log.d(TAG, "Delta Content: $content")
+                    }
+                    Log.d(TAG, "=== END SSE PARSED RESPONSE ===")
+                    
                     // 从首个消息块获取ID
                     if (messageId == null) {
                         messageId = streamResponse.id
@@ -206,74 +253,95 @@ class OkHttpSSEClient(
                     when (streamResponse.thinking_mode?.status) {
                         "thinking" -> {
                             if (thinkingContent.isEmpty()) {
-                                trySend(MessageEvent(
-                                    type = MessageEventType.THINKING_START,
-                                    id = messageId,
-                                    role = MessageRole.ASSISTANT
-                                ))
+                                trySend(
+                                    MessageEvent(
+                                        type = MessageEventType.THINKING_START,
+                                        id = messageId,
+                                        role = MessageRole.ASSISTANT
+                                    )
+                                )
                             }
                             
                             val contentDelta = streamResponse.choices.firstOrNull()?.delta?.content
                             if (!contentDelta.isNullOrEmpty()) {
                                 thinkingContent += contentDelta
-                                SSEPerformanceAnalyzer.recordChunkProcessed(contentDelta.length, contentDelta)
+                                SSEPerformanceAnalyzer.recordChunkProcessed(
+                                    contentDelta.length,
+                                    contentDelta
+                                )
                                 writeToSseLog("思考增量: 长度=${contentDelta.length}, 累计长度=${thinkingContent.length}, 内容=\"$contentDelta\"")
                                 
-                                trySend(MessageEvent(
-                                    type = MessageEventType.THINKING_DELTA,
-                                    id = messageId,
-                                    role = MessageRole.ASSISTANT,
-                                    thinkingContent = contentDelta
-                                ))
+                                trySend(
+                                    MessageEvent(
+                                        type = MessageEventType.THINKING_DELTA,
+                                        id = messageId,
+                                        role = MessageRole.ASSISTANT,
+                                        thinkingContent = contentDelta
+                                    )
+                                )
                             }
                         }
                         
                         "answer" -> {
                             if (assistantContent.isEmpty()) {
-                                trySend(MessageEvent(
-                                    type = MessageEventType.ASSISTANT_MESSAGE_START,
-                                    id = messageId,
-                                    role = MessageRole.ASSISTANT
-                                ))
+                                trySend(
+                                    MessageEvent(
+                                        type = MessageEventType.ASSISTANT_MESSAGE_START,
+                                        id = messageId,
+                                        role = MessageRole.ASSISTANT
+                                    )
+                                )
                             }
                             
                             val contentDelta = streamResponse.choices.firstOrNull()?.delta?.content
                             if (!contentDelta.isNullOrEmpty()) {
                                 assistantContent += contentDelta
-                                SSEPerformanceAnalyzer.recordChunkProcessed(contentDelta.length, contentDelta)
+                                SSEPerformanceAnalyzer.recordChunkProcessed(
+                                    contentDelta.length,
+                                    contentDelta
+                                )
                                 writeToSseLog("回答增量: 长度=${contentDelta.length}, 累计长度=${assistantContent.length}, 内容=\"$contentDelta\"")
                                 
-                                trySend(MessageEvent(
-                                    type = MessageEventType.ASSISTANT_MESSAGE_DELTA,
-                                    id = messageId,
-                                    role = MessageRole.ASSISTANT,
-                                    content = contentDelta
-                                ))
+                                trySend(
+                                    MessageEvent(
+                                        type = MessageEventType.ASSISTANT_MESSAGE_DELTA,
+                                        id = messageId,
+                                        role = MessageRole.ASSISTANT,
+                                        content = contentDelta
+                                    )
+                                )
                             }
                         }
                         
                         null -> {
                             // 处理常规OpenAI响应
                             if (assistantContent.isEmpty()) {
-                                trySend(MessageEvent(
-                                    type = MessageEventType.ASSISTANT_MESSAGE_START,
-                                    id = messageId,
-                                    role = MessageRole.ASSISTANT
-                                ))
+                                trySend(
+                                    MessageEvent(
+                                        type = MessageEventType.ASSISTANT_MESSAGE_START,
+                                        id = messageId,
+                                        role = MessageRole.ASSISTANT
+                                    )
+                                )
                             }
                             
                             val contentDelta = streamResponse.choices.firstOrNull()?.delta?.content
                             if (!contentDelta.isNullOrEmpty()) {
                                 assistantContent += contentDelta
-                                SSEPerformanceAnalyzer.recordChunkProcessed(contentDelta.length, contentDelta)
+                                SSEPerformanceAnalyzer.recordChunkProcessed(
+                                    contentDelta.length,
+                                    contentDelta
+                                )
                                 writeToSseLog("普通模式增量: 长度=${contentDelta.length}, 累计长度=${assistantContent.length}, 内容=\"$contentDelta\"")
                                 
-                                trySend(MessageEvent(
-                                    type = MessageEventType.ASSISTANT_MESSAGE_DELTA,
-                                    id = messageId,
-                                    role = MessageRole.ASSISTANT,
-                                    content = contentDelta
-                                ))
+                                trySend(
+                                    MessageEvent(
+                                        type = MessageEventType.ASSISTANT_MESSAGE_DELTA,
+                                        id = messageId,
+                                        role = MessageRole.ASSISTANT,
+                                        content = contentDelta
+                                    )
+                                )
                             }
                         }
                     }
@@ -292,31 +360,25 @@ class OkHttpSSEClient(
             }
             
             override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
-                writeToSseLog("SSE连接失败: ${t?.message}, 响应码: ${response?.code}")
-                Log.e(TAG, "SSE连接失败，响应码: ${response?.code}", t)
-                response?.close() // Close response properly
-                
-                // 检查是否是401未授权错误
-                if (response?.code == 401) {
-                    writeToSseLog("检测到401未授权，Session已过期")
-                    trySend(MessageEvent(
-                        type = MessageEventType.ERROR,
-                        content = "session_expired" // 特殊标识用于UI处理
-                    ))
-                } else {
-                    trySend(MessageEvent(
-                        type = MessageEventType.ERROR,
-                        content = "连接失败: ${t?.message ?: "未知错误"}"
-                    ))
-                }
+                writeToSseLog("SSE连接失败: ${t?.message}")
+                Log.e(TAG, "SSE连接失败", t)
+                response?.close()
+                        
+                        trySend(
+                            MessageEvent(
+                                type = MessageEventType.ERROR,
+                                content = "连接失败: ${t?.message ?: "未知错误"}"
+                            )
+                        )
                 
                 SSEPerformanceAnalyzer.finishAnalysis()
                 close(t)
             }
         }
         
-        // 创建并启动EventSource
-        val eventSource = EventSources.createFactory(sseHttpClient).newEventSource(httpRequest, eventSourceListener)
+        // 创建并启动原生OkHttp EventSource
+        val eventSource = EventSources.createFactory(sseHttpClient)
+            .newEventSource(httpRequest, eventSourceListener)
         
         // 等待EventSource关闭
         awaitClose {
@@ -335,13 +397,20 @@ class OkHttpSSEClient(
         try {
             val responseBody = response.body?.string()
             writeToSseLog("JSON响应体: $responseBody")
+            // Additional console logging for debugging JSON response body
+            Log.i(TAG, "=== JSON RAW RESPONSE BODY ===")
+            Log.i(TAG, "JSON Response: $responseBody")
+            Log.i(TAG, "=== END JSON RAW RESPONSE ===")
+            
             
             if (responseBody.isNullOrEmpty()) {
                 writeToSseLog("JSON响应体为空")
-                trySend(MessageEvent(
-                    type = MessageEventType.ERROR,
-                    content = "响应体为空"
-                ))
+                trySend(
+                    MessageEvent(
+                        type = MessageEventType.ERROR,
+                        content = "响应体为空"
+                    )
+                )
                 close()
                 return
             }
@@ -357,8 +426,10 @@ class OkHttpSSEClient(
             // 检查是否有message字段（新格式）
             if (jsonResponse.has("message")) {
                 val messageObj = jsonResponse.getAsJsonObject("message")
-                messageContent = messageObj.get("content")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
-                thinkingContent = messageObj.get("thinkingContent")?.takeIf { !it.isJsonNull }?.asString
+                messageContent =
+                    messageObj.get("content")?.takeIf { !it.isJsonNull }?.asString.orEmpty()
+                thinkingContent =
+                    messageObj.get("thinkingContent")?.takeIf { !it.isJsonNull }?.asString
                 messageId = messageObj.get("id")?.takeIf { !it.isJsonNull }?.asString
                 
                 writeToSseLog("解析新格式: content=$messageContent, thinkingContent=$thinkingContent, id=$messageId")
@@ -366,51 +437,63 @@ class OkHttpSSEClient(
             
             // 如果有思考内容，先发送思考事件
             if (!thinkingContent.isNullOrEmpty()) {
-                trySend(MessageEvent(
-                    type = MessageEventType.THINKING_START,
-                    id = messageId,
-                    role = MessageRole.ASSISTANT
-                ))
+                trySend(
+                    MessageEvent(
+                        type = MessageEventType.THINKING_START,
+                        id = messageId,
+                        role = MessageRole.ASSISTANT
+                    )
+                )
                 
-                trySend(MessageEvent(
-                    type = MessageEventType.THINKING_DELTA,
-                    id = messageId,
-                    role = MessageRole.ASSISTANT,
-                    thinkingContent = thinkingContent
-                ))
+                trySend(
+                    MessageEvent(
+                        type = MessageEventType.THINKING_DELTA,
+                        id = messageId,
+                        role = MessageRole.ASSISTANT,
+                        thinkingContent = thinkingContent
+                    )
+                )
                 
-                trySend(MessageEvent(
-                    type = MessageEventType.THINKING_END,
-                    id = messageId,
-                    role = MessageRole.ASSISTANT,
-                    thinkingContent = thinkingContent
-                ))
+                trySend(
+                    MessageEvent(
+                        type = MessageEventType.THINKING_END,
+                        id = messageId,
+                        role = MessageRole.ASSISTANT,
+                        thinkingContent = thinkingContent
+                    )
+                )
             }
             
             // 发送助手消息事件序列
-            trySend(MessageEvent(
-                type = MessageEventType.ASSISTANT_MESSAGE_START,
-                id = messageId,
-                role = MessageRole.ASSISTANT
-            ))
+            trySend(
+                MessageEvent(
+                    type = MessageEventType.ASSISTANT_MESSAGE_START,
+                    id = messageId,
+                    role = MessageRole.ASSISTANT
+                )
+            )
             
             if (messageContent.isNotEmpty()) {
                 // 发送内容增量事件（一次性发送全部内容）
-                trySend(MessageEvent(
-                    type = MessageEventType.ASSISTANT_MESSAGE_DELTA,
-                    id = messageId,
-                    role = MessageRole.ASSISTANT,
-                    content = messageContent
-                ))
+                trySend(
+                    MessageEvent(
+                        type = MessageEventType.ASSISTANT_MESSAGE_DELTA,
+                        id = messageId,
+                        role = MessageRole.ASSISTANT,
+                        content = messageContent
+                    )
+                )
                 
                 // 发送完成事件
-                trySend(MessageEvent(
-                    type = MessageEventType.ASSISTANT_MESSAGE_COMPLETE,
-                    id = messageId,
-                    role = MessageRole.ASSISTANT,
-                    content = messageContent,
-                    thinkingContent = thinkingContent
-                ))
+                trySend(
+                    MessageEvent(
+                        type = MessageEventType.ASSISTANT_MESSAGE_COMPLETE,
+                        id = messageId,
+                        role = MessageRole.ASSISTANT,
+                        content = messageContent,
+                        thinkingContent = thinkingContent
+                    )
+                )
             }
             
             // 发送结束事件
@@ -423,10 +506,12 @@ class OkHttpSSEClient(
         } catch (e: Exception) {
             writeToSseLog("JSON响应解析异常: ${e.message}")
             Log.e(TAG, "JSON响应解析异常", e)
-            trySend(MessageEvent(
-                type = MessageEventType.ERROR,
-                content = "响应解析失败: ${e.message}"
-            ))
+            trySend(
+                MessageEvent(
+                    type = MessageEventType.ERROR,
+                    content = "响应解析失败: ${e.message}"
+                )
+            )
             close(e)
         } finally {
             response.close()

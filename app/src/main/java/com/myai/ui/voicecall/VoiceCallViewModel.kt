@@ -11,6 +11,8 @@ import com.myai.data.model.MessageEventType
 import com.myai.data.model.MessageRole
 import com.myai.data.repository.ConversationRepository
 import com.myai.data.repository.SpeechRepository
+import com.myai.tencent.realtime.RealtimeVoiceService
+import com.myai.tencent.realtime.RealtimeVoiceState
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,11 +24,12 @@ import java.io.File
 import java.util.UUID
 
 /**
- * 语音通话ViewModel
+ * 语音通话ViewModel - 集成腾讯实时TTS
  */
 class VoiceCallViewModel(
     private val conversationRepository: ConversationRepository,
-    private val speechRepository: SpeechRepository
+    private val speechRepository: SpeechRepository,
+    private val realtimeVoiceService: RealtimeVoiceService
 ) : ViewModel() {
     
     private val TAG = "VoiceCallPermission"
@@ -50,6 +53,10 @@ class VoiceCallViewModel(
     private val _callState = MutableStateFlow<VoiceCallState>(VoiceCallState.Muted) // 默认为静音状态
     val callState: StateFlow<VoiceCallState> = _callState.asStateFlow()
     
+    // 🔧 防止重复处理同一条识别文本
+    private var lastProcessedText: String = ""
+    private var lastProcessedTime: Long = 0L
+    
     /**
      * 获取当前状态
      */
@@ -63,6 +70,94 @@ class VoiceCallViewModel(
     
     // 初始化
     init {
+        // 初始化实时TTS服务
+        viewModelScope.launch {
+            realtimeVoiceService.initialize()
+        }
+        
+        // 监听实时TTS状态
+        viewModelScope.launch {
+            realtimeVoiceService.observeState().collectLatest { ttsState ->
+                when (ttsState) {
+                    is RealtimeVoiceState.Idle -> {
+                        // ASR变为Idle状态的处理逻辑
+                        val currentState = _callState.value
+                        Log.d(TAG, "ASR状态变为Idle，当前UI状态: $currentState")
+                        
+                        when (currentState) {
+                            is VoiceCallState.Loading -> {
+                                // 🔧 如果当前是Loading状态（正在处理AI请求），保持Loading状态
+                                Log.d(TAG, "当前是Loading状态，保持不变，等待AI回复")
+                                // 不做任何状态变更，避免干扰AI处理流程
+                            }
+                            is VoiceCallState.AIAnswering -> {
+                                // AI播放完成，根据用户静音状态决定下一步
+                                val isUserMuted = currentState.isUserMuted
+                                
+                                if (isUserMuted) {
+                                    _callState.value = VoiceCallState.Muted
+                                } else {
+                                    // TTS播放完成，重新启动用户说话状态
+                                    Log.d(TAG, "TTS播放完成，切换到用户说话状态")
+                                    _callState.value = VoiceCallState.UserSpeaking
+                                    // 注意：不在这里直接启动ASR，让Coordinator处理
+                                }
+                            }
+                            is VoiceCallState.UserSpeaking -> {
+                                // 🔧 如果当前是用户说话状态，ASR变为Idle，说明识别完成但可能无有效文本
+                                // 这种情况下应该重新启动ASR，让用户继续说话
+                                Log.d(TAG, "ASR变为Idle，当前为用户说话状态，延迟重启ASR")
+                                viewModelScope.launch {
+                                    kotlinx.coroutines.delay(500) // 短暂延迟后重启
+                                    if (_callState.value is VoiceCallState.UserSpeaking) {
+                                        Log.d(TAG, "延迟重启ASR")
+                                        onStartRecording()
+                                    }
+                                }
+                            }
+                            is VoiceCallState.Muted -> {
+                                // 如果当前是静音状态，保持静音
+                                Log.d(TAG, "当前是静音状态，保持静音")
+                            }
+                            else -> {
+                                Log.d(TAG, "其他状态($currentState)，不处理ASR Idle事件")
+                            }
+                        }
+                    }
+                    is RealtimeVoiceState.Recognizing -> {
+                        _callState.value = VoiceCallState.UserSpeaking
+                    }
+                    is RealtimeVoiceState.RecognitionCompleted -> {
+                        // 🔧 关键：识别完成时不调用stopRecording，因为ASR服务已经在内部停止了
+                        Log.d(TAG, "ASR识别完成，识别文本: '${ttsState.text}'")
+                        _callState.value = VoiceCallState.Loading
+                        // 处理识别到的文本
+                        if (ttsState.text.isNotBlank()) {
+                            Log.d(TAG, "开始处理非空识别文本，长度: ${ttsState.text.length}")
+                            handleRecognizedText(ttsState.text)
+                        } else {
+                            Log.w(TAG, "识别文本为空，跳过处理")
+                        }
+                    }
+                    is RealtimeVoiceState.Synthesizing -> {
+                        _callState.value = VoiceCallState.Loading
+                    }
+                    is RealtimeVoiceState.Playing -> {
+                        // 获取当前是否用户静音状态
+                        val isUserMuted = if (_callState.value is VoiceCallState.AIAnswering) {
+                            (_callState.value as VoiceCallState.AIAnswering).isUserMuted
+                        } else {
+                            false
+                        }
+                        _callState.value = VoiceCallState.AIAnswering("", isUserMuted)
+                    }
+                    is RealtimeVoiceState.Error -> {
+                        _callState.value = VoiceCallState.Error(ttsState.message)
+                    }
+                }
+            }
+        }
+        
         createConversation()
         
         // 监听通话状态变化并更新UI状态
@@ -74,6 +169,162 @@ class VoiceCallViewModel(
                 // 对于Error状态，显示Toast提示
                 if (state is VoiceCallState.Error) {
                     Toast.makeText(appContext, state.message, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+    
+    /**
+     * 处理语音识别结果
+     */
+    private fun handleRecognizedText(recognizedText: String) {
+        viewModelScope.launch {
+            try {
+                Log.d(TAG, "🔥 开始处理识别文本: '$recognizedText'，长度: ${recognizedText.length}")
+                
+                // 🔧 防重复处理：检查是否是相同文本在短时间内重复调用
+                val currentTime = System.currentTimeMillis()
+                if (recognizedText == lastProcessedText && currentTime - lastProcessedTime < 2000) {
+                    Log.w(TAG, "⚠️ 检测到重复处理同一文本: '$recognizedText'，忽略重复调用")
+                    return@launch
+                }
+                
+                // 更新最后处理的文本和时间
+                lastProcessedText = recognizedText
+                lastProcessedTime = currentTime
+                
+                val convId = conversationId
+                if (convId == null) {
+                    Log.e(TAG, "❌ conversationId为空，无法发送消息")
+                    return@launch
+                }
+                
+                Log.d(TAG, "✅ conversationId: $convId，准备发送消息给AI接口")
+                
+                // 切换到加载状态
+                _callState.value = VoiceCallState.Loading
+                
+                // 用于收集助手的回复内容
+                val assistantContent = StringBuilder()
+                var assistantMessageId: String? = null
+                
+                Log.d(TAG, "🚀 调用 conversationRepository.sendMessageWithEventSource")
+                // 发送消息并收集流式响应
+                conversationRepository.sendMessageWithEventSource(
+                    convId,
+                    content = recognizedText,
+                    streamOutput = false,
+                    useFastModel = true  // 语音通话场景使用快速模型
+                )
+                    .collect { event ->
+                        when (event.type) {
+                            MessageEventType.USER_MESSAGE -> {
+                                // 用户消息确认，不需要特殊处理
+                                Log.d(TAG, "用户消息确认: ${event.id}")
+                            }
+                            
+                            MessageEventType.THINKING_START -> {
+                                // 思考开始 - 在语音通话中可以显示思考状态
+                                Log.d(TAG, "AI开始思考: ${event.id}")
+                                // 在语音通话中，思考过程不需要特殊处理，继续等待最终回答
+                            }
+                            
+                            MessageEventType.THINKING_DELTA -> {
+                                // 思考内容增量 - 在语音通话中不需要显示思考内容
+                                Log.d(TAG, "AI思考中...")
+                            }
+                            
+                            MessageEventType.THINKING_END -> {
+                                // 思考结束 - 准备接收答案
+                                Log.d(TAG, "AI思考结束，准备回答")
+                            }
+                            
+                            MessageEventType.ASSISTANT_MESSAGE_START -> {
+                                // 助手消息开始
+                                Log.d(TAG, "助手消息开始: ${event.id}")
+                                // 更新助手消息ID
+                                if (event.id != null) {
+                                    assistantMessageId = event.id
+                                }
+                            }
+                            
+                            MessageEventType.ASSISTANT_MESSAGE_DELTA -> {
+                                // 收到内容片段
+                                event.content?.let { content ->
+                                    assistantContent.append(content)
+                                    // 更新UI状态显示正在接收的内容
+                                    // 保留用户的静音状态
+                                    val userMuted = _callState.value is VoiceCallState.Muted
+                                    _callState.value = VoiceCallState.AIAnswering(
+                                        text = assistantContent.toString(),
+                                        isUserMuted = userMuted
+                                    )
+                                }
+                            }
+                            
+                            MessageEventType.ASSISTANT_MESSAGE_COMPLETE -> {
+                                // 助手消息完成
+                                val finalContent = event.content ?: assistantContent.toString()
+                                
+                                // 更新最终消息内容
+                                // 保留用户的静音状态
+                                val userMuted =
+                                    if (_callState.value is VoiceCallState.AIAnswering) {
+                                        (_callState.value as VoiceCallState.AIAnswering).isUserMuted
+                                    } else {
+                                        _callState.value is VoiceCallState.Muted
+                                    }
+                                _callState.value = VoiceCallState.AIAnswering(
+                                    text = finalContent,
+                                    isUserMuted = userMuted
+                                )
+                                
+                                // 使用实时TTS合成并播放
+                                viewModelScope.launch {
+                                    playAIResponseWithRealtimeTTS(finalContent, userMuted)
+                                }
+                                
+                                // 重置状态
+                                assistantContent.clear()
+                                assistantMessageId = null
+                                
+                                Log.d(TAG, "语音识别消息发送成功并接收到完整响应")
+                            }
+                            
+                            MessageEventType.DONE -> {
+                                // 响应结束事件
+                                Log.d(TAG, "收到DONE事件，消息流结束")
+                            }
+                            
+                            MessageEventType.ERROR -> {
+                                // 错误事件
+                                val errorMessage = event.content ?: "AI回复失败"
+                                Log.e(TAG, "消息事件错误: $errorMessage")
+                                _callState.value = VoiceCallState.Error(errorMessage)
+                                
+                                // 延迟后自动恢复到用户说话状态（确保ASR重启）
+                                viewModelScope.launch {
+                                    kotlinx.coroutines.delay(1000) // 给用户时间看到错误信息
+                                    if (_callState.value is VoiceCallState.Error) {
+                                        Log.d(TAG, "错误状态自动恢复到用户说话状态")
+                                        onUserSpeaking()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                
+            } catch (e: Exception) {
+                Log.e(TAG, "处理识别文本失败", e)
+                _callState.value = VoiceCallState.Error("处理失败: ${e.message}")
+                
+                // 延迟后自动恢复到用户说话状态（确保ASR重启）
+                viewModelScope.launch {
+                    kotlinx.coroutines.delay(1000) // 给用户时间看到错误信息
+                    if (_callState.value is VoiceCallState.Error) {
+                        Log.d(TAG, "异常处理后自动恢复到用户说话状态")
+                        onUserSpeaking()
+                    }
                 }
             }
         }
@@ -107,14 +358,51 @@ class VoiceCallViewModel(
     }
     
     /**
-     * 设置录音状态
+     * 开始语音识别
      */
     fun onStartRecording() {
         if (_callState.value is VoiceCallState.Muted) {
+            Log.d(TAG, "当前处于静音状态，不启动ASR")
             return
         }
         
-        _callState.value = VoiceCallState.UserSpeaking
+        viewModelScope.launch {
+            Log.d(TAG, "ViewModel请求启动ASR")
+            val result = realtimeVoiceService.startRecognition()
+            if (result.isFailure) {
+                Log.e(TAG, "ViewModel启动ASR失败: ${result.exceptionOrNull()?.message}")
+                _callState.value = VoiceCallState.Error("开始录音失败: ${result.exceptionOrNull()?.message}")
+            } else {
+                Log.d(TAG, "ViewModel启动ASR成功")
+            }
+        }
+    }
+    
+    /**
+     * 停止语音识别
+     */
+    fun onStopRecording() {
+        viewModelScope.launch {
+            realtimeVoiceService.stopRecognition()
+        }
+    }
+    
+    /**
+     * 强制停止ASR - 用于确保ASR完全停止
+     */
+    fun forceStopASR() {
+        viewModelScope.launch {
+            Log.d(TAG, "强制停止ASR")
+            try {
+                realtimeVoiceService.stopRecognition()
+                // 确保状态不是UserSpeaking
+                if (_callState.value is VoiceCallState.UserSpeaking) {
+                    _callState.value = VoiceCallState.Muted
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "强制停止ASR失败: ${e.message}", e)
+            }
+        }
     }
     
     /**
@@ -156,14 +444,13 @@ class VoiceCallViewModel(
     }
     
     /**
-     * 语音转文字
+     * 语音转文字 - 已废弃，现在使用实时ASR
+     * @deprecated 使用 realtimeVoiceService.startRecognition() 代替
      */
-    /**
-     * 语音转文字
-     */
+    @Deprecated("使用实时ASR代替文件上传方式", ReplaceWith("realtimeVoiceService.startRecognition()"))
     suspend fun transcribeSpeech(audioFile: File, prompt: String?): Result<String> {
-        Log.d(TAG, "开始语音转文字: ${audioFile.name}")
-        return speechRepository.transcribeSpeech(audioFile, prompt)
+        Log.w(TAG, "transcribeSpeech方法已废弃，应使用实时ASR服务")
+        return Result.failure(Exception("请使用实时ASR服务"))
     }
     
     /**
@@ -252,8 +539,10 @@ class VoiceCallViewModel(
                                     isUserMuted = userMuted
                                 )
                                 
-                                // 文字转语音并播放
-                                playAIResponse(finalContent)
+                                // 使用实时TTS合成并播放
+                                viewModelScope.launch {
+                                    playAIResponseWithRealtimeTTS(finalContent, userMuted)
+                                }
                                 
                                 // 重置状态
                                 assistantContent.clear()
@@ -272,83 +561,99 @@ class VoiceCallViewModel(
                                 val errorMessage = event.content ?: "发生错误，请重试"
                                 Log.e(TAG, "消息事件错误: $errorMessage")
                                 _callState.value = VoiceCallState.Error(errorMessage)
-                                onUserSpeaking()
+                                
+                                // 延迟后自动恢复到用户说话状态（确保ASR重启）
+                                viewModelScope.launch {
+                                    kotlinx.coroutines.delay(1000) // 给用户时间看到错误信息
+                                    if (_callState.value is VoiceCallState.Error) {
+                                        Log.d(TAG, "sendMessage错误状态自动恢复到用户说话状态")
+                                        onUserSpeaking()
+                                    }
+                                }
                             }
                         }
                     }
             } catch (e: Exception) {
                 Log.e(TAG, "发送消息异常: ${e.message}", e)
                 _callState.value = VoiceCallState.Error("获取回复失败，请重试")
-                onUserSpeaking() // 切换到用户说话状态
+                
+                // 延迟后自动恢复到用户说话状态（确保ASR重启）
+                viewModelScope.launch {
+                    kotlinx.coroutines.delay(1000) // 给用户时间看到错误信息
+                    if (_callState.value is VoiceCallState.Error) {
+                        Log.d(TAG, "sendMessage异常处理后自动恢复到用户说话状态")
+                        onUserSpeaking()
+                    }
+                }
             }
         }
     }
     
     /**
-     * 播放AI回复的语音
+     * 使用实时TTS播放AI回复
      */
-    private suspend fun playAIResponse(text: String) {
-        Log.d(TAG, "开始语音合成并播放: $text")
+    private suspend fun playAIResponseWithRealtimeTTS(text: String, isUserMuted: Boolean) {
+        Log.d(TAG, "使用实时TTS合成并播放: $text")
         
         try {
-            // 先只获取音频文件，不播放
-            speechRepository.textToSpeech(text, this.appContext, "alloy").fold(
-                onSuccess = { audioFile ->
-                    // 获取音频文件成功，现在开始播放
-                    Log.d(TAG, "语音合成成功，准备播放音频文件: ${audioFile.absolutePath}")
-                    
-                    // 调用播放方法
-                    playAudioFile(audioFile)
+            // 🔧 确保ASR已停止（识别完成时应该已经停止了）
+            Log.d(TAG, "TTS开始前确认ASR停止状态")
+            onStopRecording()
+            
+            Log.d(TAG, "开始TTS播放")
+            
+            // 使用实时TTS服务合成并播放
+            val result = realtimeVoiceService.synthesizeAndPlay(text)
+            
+            result.fold(
+                onSuccess = {
+                    Log.d(TAG, "实时TTS开始成功")
+                    // TTS状态监听会自动处理状态变化
                 },
                 onFailure = { error ->
-                    Log.e(TAG, "语音合成失败: ${error.message}")
+                    Log.e(TAG, "实时TTS失败: ${error.message}")
                     _callState.value = VoiceCallState.Error("语音合成失败，请重试")
-                    onUserSpeaking()
+                    
+                    // 根据用户静音状态决定下一步
+                    if (isUserMuted) {
+                        _callState.value = VoiceCallState.Muted
+                    } else {
+                        onUserSpeaking()
+                    }
                 }
             )
         } catch (e: Exception) {
-            Log.e(TAG, "语音合成过程出错: ${e.message}")
+            Log.e(TAG, "实时TTS过程出错: ${e.message}")
             _callState.value = VoiceCallState.Error("语音合成失败，请重试")
-            onUserSpeaking()
-        }
-    }
-    
-    /**
-     * 播放音频文件
-     */
-    private fun playAudioFile(audioFile: File) {
-        // 采用SpeechRepository的播放方法
-        speechRepository.playAudio(
-            audioFilePath = audioFile.absolutePath,
-            onStart = {
-                Log.d(TAG, "开始播放AI回复")
-            },
-            onComplete = {
-                Log.d(TAG, "AI回复播放完成")
-                
-                // 检查当前状态是否是AIAnswering且用户主动静音
-                val isUserMuted = if (_callState.value is VoiceCallState.AIAnswering) {
-                    (_callState.value as VoiceCallState.AIAnswering).isUserMuted
-                } else {
-                    false
-                }
-                
-                if (isUserMuted) {
-                    // 如果用户主动静音，保持静音状态
-                    Log.d(TAG, "用户主动静音，AI回答后保持静音状态")
-                    _callState.value = VoiceCallState.Muted
-                } else {
-                    // 用户未静音，回到用户说话状态
-                    _callState.value = VoiceCallState.UserSpeaking
-                    onUserSpeaking()
-                }
-            },
-            onError = { error ->
-                Log.e(TAG, "播放AI回复失败: $error")
-                _callState.value = VoiceCallState.Error("语音播放失败，请重试")
+            
+            // 根据用户静音状态决定下一步
+            if (isUserMuted) {
+                _callState.value = VoiceCallState.Muted
+            } else {
                 onUserSpeaking()
             }
-        )
+        }
+    }
+
+    /**
+     * 播放AI回复的语音 - 已废弃，现在使用实时TTS
+     * @deprecated 使用 playAIResponseWithRealtimeTTS() 代替
+     */
+    @Deprecated("使用实时TTS代替文件生成方式", ReplaceWith("playAIResponseWithRealtimeTTS()"))
+    private suspend fun playAIResponse(text: String) {
+        Log.w(TAG, "playAIResponse方法已废弃，应使用实时TTS服务")
+        
+        // 为了向后兼容，暂时调用实时TTS
+        playAIResponseWithRealtimeTTS(text, false)
+    }
+    /**
+     * 播放音频文件 - 已废弃，现在使用实时TTS
+     * @deprecated 使用实时TTS服务代替文件播放方式
+     */
+    @Deprecated("使用实时TTS代替文件播放方式")
+    private fun playAudioFile(audioFile: File) {
+        Log.w(TAG, "playAudioFile方法已废弃，应使用实时TTS服务")
+        // 该方法已不再使用，保留仅为兼容性
     }
     
     /**
@@ -366,6 +671,14 @@ class VoiceCallViewModel(
             val aiState = _callState.value as VoiceCallState.AIAnswering
             val newMuteState = forceMute ?: !aiState.isUserMuted
             _callState.value = VoiceCallState.AIAnswering(aiState.text, isUserMuted = newMuteState)
+            
+            // 如果设置为静音，确保停止ASR
+            if (newMuteState) {
+                viewModelScope.launch {
+                    Log.d(TAG, "AI回答期间用户静音，停止ASR")
+                    realtimeVoiceService.stopRecognition()
+                }
+            }
             return
         }
         
@@ -389,7 +702,11 @@ class VoiceCallViewModel(
             else -> {
                 // 设置静音
                 _callState.value = VoiceCallState.Muted
-                // 录音在Coordinator中停止
+                // 停止ASR
+                viewModelScope.launch {
+                    Log.d(TAG, "用户静音，停止ASR")
+                    realtimeVoiceService.stopRecognition()
+                }
             }
         }
     }
@@ -398,13 +715,59 @@ class VoiceCallViewModel(
      * 中断AI的回答
      */
     fun interruptAIResponse() {
-        if (_callState.value is VoiceCallState.AIAnswering) {
-            // 停止语音播放
-            speechRepository.stopAudio()
+        viewModelScope.launch {
+            // 停止当前的TTS合成和播放
+            realtimeVoiceService.stopSynthesis()
             
-            // 回到用户说话状态
+            // 立即回到用户说话状态，确保ASR重启
             _callState.value = VoiceCallState.UserSpeaking
-            onUserSpeaking()
+            
+            // 延迟后再次确认状态（防止状态竞争）
+            kotlinx.coroutines.delay(200)
+            if (_callState.value is VoiceCallState.UserSpeaking) {
+                Log.d(TAG, "中断AI回答后确认ASR状态")
+                onUserSpeaking()
+            }
+        }
+    }
+    
+    /**
+     * 中断处理（用于按钮回调）
+     */
+    fun onInterrupt() {
+        interruptAIResponse()
+    }
+    
+    /**
+     * 结束通话
+     */
+    fun onEndCall() {
+        viewModelScope.launch {
+            // 停止所有TTS相关操作
+            realtimeVoiceService.stopRecognition()
+            realtimeVoiceService.stopSynthesis()
+            
+            // 设置为静音状态
+            _callState.value = VoiceCallState.Muted
+        }
+    }
+    
+    /**
+     * 静音/取消静音
+     */
+    fun onMuteToggle() {
+        when (_callState.value) {
+            is VoiceCallState.Muted -> {
+                _callState.value = VoiceCallState.UserSpeaking
+            }
+            else -> {
+                viewModelScope.launch {
+                    // 停止当前操作
+                    realtimeVoiceService.stopRecognition()
+                    realtimeVoiceService.stopSynthesis()
+                    _callState.value = VoiceCallState.Muted
+                }
+            }
         }
     }
     
@@ -412,10 +775,18 @@ class VoiceCallViewModel(
      * 清理资源
      */
     fun cleanup() {
-        // 停止语音播放
-        speechRepository.stopAudio()
+        viewModelScope.launch {
+            // 强制停止ASR和TTS
+            Log.d(TAG, "强制停止ASR和TTS服务")
+            realtimeVoiceService.stopRecognition()
+            realtimeVoiceService.stopSynthesis()
+            
+            // 释放实时TTS服务
+            realtimeVoiceService.release()
+        }
         
-        // 释放资源
+        // 停止传统语音播放（兼容性）
+        speechRepository.stopAudio()
         speechRepository.releaseMediaPlayer()
     }
     
