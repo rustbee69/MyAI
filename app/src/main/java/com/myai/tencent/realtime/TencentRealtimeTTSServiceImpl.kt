@@ -390,9 +390,13 @@ class TencentRealtimeTTSServiceImpl(
                 return Result.failure(Exception("语音合成正在进行中"))
             }
             
-            if (text.isBlank()) {
-                Log.w(TAG, "合成文本为空")
-                return Result.failure(Exception("合成文本不能为空"))
+            // 🔧 增强文本验证：不仅检查空白，还要检查是否包含有效内容
+            if (!isValidTtsText(text)) {
+                Log.w(TAG, "TTS文本无效，跳过合成: '$text'")
+                // 对于无效文本，直接返回成功并触发完成回调
+                // 这样可以让流式播放正常继续，而不会因为单个无效句子中断整个流程
+                _stateFlow.value = RealtimeVoiceState.Idle
+                return Result.success(Unit)
             }
             
             // 🔧 确保ASR完全停止（应该在RecognitionCompleted时已经停止）
@@ -751,5 +755,29 @@ class TencentRealtimeTTSServiceImpl(
             isRecognizing.get() -> "ASR正在识别中"
             else -> "ASR客户端已初始化但未运行"
         }
+    }
+    
+    /**
+     * 验证TTS文本是否有效
+     * 与ViewModel的isValidSentence逻辑保持一致
+     */
+    private fun isValidTtsText(text: String): Boolean {
+        if (text.isBlank()) {
+            return false
+        }
+        
+        // 🔧 修复：放宽验证条件，只检查是否包含有意义的字符
+        val hasValidContent = text.any { char ->
+            char.isLetterOrDigit() || char.code >= 0x4E00 && char.code <= 0x9FFF // 中文字符范围
+        }
+        
+        if (!hasValidContent) {
+            Log.d(TAG, "TTS文本无效（仅包含标点符号）: '$text'")
+            return false
+        }
+        
+        // 🔧 修复：降低最小长度要求，只要有1个有效字符就播放
+        Log.d(TAG, "TTS文本有效: '$text'")
+        return true
     }
 }

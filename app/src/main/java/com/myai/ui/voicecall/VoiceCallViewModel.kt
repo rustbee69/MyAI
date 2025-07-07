@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * 语音通话ViewModel - 集成腾讯实时TTS
@@ -57,6 +58,11 @@ class VoiceCallViewModel(
     private var lastProcessedText: String = ""
     private var lastProcessedTime: Long = 0L
     
+    // 🔧 流式TTS播放队列管理
+    private val ttsQueue = mutableListOf<String>()
+    private var isTtsPlaying = AtomicBoolean(false)
+    private var isStreamingComplete = AtomicBoolean(false)
+    
     /**
      * 获取当前状态
      */
@@ -91,17 +97,9 @@ class VoiceCallViewModel(
                                 // 不做任何状态变更，避免干扰AI处理流程
                             }
                             is VoiceCallState.AIAnswering -> {
-                                // AI播放完成，根据用户静音状态决定下一步
-                                val isUserMuted = currentState.isUserMuted
-                                
-                                if (isUserMuted) {
-                                    _callState.value = VoiceCallState.Muted
-                                } else {
-                                    // TTS播放完成，重新启动用户说话状态
-                                    Log.d(TAG, "TTS播放完成，切换到用户说话状态")
-                                    _callState.value = VoiceCallState.UserSpeaking
-                                    // 注意：不在这里直接启动ASR，让Coordinator处理
-                                }
+                                // 🔧 流式TTS：AI播放完成，调用TTS完成回调
+                                Log.d(TAG, "TTS播放完成，触发流式TTS完成回调")
+                                onTtsPlaybackComplete()
                             }
                             is VoiceCallState.UserSpeaking -> {
                                 // 🔧 如果当前是用户说话状态，ASR变为Idle，说明识别完成但可能无有效文本
@@ -213,7 +211,7 @@ class VoiceCallViewModel(
                 conversationRepository.sendMessageWithEventSource(
                     convId,
                     content = recognizedText,
-                    streamOutput = false,
+                    streamOutput = true,  // 🔧 改为流式输出
                     useFastModel = true  // 语音通话场景使用快速模型
                 )
                     .collect { event ->
@@ -242,6 +240,10 @@ class VoiceCallViewModel(
                             MessageEventType.ASSISTANT_MESSAGE_START -> {
                                 // 助手消息开始
                                 Log.d(TAG, "助手消息开始: ${event.id}")
+                                
+                                // 🔧 流式TTS初始化
+                                initializeStreamingTTS()
+                                
                                 // 更新助手消息ID
                                 if (event.id != null) {
                                     assistantMessageId = event.id
@@ -249,7 +251,7 @@ class VoiceCallViewModel(
                             }
                             
                             MessageEventType.ASSISTANT_MESSAGE_DELTA -> {
-                                // 收到内容片段
+                                // 收到内容片段 - 服务端已经分好句，每次返回一个完整句子
                                 event.content?.let { content ->
                                     assistantContent.append(content)
                                     // 更新UI状态显示正在接收的内容
@@ -259,6 +261,9 @@ class VoiceCallViewModel(
                                         text = assistantContent.toString(),
                                         isUserMuted = userMuted
                                     )
+                                    
+                                    // 🔧 流式TTS：直接处理完整句子，无需分句
+                                    processCompleteSentence(content)
                                 }
                             }
                             
@@ -279,10 +284,8 @@ class VoiceCallViewModel(
                                     isUserMuted = userMuted
                                 )
                                 
-                                // 使用实时TTS合成并播放
-                                viewModelScope.launch {
-                                    playAIResponseWithRealtimeTTS(finalContent, userMuted)
-                                }
+                                // 🔧 流式TTS：标记完成，让TTS队列播放完后重启ASR
+                                markStreamingComplete()
                                 
                                 // 重置状态
                                 assistantContent.clear()
@@ -473,7 +476,7 @@ class VoiceCallViewModel(
                 conversationRepository.sendMessageWithEventSource(
                     convId,
                     content = content,
-                    streamOutput = false,
+                    streamOutput = true,  // 🔧 改为流式输出
                     useFastModel = true  // 语音通话场景使用快速模型
                 )
                     .collect { event ->
@@ -502,6 +505,10 @@ class VoiceCallViewModel(
                             MessageEventType.ASSISTANT_MESSAGE_START -> {
                                 // 助手消息开始
                                 Log.d(TAG, "助手消息开始: ${event.id}")
+                                
+                                // 🔧 流式TTS初始化
+                                initializeStreamingTTS()
+                                
                                 // 更新助手消息ID
                                 if (event.id != null) {
                                     assistantMessageId = event.id
@@ -509,9 +516,13 @@ class VoiceCallViewModel(
                             }
                             
                             MessageEventType.ASSISTANT_MESSAGE_DELTA -> {
-                                // 收到内容片段
+                                // 收到内容片段 - 服务端已经分好句，每次返回一个完整句子
                                 event.content?.let { content ->
                                     assistantContent.append(content)
+                                    
+                                    // 🔧 流式TTS：直接处理完整句子，无需分句
+                                    processCompleteSentence(content)
+                                    
                                     // 更新UI状态显示正在接收的内容
                                     // 保留用户的静音状态
                                     val userMuted = _callState.value is VoiceCallState.Muted
@@ -539,10 +550,8 @@ class VoiceCallViewModel(
                                     isUserMuted = userMuted
                                 )
                                 
-                                // 使用实时TTS合成并播放
-                                viewModelScope.launch {
-                                    playAIResponseWithRealtimeTTS(finalContent, userMuted)
-                                }
+                                // 🔧 流式TTS：标记完成，让TTS队列播放完后重启ASR
+                                markStreamingComplete()
                                 
                                 // 重置状态
                                 assistantContent.clear()
@@ -793,5 +802,178 @@ class VoiceCallViewModel(
     override fun onCleared() {
         super.onCleared()
         cleanup()
+    }
+    
+    // 🔧 流式TTS相关方法
+    
+    /**
+     * 初始化流式TTS
+     */
+    private fun initializeStreamingTTS() {
+        Log.d(TAG, "初始化流式TTS")
+        ttsQueue.clear()
+        isTtsPlaying.set(false)
+        isStreamingComplete.set(false)
+    }
+    
+    /**
+     * 处理完整句子 - 简化处理，信任服务端分句结果
+     */
+    private fun processCompleteSentence(sentence: String) {
+        val trimmedSentence = sentence.trim()
+        Log.d(TAG, "收到内容: '$trimmedSentence' (长度: ${trimmedSentence.length})")
+        
+        if (trimmedSentence.isEmpty()) {
+            Log.d(TAG, "忽略空内容")
+            return
+        }
+        
+        // 🔧 修复：简化处理逻辑，服务端已经保证每个delta是完整句子
+        // 不再区分完整句子和片段，直接处理所有非空内容
+        if (isValidSentence(trimmedSentence)) {
+            Log.d(TAG, "添加句子到TTS队列: '$trimmedSentence'")
+            addToTtsQueue(trimmedSentence)
+        } else {
+            Log.d(TAG, "忽略无效句子: '$trimmedSentence'")
+        }
+    }
+    
+
+    /**
+     * 检查是否是有效的句子（用于TTS播放）
+     */
+    private fun isValidSentence(sentence: String): Boolean {
+        if (sentence.isBlank()) {
+            return false
+        }
+        
+        // 🔧 修复：放宽验证条件，只检查是否包含有意义的字符
+        val hasValidContent = sentence.any { char ->
+            char.isLetterOrDigit() || char.code >= 0x4E00 && char.code <= 0x9FFF // 中文字符范围
+        }
+        
+        if (!hasValidContent) {
+            Log.d(TAG, "过滤无效句子（仅包含标点符号）: '$sentence'")
+            return false
+        }
+        
+        // 🔧 修复：降低最小长度要求，只要有1个有效字符就播放
+        Log.d(TAG, "有效句子: '$sentence'")
+        return true
+    }
+    
+    /**
+     * 添加句子到TTS播放队列
+     */
+    private fun addToTtsQueue(sentence: String) {
+        synchronized(ttsQueue) {
+            ttsQueue.add(sentence)
+            Log.d(TAG, "句子加入TTS队列: $sentence, 队列大小: ${ttsQueue.size}")
+        }
+        
+        // 如果当前没有在播放，开始播放队列
+        playNextInQueue()
+    }
+    
+    /**
+     * 播放队列中的下一个句子
+     */
+    private fun playNextInQueue() {
+        if (isTtsPlaying.get()) {
+            Log.d(TAG, "TTS正在播放中，等待当前句子播放完成")
+            return
+        }
+        
+        val nextSentence: String?
+        synchronized(ttsQueue) {
+            nextSentence = if (ttsQueue.isNotEmpty()) ttsQueue.removeAt(0) else null
+        }
+        
+        nextSentence?.let { sentence ->
+            Log.d(TAG, "开始播放下一个句子: $sentence")
+            isTtsPlaying.set(true)
+            
+            viewModelScope.launch {
+                try {
+                    val userMuted = _callState.value is VoiceCallState.Muted
+                    playAIResponseWithRealtimeTTS(sentence, userMuted)
+                } catch (e: Exception) {
+                    Log.e(TAG, "播放句子失败: ${e.message}", e)
+                    isTtsPlaying.set(false)
+                    // 继续播放下一个句子
+                    playNextInQueue()
+                }
+            }
+        }
+    }
+    
+    /**
+     * TTS播放完成回调
+     */
+    private fun onTtsPlaybackComplete() {
+        Log.d(TAG, "TTS播放完成，检查队列和流式状态")
+        isTtsPlaying.set(false)
+        
+        // 检查是否还有待播放的句子
+        val queueSize = synchronized(ttsQueue) { ttsQueue.size }
+        val streamComplete = isStreamingComplete.get()
+        
+        Log.d(TAG, "队列剩余: $queueSize, 流式完成: $streamComplete")
+        
+        if (queueSize > 0) {
+            Log.d(TAG, "继续播放队列中的下一个句子")
+            playNextInQueue()
+        } else if (streamComplete) {
+            // 流式完成且队列为空，重启ASR
+            Log.d(TAG, "所有句子播放完成，准备重启ASR")
+            
+            // 检查用户静音状态
+            val currentState = _callState.value
+            val userMuted = when (currentState) {
+                is VoiceCallState.Muted -> true
+                is VoiceCallState.AIAnswering -> currentState.isUserMuted
+                else -> false
+            }
+            
+            Log.d(TAG, "当前状态: $currentState, 用户静音: $userMuted")
+            
+            // 🔧 修复：无论用户是否静音，都要明确设置状态并重启ASR
+            if (!userMuted) {
+                Log.d(TAG, "用户未静音，重启ASR到用户说话状态")
+                // 延迟一下确保TTS完全停止
+                viewModelScope.launch {
+                    kotlinx.coroutines.delay(300)
+                    Log.d(TAG, "延迟后重启ASR")
+                    onUserSpeaking()
+                }
+            } else {
+                Log.d(TAG, "用户已静音，设置为静音状态")
+                _callState.value = VoiceCallState.Muted
+            }
+        } else {
+            Log.d(TAG, "等待更多句子或流式完成信号")
+        }
+    }
+    
+    /**
+     * 标记流式响应完成
+     */
+    private fun markStreamingComplete() {
+        Log.d(TAG, "标记流式响应完成")
+        isStreamingComplete.set(true)
+        
+        // 检查当前状态
+        val playing = isTtsPlaying.get()
+        val queueSize = synchronized(ttsQueue) { ttsQueue.size }
+        
+        Log.d(TAG, "流式完成时状态 - TTS播放中: $playing, 队列大小: $queueSize")
+        
+        // 如果当前没有在播放且队列为空，立即重启ASR
+        if (!playing && queueSize == 0) {
+            Log.d(TAG, "流式完成且无播放任务，立即触发ASR重启")
+            onTtsPlaybackComplete()
+        } else {
+            Log.d(TAG, "流式完成但仍有播放任务，等待播放完成")
+        }
     }
 }

@@ -34,7 +34,7 @@ object TencentRealtimeASRConfig {
     // 音频配置
     const val SLICE_TIME = 40       // 分片时间(ms), 必须是20的整倍数, 范围40-5000
     const val SILENT_DETECT_TIMEOUT = true // 开启静音检测 - 这对自动停止识别很重要
-    const val AUDIO_FLOW_SILENCE_TIMEOUT = 4000 // 静音检测超时时间(ms) - 2秒静默后自动停止
+    const val AUDIO_FLOW_SILENCE_TIMEOUT = 2000 // 静音检测超时时间(ms) - 2秒静默后自动停止
     const val MIN_VOLUME_CALLBACK_TIME = 80     // 音量回调时间(ms)
     const val IS_COMPRESS = true    // 是否压缩音频，推荐开启
     const val SAVE_AUDIO_FILES = false // 是否保存音频文件到本地
