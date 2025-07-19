@@ -14,7 +14,7 @@ object TencentRealtimeTTSConfig {
     // 音频参数
     const val CODEC = "pcm"  // 音频格式：pcm或mp3
     const val SAMPLE_RATE = 16000  // 采样率：8000/16000/24000
-    const val VOICE_TYPE = 1001  // 音色ID：1001=智瑜，1002=智聆，1003=智美等
+    const val VOICE_TYPE = 502001  // 音色ID：1001=智瑜，1002=智聆，1003=智美等  502001=智小柔
     const val SPEED = 0f  // 语速 (-2到6)：-2=0.6倍，0=1.0倍，2=1.5倍
     const val VOLUME = 0f  // 音量 (-10到10)：0=正常音量
     const val ENABLE_SUBTITLE = true  // 是否开启时间戳功能
