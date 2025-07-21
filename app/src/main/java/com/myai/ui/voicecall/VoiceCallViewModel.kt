@@ -74,8 +74,24 @@ class VoiceCallViewModel(
     // 当前会话ID
     private var conversationId: String? = null
     
+    // 🚀 权限检查回调 - 简化版本
+    private var permissionCheckCallback: (() -> Unit)? = null
+    
+    /**
+     * 设置权限检查回调（页面初始化时调用）
+     */
+    fun setPermissionCheckCallback(callback: () -> Unit) {
+        permissionCheckCallback = callback
+        Log.d(TAG, "设置权限检查回调")
+    }
+    
     // 初始化
     init {
+        // 🚀 方案2：进入页面loading，先检查权限，有权限再创建会话
+        // 保持Loading状态，准备检查权限
+        _uiState.value = VoiceCallUiState.Loading
+        Log.d(TAG, "页面初始化，保持Loading状态等待权限检查")
+        
         // 初始化实时TTS服务
         viewModelScope.launch {
             realtimeVoiceService.initialize()
@@ -84,6 +100,13 @@ class VoiceCallViewModel(
         // 监听实时TTS状态
         viewModelScope.launch {
             realtimeVoiceService.observeState().collectLatest { ttsState ->
+                // 🔧 只有在会话准备好后才响应ASR状态变化，避免初始化时的误触发
+                if (conversationId == null && ttsState !is RealtimeVoiceState.Idle && 
+                    ttsState !is RealtimeVoiceState.Error) {
+                    Log.d(TAG, "会话未准备好，忽略ASR状态变化: $ttsState")
+                    return@collectLatest
+                }
+                
                 when (ttsState) {
                     is RealtimeVoiceState.Idle -> {
                         // ASR变为Idle状态的处理逻辑
@@ -156,19 +179,31 @@ class VoiceCallViewModel(
             }
         }
         
-        createConversation()
-        
         // 监听通话状态变化并更新UI状态
         viewModelScope.launch {
             callState.collectLatest { state ->
-                // 无论什么状态，都使用Success包装，不再使用Error状态
-                _uiState.value = VoiceCallUiState.Success(state)
+                Log.d(TAG, "状态变化: $state")
+                
+                // 🔧 只有在非Loading的UiState下才更新为Success，保持Loading优先级
+                val currentUiState = _uiState.value
+                if (currentUiState !is VoiceCallUiState.Loading || state is VoiceCallState.Error) {
+                    Log.d(TAG, "更新UI状态为Success: $state")
+                    _uiState.value = VoiceCallUiState.Success(state)
+                } else {
+                    Log.d(TAG, "保持Loading状态，当前callState: $state")
+                }
                 
                 // 对于Error状态，显示Toast提示
                 if (state is VoiceCallState.Error) {
                     Toast.makeText(appContext, state.message, Toast.LENGTH_SHORT).show()
                 }
             }
+        }
+        
+        // 🚀 延迟一下再开始权限检查流程，让UI先初始化完成
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(100)
+            startPermissionCheckFlow()
         }
     }
     
@@ -334,11 +369,46 @@ class VoiceCallViewModel(
     }
     
     /**
+     * 🚀 方案2：开始权限检查流程
+     */
+    private fun startPermissionCheckFlow() {
+        Log.d(TAG, "开始权限检查流程，保持Loading状态")
+        // 确保保持Loading状态
+        _uiState.value = VoiceCallUiState.Loading
+        // 通知UI层进行权限检查
+        permissionCheckCallback?.invoke()
+    }
+    
+    /**
+     * 🚀 权限检查通过后，创建会话并开始使用
+     */
+    fun onPermissionGranted() {
+        Log.d(TAG, "权限检查通过，开始创建会话")
+        // 保持Loading状态直到会话创建完成
+        _uiState.value = VoiceCallUiState.Loading
+        createConversation()
+    }
+    
+    /**
+     * 🚀 权限被拒绝，显示错误状态
+     */
+    fun onPermissionDenied(isNeverAskAgain: Boolean = false) {
+        Log.d(TAG, "权限被拒绝，isNeverAskAgain: $isNeverAskAgain")
+        val errorMessage = if (isNeverAskAgain) {
+            "语音通话需要麦克风权限，请在设置中手动开启"
+        } else {
+            "语音通话需要麦克风权限才能使用"
+        }
+        _callState.value = VoiceCallState.Error(errorMessage)
+        _uiState.value = VoiceCallUiState.Success(_callState.value)
+    }
+    
+    /**
      * 创建新的会话
      */
     private fun createConversation() {
         viewModelScope.launch {
-            _uiState.value = VoiceCallUiState.Loading
+            Log.d(TAG, "开始创建会话")
             
             val result = conversationRepository.createConversation(
                 "Voice Chat ${
@@ -347,14 +417,23 @@ class VoiceCallViewModel(
             )
             if (result.isSuccess) {
                 conversationId = result.getOrNull()?.id
-                // 不自动切换状态，保持当前状态
-                // 只有在权限被授予时才会通过Coordinator切换到UserSpeaking
+                Log.d(TAG, "✅ 会话创建成功，conversationId: $conversationId")
+                
+                // � 会话创建成功后，自动进入用户说话状态开始录音
+                Log.d(TAG, "会话准备完成，自动进入UserSpeaking状态开始录音")
+                _callState.value = VoiceCallState.UserSpeaking
+                // 🚀 明确更新UI状态为Success，结束Loading状态
                 _uiState.value = VoiceCallUiState.Success(_callState.value)
+                Log.d(TAG, "UI状态更新为Success，开始录音")
             } else {
                 val errorMsg = result.exceptionOrNull()?.message ?: "Failed to create conversation"
+                Log.e(TAG, "❌ 会话创建失败: $errorMsg")
+                
                 // 显示Toast提示错误
                 Toast.makeText(appContext, errorMsg, Toast.LENGTH_SHORT).show()
-                // 仍然使用Success状态，不再使用Error状态
+                
+                // 🔧 失败时设置为错误状态
+                _callState.value = VoiceCallState.Error("会话创建失败: $errorMsg")
                 _uiState.value = VoiceCallUiState.Success(_callState.value)
             }
         }
@@ -364,6 +443,12 @@ class VoiceCallViewModel(
      * 开始语音识别
      */
     fun onStartRecording() {
+        // 🔧 修复：检查会话是否准备好
+        if (conversationId == null) {
+            Log.w(TAG, "会话未准备好，无法启动ASR")
+            return
+        }
+        
         if (_callState.value is VoiceCallState.Muted) {
             Log.d(TAG, "当前处于静音状态，不启动ASR")
             return
@@ -423,6 +508,14 @@ class VoiceCallViewModel(
      * 设置用户说话状态
      */
     fun onUserSpeaking() {
+        Log.d(TAG, "🔧 onUserSpeaking调用，conversationId: $conversationId")
+        // 🔧 修复：检查会话是否准备好
+        if (conversationId == null) {
+            Log.w(TAG, "会话未准备好，无法切换到用户说话状态")
+            return
+        }
+        
+        Log.d(TAG, "🔧 设置状态为UserSpeaking")
         _callState.value = VoiceCallState.UserSpeaking
     }
     
@@ -671,6 +764,8 @@ class VoiceCallViewModel(
      * @param isUserInitiated 是否是用户主动静音，默认为false
      */
     fun toggleMute(forceMute: Boolean? = null, isUserInitiated: Boolean = false) {
+        Log.d(TAG, "🔧 toggleMute调用: forceMute=$forceMute, isUserInitiated=$isUserInitiated, 当前状态=${_callState.value}")
+        
         // 如果在AI回答中且不是强制设置，则特殊处理
         if (_callState.value is VoiceCallState.AIAnswering) {
             if (forceMute == null && !isUserInitiated) {
@@ -694,22 +789,26 @@ class VoiceCallViewModel(
         when {
             // 强制设置为静音
             forceMute == true -> {
+                Log.d(TAG, "🔧 强制设置为静音")
                 _callState.value = VoiceCallState.Muted
             }
             // 强制设置为非静音
             forceMute == false -> {
+                Log.d(TAG, "🔧 强制设置为非静音，切换到UserSpeaking")
                 _callState.value = VoiceCallState.UserSpeaking
                 onUserSpeaking()
             }
             // 普通切换
             _callState.value is VoiceCallState.Muted -> {
                 // 取消静音
+                Log.d(TAG, "🔧 从静音切换到UserSpeaking")
                 _callState.value = VoiceCallState.UserSpeaking
                 onUserSpeaking()
             }
             
             else -> {
                 // 设置静音
+                Log.d(TAG, "🔧 设置为静音")
                 _callState.value = VoiceCallState.Muted
                 // 停止ASR
                 viewModelScope.launch {

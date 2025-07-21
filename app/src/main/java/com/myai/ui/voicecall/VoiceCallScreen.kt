@@ -104,7 +104,7 @@ fun VoiceCallScreen(
                 ) {
                     CircularProgressIndicator()
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text("Initializing voice call...")
+                    Text("Initializing...")
                 }
             }
             

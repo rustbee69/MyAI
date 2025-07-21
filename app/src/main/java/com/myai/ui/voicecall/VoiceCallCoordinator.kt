@@ -68,6 +68,34 @@ class VoiceCallCoordinator(
         // 初始化ViewModel
         viewModel.setContext(context)
     }
+    
+    /**
+     * 权限检查通过，创建会话
+     */
+    fun onPermissionGranted() {
+        Log.d(TAG, "权限检查通过，通知ViewModel创建会话")
+        // 🚀 重要：权限通过后，重置权限相关标志
+        isMutedDueToPermission = false
+        _isUserInitiatedMute = false
+        Log.d(TAG, "重置权限标志：isMutedDueToPermission=false, isUserInitiatedMute=false")
+        viewModel.onPermissionGranted()
+    }
+    
+    /**
+     * 权限被拒绝，显示错误状态
+     */
+    fun onPermissionDenied(isNeverAskAgain: Boolean) {
+        Log.d(TAG, "权限被拒绝，isNeverAskAgain: $isNeverAskAgain")
+        isMutedDueToPermission = true
+        viewModel.onPermissionDenied(isNeverAskAgain)
+    }
+    
+    /**
+     * 设置权限检查回调（会话准备好后调用）
+     */
+    fun setPermissionCheckCallback(callback: () -> Unit) {
+        viewModel.setPermissionCheckCallback(callback)
+    }
 
     /**
      * 初始化协调器，应在UI准备好后调用
@@ -144,8 +172,8 @@ class VoiceCallCoordinator(
             }
         }
 
-        // 检查初始权限状态
-        checkInitialPermissionState()
+        // 🚀 新流程：不再自动检查权限状态，由ViewModel的权限流程控制
+        // checkInitialPermissionState() // 移除自动权限检查
     }
 
     /**

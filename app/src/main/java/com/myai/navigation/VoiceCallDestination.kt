@@ -62,9 +62,17 @@ class VoiceCallDestination : Screen {
         val permissionLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission()
         ) { isGranted ->
-            // 将权限结果传递给Coordinator
+            // 🔧 权限请求完成后设置hasAskedForPermission标志
             Log.d(TAG, "权限请求结果: $isGranted")
-            coordinator.onPermissionResult(isGranted)
+            coordinator.setAskedForPermission(true)
+            
+            if (isGranted) {
+                // 权限授予，创建会话并开始使用
+                coordinator.onPermissionGranted()
+            } else {
+                // 权限被拒绝，显示错误状态
+                coordinator.onPermissionDenied(false)
+            }
         }
         
         // 权限请求对话框状态
@@ -137,41 +145,39 @@ class VoiceCallDestination : Screen {
             modifier = Modifier.fillMaxSize()
         )
         
-        // 在UI加载完成后检查录音权限
+        // 🚀 方案2：进入页面后立即进行权限检查，有权限再创建会话
         LaunchedEffect(Unit) {
-            // 添加小延迟，确保UI先完全加载
-            delay(300)
-            Log.d(TAG, "检查录音权限")
-            when (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)) {
-                PackageManager.PERMISSION_GRANTED -> {
-                    // 已有权限，直接请求开始录音
-                    Log.d(TAG, "已有录音权限，开始录音")
-                    coordinator.onPermissionResult(true)
-                }
-                else -> {
-                    // 用户需要授予权限
-                    Log.d(TAG, "没有录音权限，需要请求")
-                    val activity = context as? Activity
-                    if (activity != null && ActivityCompat.shouldShowRequestPermissionRationale(
-                            activity, Manifest.permission.RECORD_AUDIO
-                        )
-                    ) {
-                        // 用户之前拒绝过，但没有选择"不再询问"
-                        Log.d(TAG, "用户之前拒绝过，显示权限说明对话框")
-                        showPermissionDialog = true
-                    } else if (coordinator.hasAskedForPermission) {
-                        // 用户之前已经拒绝并选择了"不再询问"
-                        Log.d(TAG, "用户已选择不再询问，显示设置对话框")
-                        showSettingsDialog = true
-                        // 通知权限被拒绝，并显示错误（因为用户已选择"不再询问"）
-                        coordinator.onPermissionResult(false, true)
-                    } else {
-                        // 首次进入页面，显示我们的权限对话框
-                        Log.d(TAG, "首次请求权限，显示权限对话框")
-                        showPermissionDialog = true
+            coordinator.setPermissionCheckCallback {
+                Log.d(TAG, "开始权限检查流程")
+                when (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)) {
+                    PackageManager.PERMISSION_GRANTED -> {
+                        // 已有权限，直接创建会话并开始使用
+                        Log.d(TAG, "已有录音权限，创建会话")
+                        coordinator.onPermissionGranted()
                     }
-                    // 仅在不再询问时调用权限被拒绝的处理
-                    // 其他情况下等待用户选择
+                    else -> {
+                        // 用户需要授予权限
+                        Log.d(TAG, "没有录音权限，需要请求")
+                        val activity = context as? Activity
+                        if (activity != null && ActivityCompat.shouldShowRequestPermissionRationale(
+                                activity, Manifest.permission.RECORD_AUDIO
+                            )
+                        ) {
+                            // 用户之前拒绝过，但没有选择"不再询问"
+                            Log.d(TAG, "用户之前拒绝过，显示权限说明对话框")
+                            showPermissionDialog = true
+                        } else if (coordinator.hasAskedForPermission) {
+                            // 用户之前已经拒绝并选择了"不再询问"
+                            Log.d(TAG, "用户已选择不再询问，显示设置对话框")
+                            showSettingsDialog = true
+                            // 直接设置为错误状态
+                            coordinator.onPermissionDenied(true)
+                        } else {
+                            // 首次进入页面，显示我们的权限对话框
+                            Log.d(TAG, "首次请求权限，显示权限对话框")
+                            showPermissionDialog = true
+                        }
+                    }
                 }
             }
         }
@@ -187,7 +193,10 @@ class VoiceCallDestination : Screen {
                     TextButton(onClick = {
                         Log.d(TAG, "点击授予权限按钮")
                         showPermissionDialog = false
-                        coordinator.setAskedForPermission(true)
+                        
+                        // 🔧 修复：不要在点击时立即设置hasAskedForPermission
+                        // 应该在权限请求结果回调中设置
+                        // coordinator.setAskedForPermission(true) // 移除这行
                         
                         // 检查当前权限状态
                         val activity = context as? Activity
@@ -204,13 +213,14 @@ class VoiceCallDestination : Screen {
                             ) && coordinator.hasAskedForPermission
                         ) {
                             // 只有当之前请求过权限且用户选择了"不再询问"才显示设置引导对话框
-                            Log.d(TAG, "用户已在设置中拒绝权限，显示设置引导对话框")
+                            Log.d(TAG, "用户之前拒绝过权限且选择不再询问，显示设置引导对话框")
                             showSettingsDialog = true  // 显示设置引导对话框
                         } else {
                             // 正常请求权限
                             try {
+                                Log.d(TAG, "准备请求权限")
                                 permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                Log.d(TAG, "成功调用权限请求")
+                                Log.d(TAG, "权限请求已启动")
                             } catch (e: Exception) {
                                 Log.e(TAG, "请求权限时出错", e)
                                 Toast.makeText(context, "Permission request failed, please try again", Toast.LENGTH_SHORT).show()
@@ -224,9 +234,8 @@ class VoiceCallDestination : Screen {
                     TextButton(onClick = { 
                         Log.d(TAG, "点击取消按钮")
                         showPermissionDialog = false
-                        // 只通知coordinator保持静音状态，使用特殊标记表明这是用户主动拒绝
-                        // 但不调用可能触发导航的方法
-                        coordinator.setMutedState()
+                        // 用户拒绝权限，显示错误状态
+                        coordinator.onPermissionDenied(false)
                     }) {
                         Text("Cancel")
                     }
@@ -264,8 +273,8 @@ class VoiceCallDestination : Screen {
                     TextButton(onClick = { 
                         Log.d(TAG, "点击取消按钮")
                         showSettingsDialog = false
-                        // 使用安全方法设置静音状态，避免触发导航
-                        coordinator.setMutedState()
+                        // 用户拒绝去设置，显示错误状态
+                        coordinator.onPermissionDenied(true)
                     }) {
                         Text("Cancel")
                     }
