@@ -43,8 +43,8 @@ class OkHttpSSEClient(
     companion object {
         private const val TAG = "OkHttpSSEClient"
         
-        // SSE日志文件路径
-        private const val SSE_LOG_FILE_PATH = "/sdcard/Download/sse_eventsource_debug.log"
+        // SSE日志文件路径 - 使用应用内部存储
+        private const val SSE_LOG_FILE_PATH = "sse_eventsource_debug.log"
     }
     
     private val gson = Gson()
@@ -54,13 +54,13 @@ class OkHttpSSEClient(
      */
     private fun writeToSseLog(message: String) {
         try {
-            val file = File(SSE_LOG_FILE_PATH)
-            file.parentFile?.mkdirs()
+            val context = com.myai.MyAiApp.instance
+            val logFile = File(context.filesDir, SSE_LOG_FILE_PATH)
             
             val timestamp = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault()).format(Date())
             val logEntry = "[$timestamp] $message\n"
             
-            file.appendText(logEntry)
+            logFile.appendText(logEntry)
         } catch (e: Exception) {
             Log.e(TAG, "写入SSE日志文件失败", e)
         }
@@ -71,9 +71,10 @@ class OkHttpSSEClient(
      */
     private fun clearSseLog() {
         try {
-            val file = File(SSE_LOG_FILE_PATH)
-            if (file.exists()) {
-                file.delete()
+            val context = com.myai.MyAiApp.instance
+            val logFile = File(context.filesDir, SSE_LOG_FILE_PATH)
+            if (logFile.exists()) {
+                logFile.delete()
             }
         } catch (e: Exception) {
             Log.e(TAG, "清理SSE日志文件失败", e)

@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicLong
  */
 object SSEPerformanceAnalyzer {
     private const val TAG = "SSEPerformanceAnalyzer"
-    private const val ANALYSIS_LOG_PATH = "/sdcard/Download/sse_performance_analysis.log"
+    private const val ANALYSIS_LOG_PATH = "sse_performance_analysis.log"
     
     // 性能指标计数器
     private val totalBytesReceived = AtomicLong(0)
@@ -187,13 +187,13 @@ object SSEPerformanceAnalyzer {
     
     private fun writeAnalysisLog(message: String) {
         try {
-            val file = File(ANALYSIS_LOG_PATH)
-            file.parentFile?.mkdirs()
+            val context = com.myai.MyAiApp.instance
+            val logFile = File(context.filesDir, ANALYSIS_LOG_PATH)
             
             val timestamp = formatTime(System.currentTimeMillis())
             val logEntry = "[$timestamp] $message\n"
             
-            file.appendText(logEntry)
+            logFile.appendText(logEntry)
         } catch (e: Exception) {
             Log.e(TAG, "写入分析日志失败", e)
         }
@@ -201,9 +201,10 @@ object SSEPerformanceAnalyzer {
     
     private fun clearAnalysisLog() {
         try {
-            val file = File(ANALYSIS_LOG_PATH)
-            if (file.exists()) {
-                file.delete()
+            val context = com.myai.MyAiApp.instance
+            val logFile = File(context.filesDir, ANALYSIS_LOG_PATH)
+            if (logFile.exists()) {
+                logFile.delete()
             }
         } catch (e: Exception) {
             Log.e(TAG, "清理分析日志失败", e)

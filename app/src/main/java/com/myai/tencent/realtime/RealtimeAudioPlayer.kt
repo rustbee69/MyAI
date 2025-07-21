@@ -102,6 +102,7 @@ class RealtimeAudioPlayer(private val context: Context) {
             val track = audioTrack ?: return Result.failure(Exception("AudioTrack未初始化"))
             
             if (!isPlaying.get()) {
+                Log.e(TAG, "未在播放 -> 开始播放")
                 start()
             }
             

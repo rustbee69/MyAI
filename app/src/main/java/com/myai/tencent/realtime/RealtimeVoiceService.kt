@@ -46,10 +46,20 @@ interface RealtimeVoiceService {
     suspend fun stopRecognition(): Result<Unit>
     
     /**
-     * 文字转语音并播放
-     * @param text 要合成的文字
+     * 启动流式语音合成会话
      */
-    suspend fun synthesizeAndPlay(text: String): Result<Unit>
+    suspend fun startStreamingSynthesis(): Result<Unit>
+    
+    /**
+     * 向流式语音合成发送文本
+     * @param text 要合成的文字片段
+     */
+    suspend fun processStreamingText(text: String): Result<Unit>
+    
+    /**
+     * 停止流式语音合成会话
+     */
+    suspend fun stopStreamingSynthesis(): Result<Unit>
     
     /**
      * 停止语音合成

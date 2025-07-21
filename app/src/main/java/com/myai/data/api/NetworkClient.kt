@@ -9,6 +9,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 import android.util.Log
+import com.myai.MyAiApp
 import com.myai.data.session.SessionManager
 import com.myai.debug.SSEPerformanceAnalyzer
 import java.io.File
@@ -22,7 +23,7 @@ object NetworkClient {
     
     // 网络日志配置
     private const val ENABLE_NETWORK_FILE_LOGGING = true
-    private const val NETWORK_LOG_FILE_PATH = "/sdcard/Download/network_debug.log"
+    private const val NETWORK_LOG_FILE_PATH = "network_debug.log"  // 使用相对路径，存储在应用内部目录
     
     // Cached token (should be set from app after loading from DataStore)
     @Volatile
@@ -39,13 +40,14 @@ object NetworkClient {
         if (!ENABLE_NETWORK_FILE_LOGGING) return
         
         try {
-            val file = File(NETWORK_LOG_FILE_PATH)
-            file.parentFile?.mkdirs()
+            // 使用应用内部存储目录
+            val context = MyAiApp.instance
+            val logFile = File(context.filesDir, NETWORK_LOG_FILE_PATH)
             
             val timestamp = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault()).format(Date())
             val logEntry = "[$timestamp] $message\n"
             
-            file.appendText(logEntry)
+            logFile.appendText(logEntry)
         } catch (e: Exception) {
             Log.e("NetworkClient", "写入网络日志文件失败", e)
         }
@@ -58,9 +60,10 @@ object NetworkClient {
         if (!ENABLE_NETWORK_FILE_LOGGING) return
         
         try {
-            val file = File(NETWORK_LOG_FILE_PATH)
-            if (file.exists()) {
-                file.delete()
+            val context = MyAiApp.instance
+            val logFile = File(context.filesDir, NETWORK_LOG_FILE_PATH)
+            if (logFile.exists()) {
+                logFile.delete()
             }
         } catch (e: Exception) {
             Log.e("NetworkClient", "清理网络日志文件失败", e)

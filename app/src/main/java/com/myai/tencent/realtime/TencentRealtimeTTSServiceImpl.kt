@@ -2,12 +2,12 @@ package com.myai.tencent.realtime
 
 import android.content.Context
 import android.util.Log
-import com.tencent.cloud.realtime.tts.RealTimeSpeechSynthesizer
-import com.tencent.cloud.realtime.tts.RealTimeSpeechSynthesizerListener
-import com.tencent.cloud.realtime.tts.RealTimeSpeechSynthesizerRequest
-import com.tencent.cloud.realtime.tts.SpeechSynthesizerResponse
-import com.tencent.cloud.realtime.tts.core.ws.Credential
-import com.tencent.cloud.realtime.tts.core.ws.SpeechClient
+import com.tencent.cloud.stream.tts.FlowingSpeechSynthesizer
+import com.tencent.cloud.stream.tts.FlowingSpeechSynthesizerListener
+import com.tencent.cloud.stream.tts.FlowingSpeechSynthesizerRequest
+import com.tencent.cloud.stream.tts.SpeechSynthesizerResponse
+import com.tencent.cloud.stream.tts.core.ws.Credential
+import com.tencent.cloud.stream.tts.core.ws.SpeechClient
 import com.tencent.aai.AAIClient
 import com.tencent.aai.audio.data.AudioRecordDataSource
 import com.tencent.aai.auth.LocalCredentialProvider
@@ -26,20 +26,22 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * 腾讯实时TTS和ASR服务实现
+ * 腾讯流式TTS和ASR服务实现
  * 
  * 功能状态:
- * - TTS合成: ✅ 已实现 (使用腾讯云实时TTS SDK)
+ * - TTS合成: ✅ 已实现 (使用腾讯云流式TTS SDK)
  * - 语音识别: ✅ 已实现 (使用腾讯云实时ASR SDK)
  * 
  * 已完成的功能:
- * - 完整的TTS配置和认证
- * - 实时音频流播放
+ * - 完整的流式TTS配置和认证
+ * - 流式文本处理和音频播放
  * - 完整的ASR配置和认证
  * - 实时语音识别和结果回调
  * - 状态管理和错误处理
@@ -47,7 +49,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - 权限管理 (RECORD_AUDIO, INTERNET, ACCESS_NETWORK_STATE)
  * 
  * SDK版本: 
- * - TTS: v2.0.14-20250630-38abef8
+ * - TTS: v2.0.14-20250630-38abef8 (流式TTS)
  * - ASR: realtime-release
  * 
  * 使用说明:
@@ -64,7 +66,7 @@ class TencentRealtimeTTSServiceImpl(
 ) : RealtimeVoiceService {
     
     companion object {
-        private const val TAG = "TencentRealtimeTTS"
+        private const val TAG = "TencentStreamTTS"
         private val speechClient = SpeechClient()
     }
     
@@ -72,8 +74,12 @@ class TencentRealtimeTTSServiceImpl(
     private val isInitialized = AtomicBoolean(false)
     private val isSynthesizing = AtomicBoolean(false)
     private val isRecognizing = AtomicBoolean(false)
-    private var currentSynthesizer: RealTimeSpeechSynthesizer? = null
     private var aaiClient: AAIClient? = null
+    
+    // 🔧 真正的流式TTS会话管理
+    private var streamingSynthesizer: FlowingSpeechSynthesizer? = null
+    private val isStreamingSessionActive = AtomicBoolean(false)
+    private val activeTtsCount = AtomicBoolean(false)
     
     // 用于保存当前识别的最新文本
     private var currentRecognizedText: String = ""
@@ -112,8 +118,8 @@ class TencentRealtimeTTSServiceImpl(
             // 在后台线程中开始识别
             Thread {
                 try {
-                    // 🔧 增加短暂延迟，确保之前的AudioRecord完全释放
-                    Thread.sleep(100)
+                     //🔧 增加短暂延迟，确保之前的AudioRecord完全释放
+                    //Thread.sleep(100)
                     
                     Log.d(TAG, "使用已初始化的AAIClient开始识别")
                     
@@ -383,178 +389,36 @@ class TencentRealtimeTTSServiceImpl(
         }
     }
     
-    override suspend fun synthesizeAndPlay(text: String): Result<Unit> {
-        return try {
-            if (isSynthesizing.get()) {
-                Log.w(TAG, "语音合成正在进行中，忽略新请求")
-                return Result.failure(Exception("语音合成正在进行中"))
-            }
-            
-            // 🔧 增强文本验证：不仅检查空白，还要检查是否包含有效内容
-            if (!isValidTtsText(text)) {
-                Log.w(TAG, "TTS文本无效，跳过合成: '$text'")
-                // 对于无效文本，直接返回成功并触发完成回调
-                // 这样可以让流式播放正常继续，而不会因为单个无效句子中断整个流程
-                _stateFlow.value = RealtimeVoiceState.Idle
-                return Result.success(Unit)
-            }
-            
-            // 🔧 确保ASR完全停止（应该在RecognitionCompleted时已经停止）
-            Log.d(TAG, "TTS开始前确认ASR停止状态")
-            if (isRecognizing.get()) {
-                Log.w(TAG, "TTS开始时ASR仍在运行，强制停止ASR")
-                stopRecognition()
-            }
-            
-            Log.d(TAG, "开始TTS合成: $text")
-            isSynthesizing.set(true)
-            _stateFlow.value = RealtimeVoiceState.Synthesizing
-            
-            // 初始化音频播放器
-            audioPlayer.start()
-            
-            // 创建腾讯云认证凭据
-            val credential = Credential(
-                TencentRealtimeTTSConfig.APP_ID,
-                TencentRealtimeTTSConfig.SECRET_ID,
-                TencentRealtimeTTSConfig.SECRET_KEY,
-                TencentRealtimeTTSConfig.TOKEN
-            )
-            
-            // 构建TTS请求参数
-            val request = RealTimeSpeechSynthesizerRequest().apply {
-                volume = TencentRealtimeTTSConfig.VOLUME
-                speed = TencentRealtimeTTSConfig.SPEED
-                codec = TencentRealtimeTTSConfig.CODEC
-                sampleRate = TencentRealtimeTTSConfig.SAMPLE_RATE
-                voiceType = TencentRealtimeTTSConfig.VOICE_TYPE
-                setEnableSubtitle(TencentRealtimeTTSConfig.ENABLE_SUBTITLE)
-                emotionCategory = TencentRealtimeTTSConfig.EMOTION_CATEGORY
-                emotionIntensity = TencentRealtimeTTSConfig.EMOTION_INTENSITY
-                sessionId = UUID.randomUUID().toString()
-                setText(text)
-            }
-            
-            // 创建TTS监听器
-            val listener = object : RealTimeSpeechSynthesizerListener() {
-                override fun onSynthesisStart(response: SpeechSynthesizerResponse?) {
-                    Log.d(TAG, "TTS合成开始")
-                    _stateFlow.value = RealtimeVoiceState.Playing
-                }
-                
-                override fun onSynthesisEnd(response: SpeechSynthesizerResponse?) {
-                    Log.d(TAG, "TTS合成完成")
-                    isSynthesizing.set(false)
-                    audioPlayer.stop()
-                    
-                    // 🔧 TTS完成后，设置为Idle状态，让ViewModel状态机处理ASR重启
-                    _stateFlow.value = RealtimeVoiceState.Idle
-                    Log.d(TAG, "TTS播放完成，设置为Idle状态，等待状态机处理ASR重启")
-                }
-                
-                override fun onAudioResult(buffer: ByteBuffer?) {
-                    buffer?.let { audioBuffer ->
-                        if (audioBuffer.remaining() > 0) {
-                            val audioData = ByteArray(audioBuffer.remaining())
-                            audioBuffer.get(audioData)
-                            audioPlayer.playAudio(audioData)
-                            Log.v(TAG, "收到音频数据: ${audioData.size} bytes")
-                        }
-                    }
-                }
-                
-                override fun onTextResult(response: SpeechSynthesizerResponse?) {
-                    // 处理字幕/时间戳信息（可选）
-                    response?.let {
-                        Log.d(TAG, "收到文本结果: $response")
-                    }
-                }
-                
-                override fun onSynthesisCancel() {
-                    Log.d(TAG, "TTS合成被取消")
-                    isSynthesizing.set(false)
-                    audioPlayer.stop()
-                    
-                    // TTS取消后，设置为Idle状态，让ViewModel状态机处理
-                    _stateFlow.value = RealtimeVoiceState.Idle
-                    Log.d(TAG, "TTS取消，设置为Idle状态")
-                }
-                
-                override fun onSynthesisFail(response: SpeechSynthesizerResponse?) {
-                    Log.e(TAG, "TTS合成失败: ${response?.message}")
-                    isSynthesizing.set(false)
-                    audioPlayer.stop()
-                    val errorMsg = response?.message ?: "未知错误"
-                    
-                    // TTS失败后，发送错误状态，让ViewModel处理
-                    _stateFlow.value = RealtimeVoiceState.Error("语音合成失败: $errorMsg")
-                    Log.d(TAG, "TTS失败，发送错误状态")
-                }
-            }
-            
-            // 在后台线程中创建并启动TTS合成器
-            Thread {
-                try {
-                    Log.d(TAG, "创建RealTimeSpeechSynthesizer")
-                    currentSynthesizer =
-                        RealTimeSpeechSynthesizer(speechClient, credential, request, listener)
-                    Log.d(TAG, "启动TTS合成")
-                    currentSynthesizer?.start()
-                } catch (e: Exception) {
-                    Log.e(TAG, "创建或启动TTS合成器失败", e)
-                    isSynthesizing.set(false)
-                    audioPlayer.stop()
-                    _stateFlow.value = RealtimeVoiceState.Error("TTS初始化失败: ${e.message}")
-                }
-            }.start()
-            
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.e(TAG, "TTS合成过程出错", e)
-            isSynthesizing.set(false)
-            audioPlayer.stop()
-            _stateFlow.value = RealtimeVoiceState.Error("语音合成失败: ${e.message}")
-            Result.failure(e)
-        }
-    }
-    
     override suspend fun stopSynthesis(): Result<Unit> {
         return try {
-            Log.d(TAG, "停止语音合成")
+            Log.d(TAG, "停止流式语音合成")
             
-            // 停止TTS合成器
-            currentSynthesizer?.let { synthesizer ->
+            // 🔧 修复：同时停止流式TTS合成器
+            streamingSynthesizer?.let { synthesizer ->
                 try {
                     synthesizer.cancel()
-                    Log.d(TAG, "TTS合成器已取消")
+                    Log.d(TAG, "流式TTS合成器已取消")
                 } catch (e: Exception) {
-                    Log.e(TAG, "取消TTS合成器失败", e)
+                    Log.e(TAG, "取消流式TTS合成器失败", e)
                 }
-                currentSynthesizer = null
+                streamingSynthesizer = null
             }
             
             // 停止音频播放
             audioPlayer.stop()
             
-            // 重置状态
+            // 重置所有TTS状态
             isSynthesizing.set(false)
+            isStreamingSessionActive.set(false)
+            activeTtsCount.set(false)
             _stateFlow.value = RealtimeVoiceState.Idle
             
-            // 手动停止TTS后，检查是否需要重新启动ASR
-            if (!isUserStoppedASR.get()) {
-                Log.d(TAG, "手动停止TTS，准备重新启动ASR")
-                try {
-                    startRecognition()
-                } catch (e: Exception) {
-                    Log.w(TAG, "停止TTS后重启ASR失败", e)
-                }
-            } else {
-                Log.d(TAG, "用户已停止ASR，跳过手动停止TTS后的自动重启")
-            }
+            // 🔧 手动停止TTS后，不自动重启ASR，让ViewModel控制
+            Log.d(TAG, "手动停止流式TTS，等待ViewModel控制ASR重启")
             
             Result.success(Unit)
         } catch (e: Exception) {
-            Log.e(TAG, "停止语音合成失败", e)
+            Log.e(TAG, "停止流式语音合成失败", e)
             Result.failure(e)
         }
     }
@@ -659,15 +523,15 @@ class TencentRealtimeTTSServiceImpl(
                 Log.w(TAG, "释放音频播放器时出错", e)
             }
             
-            // 释放TTS合成器
-            currentSynthesizer?.let { synthesizer ->
+            // 释放流式TTS合成器
+            streamingSynthesizer?.let { synthesizer ->
                 try {
                     synthesizer.cancel()
-                    Log.d(TAG, "TTS合成器已释放")
+                    Log.d(TAG, "流式TTS合成器已释放")
                 } catch (e: Exception) {
-                    Log.w(TAG, "释放TTS合成器时出错", e)
+                    Log.w(TAG, "释放流式TTS合成器时出错", e)
                 }
-                currentSynthesizer = null
+                streamingSynthesizer = null
             }
             
             // SpeechClient 是全局唯一的代理，不需要手动关闭
@@ -676,6 +540,8 @@ class TencentRealtimeTTSServiceImpl(
             // 重置所有状态
             isRecognizing.set(false)
             isSynthesizing.set(false)
+            isStreamingSessionActive.set(false)
+            activeTtsCount.set(false)
             _stateFlow.value = RealtimeVoiceState.Idle
             isInitialized.set(false)
             
@@ -779,5 +645,181 @@ class TencentRealtimeTTSServiceImpl(
         // 🔧 修复：降低最小长度要求，只要有1个有效字符就播放
         Log.d(TAG, "TTS文本有效: '$text'")
         return true
+    }
+    
+    override suspend fun startStreamingSynthesis(): Result<Unit> {
+        return try {
+            if (isStreamingSessionActive.get()) {
+                Log.w(TAG, "流式TTS会话已在进行中")
+                return Result.success(Unit)
+            }
+            
+            Log.d(TAG, "启动流式TTS会话")
+            
+            // 确保ASR停止
+            if (isRecognizing.get()) {
+                Log.w(TAG, "启动流式TTS前强制停止ASR")
+                stopRecognition()
+            }
+            
+            // 初始化音频播放器
+            audioPlayer.start()
+            
+            return withContext(Dispatchers.IO) {
+                try {
+                    // 创建腾讯云认证凭据
+                    val credential = Credential(
+                        TencentRealtimeTTSConfig.APP_ID,
+                        TencentRealtimeTTSConfig.SECRET_ID,
+                        TencentRealtimeTTSConfig.SECRET_KEY,
+                        TencentRealtimeTTSConfig.TOKEN
+                    )
+                    
+                    // 构建流式TTS请求参数
+                    val request = FlowingSpeechSynthesizerRequest().apply {
+                        volume = TencentRealtimeTTSConfig.VOLUME
+                        speed = TencentRealtimeTTSConfig.SPEED
+                        codec = TencentRealtimeTTSConfig.CODEC
+                        sampleRate = TencentRealtimeTTSConfig.SAMPLE_RATE
+                        voiceType = TencentRealtimeTTSConfig.VOICE_TYPE
+                        enableSubtitle = TencentRealtimeTTSConfig.ENABLE_SUBTITLE
+                        emotionCategory = TencentRealtimeTTSConfig.EMOTION_CATEGORY
+                        emotionIntensity = TencentRealtimeTTSConfig.EMOTION_INTENSITY
+                        sessionId = UUID.randomUUID().toString()
+                    }
+                    
+                    // 创建流式TTS监听器
+                    val listener = object : FlowingSpeechSynthesizerListener() {
+                        override fun onSynthesisStart(response: SpeechSynthesizerResponse?) {
+                            Log.d(TAG, "🔥 流式TTS会话合成开始")
+                            isStreamingSessionActive.set(true)
+                            _stateFlow.value = RealtimeVoiceState.Playing
+                        }
+                        
+                        override fun onSynthesisEnd(response: SpeechSynthesizerResponse?) {
+                            Log.d(TAG, "🔥 流式TTS会话合成结束")
+                            isStreamingSessionActive.set(false)
+                            activeTtsCount.set(false)
+                            audioPlayer.stop()
+                            streamingSynthesizer = null
+                            _stateFlow.value = RealtimeVoiceState.Idle
+                        }
+                        
+                        override fun onAudioResult(buffer: ByteBuffer?) {
+                            buffer?.let { audioBuffer ->
+                                if (audioBuffer.remaining() > 0) {
+                                    val audioData = ByteArray(audioBuffer.remaining())
+                                    audioBuffer.get(audioData)
+                                    audioPlayer.playAudio(audioData)
+                                    // 🔥 打印音频播放时对应的文本，用于与SSE数据对比
+                                    Log.d(TAG, "🔥 播放音频: ${audioData.size} bytes'")
+                                }
+                            }
+                        }
+                        
+                        override fun onTextResult(response: SpeechSynthesizerResponse?) {
+                            response?.let {
+                                Log.d(TAG, "🔥 TTS文本结果: $response")
+                                // 从response中提取实际的文本内容用于更精确的对比
+                                response.result?.subtitles?.forEach { subtitle ->
+                                    Log.d(TAG, "🔥 TTS处理文本片段: '${subtitle.text}' (${subtitle.beginTime}ms-${subtitle.endTime}ms)")
+                                }
+                            }
+                        }
+                        
+                        override fun onSynthesisCancel() {
+                            Log.d(TAG, "流式TTS会话被取消")
+                            isStreamingSessionActive.set(false)
+                            activeTtsCount.set(false)
+                            audioPlayer.stop()
+                            streamingSynthesizer = null
+                            _stateFlow.value = RealtimeVoiceState.Idle
+                        }
+                        
+                        override fun onSynthesisFail(response: SpeechSynthesizerResponse?) {
+                            Log.e(TAG, "流式TTS会话失败: ${response?.getMessage()}")
+                            isStreamingSessionActive.set(false)
+                            activeTtsCount.set(false)
+                            audioPlayer.stop()
+                            streamingSynthesizer = null
+                            _stateFlow.value = RealtimeVoiceState.Error(response?.getMessage() ?: "流式TTS失败")
+                        }
+                    }
+                    
+                    Log.d(TAG, "创建流式TTS会话")
+                    streamingSynthesizer = FlowingSpeechSynthesizer(speechClient, credential, request, listener)
+                    
+                    Log.d(TAG, "启动流式TTS会话")
+                    streamingSynthesizer?.start()
+                    
+                    // 🔧 修复：根据官方文档，不等待回调，直接认为启动成功
+                    activeTtsCount.set(true)
+                    _stateFlow.value = RealtimeVoiceState.Synthesizing
+                    
+                    Log.d(TAG, "流式TTS会话启动成功，等待文本输入")
+                    
+                    Result.success(Unit)
+                } catch (e: Exception) {
+                    Log.e(TAG, "启动流式TTS会话失败", e)
+                    isStreamingSessionActive.set(false)
+                    activeTtsCount.set(false)
+                    streamingSynthesizer = null
+                    _stateFlow.value = RealtimeVoiceState.Error("流式TTS启动失败: ${e.message}")
+                    Result.failure(e)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "启动流式TTS会话失败", e)
+            isStreamingSessionActive.set(false)
+            activeTtsCount.set(false)
+            streamingSynthesizer = null
+            Result.failure(e)
+        }
+    }
+    
+    override suspend fun processStreamingText(text: String): Result<Unit> {
+        return try {
+            if (streamingSynthesizer == null) {
+                Log.w(TAG, "流式TTS会话未创建，无法处理文本: $text")
+                return Result.failure(Exception("流式TTS会话未创建"))
+            }
+            
+            if (!isValidTtsText(text)) {
+                Log.w(TAG, "无效的TTS文本，跳过: '$text'")
+                return Result.success(Unit)
+            }
+            
+            Log.d(TAG, "发送文本片段给流式TTS: $text")
+            streamingSynthesizer?.process(text)
+            
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e(TAG, "处理流式TTS文本失败", e)
+            Result.failure(e)
+        }
+    }
+    
+    override suspend fun stopStreamingSynthesis(): Result<Unit> {
+        return try {
+            if (!isStreamingSessionActive.get() || streamingSynthesizer == null) {
+                Log.w(TAG, "流式TTS会话未激活")
+                activeTtsCount.set(false)
+                return Result.success(Unit)
+            }
+            
+            Log.d(TAG, "停止流式TTS会话")
+            streamingSynthesizer?.stop()
+            
+            // 注意：不立即设置为false，等待onSynthesisEnd回调
+            Log.d(TAG, "已发送停止信号，等待会话结束")
+            
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e(TAG, "停止流式TTS会话失败", e)
+            isStreamingSessionActive.set(false)
+            activeTtsCount.set(false)
+            streamingSynthesizer = null
+            Result.failure(e)
+        }
     }
 }
